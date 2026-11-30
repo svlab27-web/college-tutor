@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { closeDb, db } from '../api/_lib/db';
-import { findPii } from '../api/_lib/pii';
+import { redactPii } from '../api/_lib/pii';
 import { loadPiiDict, resetPiiDict } from '../api/_lib/piiDict';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -18,7 +18,7 @@ after(async () => {
   if (url) await closeDb();
 });
 
-test('фамилия студента и название группы из базы блокируют вопрос', opts, async () => {
+test('фамилия из базы блокирует вопрос, название группы — заменяется', opts, async () => {
   const sql = db();
   const surname = `Жолдасбеков${tag}`;
   const group = `ТЕСТ-${tag.slice(-2)}`;
@@ -27,9 +27,11 @@ test('фамилия студента и название группы из ба
   await sql`insert into groups (title) values (${group})`;
   resetPiiDict();
   const dict = await loadPiiDict();
-  assert.ok(findPii(`${surname}у не объяснили цикл`, dict).includes('name'));
-  assert.ok(findPii(`мы из ${group.toLowerCase()}`, dict).includes('group'));
-  assert.deepEqual(findPii('почему цикл бесконечный', dict), []);
+  assert.deepEqual(redactPii(`${surname}у не объяснили цикл`, dict).block, ['name']);
+  const g = redactPii(`мы из ${group.toLowerCase()}`, dict);
+  assert.deepEqual(g.block, []);
+  assert.equal(g.text, 'мы из [группа]');
+  assert.deepEqual(redactPii('почему цикл бесконечный', dict), { block: [], replaced: [], text: 'почему цикл бесконечный' });
 });
 
 test('кеш: второй вызов в пределах 10 минут не ходит в базу заново', opts, async () => {
