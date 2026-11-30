@@ -23,16 +23,17 @@ test('41-й запрос за сутки — отказ, другой студе
   const a = randomUUID();
   const b = randomUUID();
   const day: Limit[] = [TUTOR_LIMITS[1]];
+  // сутки Казахстана 30.11: с 2026-11-29T19:00Z по 2026-11-30T19:00Z
   for (let i = 0; i < 40; i++) assert.deepEqual(await hitLimits(a, day, at('2026-11-30T10:00:00Z')), { ok: true });
-  const r = await hitLimits(a, day, at('2026-11-30T23:00:00Z'));
+  const r = await hitLimits(a, day, at('2026-11-30T18:00:00Z'));
   assert.equal(r.ok, false);
   if (!r.ok) {
     assert.equal(r.limit, 'tutor_day');
     assert.equal(r.retryAfter, 3600);
   }
-  assert.deepEqual(await hitLimits(b, day, at('2026-11-30T23:00:00Z')), { ok: true });
-  // новые сутки — снова можно, старое окно удалено
-  assert.deepEqual(await hitLimits(a, day, at('2026-12-01T00:00:01Z')), { ok: true });
+  assert.deepEqual(await hitLimits(b, day, at('2026-11-30T18:00:00Z')), { ok: true });
+  // 00:00:01 по Алматы — новые сутки, снова можно; старое окно удалено
+  assert.deepEqual(await hitLimits(a, day, at('2026-11-30T19:00:01Z')), { ok: true });
   const rows = await db()`select window_start from rate_limits where key = ${'tutor_day:' + a}`;
   assert.equal(rows.length, 1);
 });
@@ -67,8 +68,8 @@ test('008: новые значения журнала ИИ и повтор reque
     insert into users (telegram_user_id, full_name, full_name_source, birth_year)
     values (${900_000_000 + Math.floor(Math.random() * 1e6)}, 'Лимит Тестовый', 'roster', 2000) returning id`;
   const req = randomUUID();
-  await sql`insert into ai_messages (user_id, mode, question, status, request_id)
-            values (${userId}, 'term', 'pii:phone', 'blocked', ${req})`;
+  await sql`insert into ai_messages (user_id, mode, question, status, request_id, prompt_version)
+            values (${userId}, 'term', 'pii:phone', 'blocked', ${req}, 'tutor-2026-12-01')`;
   await assert.rejects(
     sql`insert into ai_messages (user_id, mode, question, request_id) values (${userId}, 'chat', 'повтор', ${req})`,
     /ai_messages_request/,

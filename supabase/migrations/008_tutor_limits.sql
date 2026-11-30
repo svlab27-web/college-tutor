@@ -22,9 +22,12 @@ create unique index ai_messages_request on ai_messages (user_id, request_id) whe
 -- Прогон проверки ИИ на 100 случаях (docs/ai-dialog.md, разд. 8): метка прогона, у живых вопросов — пусто.
 alter table ai_messages add column run_id text;
 
+-- Версия правил тьютора: каждая правка правил — новая версия; результаты 100 случаев привязаны к ней.
+alter table ai_messages add column prompt_version text;
+
 -- ── 2. Лимиты запросов (#58) ─────────────────────────────────
--- Счётчик на окно: key = '<лимит>:<кто>' (кто — user_id или tg:<Telegram ID> у демо),
--- window_start — начало окна (минута, сутки по UTC). Функции Vercel без состояния, поэтому в базе:
+-- Счётчик на окно: key = '<лимит>:<кто>' (кто — user_id студента; демо ИИ не получает),
+-- window_start — начало окна (минута; сутки — по времени Казахстана, UTC+5). Функции Vercel без состояния, поэтому в базе:
 -- insert … on conflict do update … returning count — один запрос, без гонок (api/_lib/rateLimit.ts).
 -- Старые окна ключа удаляются при следующем обращении к нему.
 create table rate_limits (
