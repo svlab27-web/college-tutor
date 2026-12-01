@@ -76,7 +76,8 @@ erDiagram
 | `hint_events` | Каждая взятая подсказка | `level` 1–3, `source` = `script` / `ai` |
 | `help_requests` | Обращения «нужна помощь» | `text`, `status` = `new` / `resolved` |
 | `consents` | Согласия на обработку ПД и родительские (002, 005) | `kind`, `doc_version`, `granted_via` (`telegram` — сам студент; `paper` / `college_list` — согласие родителя, отмечает куратор), `parent_name`, `document_ref` — где бумага, `telegram_user_id` (след после удаления студента; у согласия родителя может быть пусто), `revoked_at` |
-| `ai_messages` | Журнал AI-тьютора (002) | `question`, `answer`, `material_ref`, `status`, токены и `cost_usd`, `review_verdict` преподавателя, `language` (003), `topic_id` (007) |
+| `ai_messages` | Журнал AI-тьютора (002) | `question`, `answer` (что показали студенту), `material_ref`, `status`, токены и `cost_usd`, `review_verdict` преподавателя, `language` (003), `topic_id` (007), `request_id`, `run_id`, `prompt_version`, `ai_raw`, `reply_kind` (008) |
+| `rate_limits` | Лимиты запросов (008, #58) | `key` = `<лимит>:<user_id>`, `window_start` (минута; сутки — по времени РК), `count` |
 | `staff_roles` | Роль на весь колледж (007) | `(user_id, role)`: `methodist` — всё на чтение, `admin` — администратор колледжа (сотрудники и группы) |
 | `staff_assignments` | Роль сотрудника в группе (007) | `user_id`, `group_id`, `role` = `teacher` (с `subject_id`) / `curator` (без) |
 | `topics` | Тема педагога — основа этапа А (007) | `subject_id`, `source` = `file` / `editor`, `status` = `draft` / `approved` / `archived`, `content` (jsonb), `author_id`, `approved_by` |
@@ -153,7 +154,7 @@ Telegram без личной ссылки → демо, в базу ничего
 
 ## 6. Миграции
 
-- Имя: `NNN_кратко.sql` — следующая свободная: `008_…sql`.
+- Имя: `NNN_кратко.sql` — следующая свободная: `009_…sql`.
 - **Применённую миграцию не меняем** — только новая сверху.
 - Применяем: SQL Editor в Supabase → затем `NOTIFY pgrst, 'reload schema';`.
   Позже можно перейти на Supabase CLI (`supabase db push`).
@@ -173,6 +174,7 @@ Telegram без личной ссылки → демо, в базу ничего
 | `005_parental_consent.sql` | Согласие родителя отмечает куратор: `consents.document_ref`, `recorded_by` обязателен (куратора не удалить), способ `college_list`, без Telegram студента; при удалении студента отметки о согласии родителя удаляются; одно действующее согласие студента на версию текста | #36 | 14.10.2026 · `college-tutor` |
 | `006_curator.sql` | Под кабинет куратора (#9): одно действующее согласие родителя на студента (`consents_one_parental`), индексы `group_members (user_id)`, `help_requests` (открытые студента; группы по статусу и дате), `attempts (lesson_id, created_at)` | #44 | 15.10.2026 · `college-tutor` |
 | `007_staff.sql` | Вход сотрудников по личной ссылке и роли (#63): `invites.role = 'staff'` (без группы, ≤ 48 ч), `users.disabled_at`, `staff_roles` (методист, администратор колледжа; последнего администратора не убрать — `staff_keep_admin`), `staff_assignments` (педагог с предметом / куратор), перенос `group_members.role = 'teacher'` в кураторы и `users.role = 'admin'` в `staff_roles`; основа этапа А: `topics`, `topic_terms`, `learning_events`, `group_tasks`, `ai_messages.topic_id`. Только добавляет — прежний `api/` с ней работает как раньше; применять до выкладки `api/` из того же PR | #66 | 20.10.2026 · `college-tutor` (перенесён 1 куратор, администраторов 0) |
+| `008_tutor_limits.sql` | Основа ИИ-диалога (`docs/ai-dialog.md`): таблица `rate_limits` (лимиты #58); в `ai_messages` — `mode` += `term`, `status` += `blocked` (фильтр ПД #65), `request_id` (+ уникальный индекс на студента), `run_id` (прогон 100 случаев), `prompt_version`, `ai_raw` (ответ ИИ, не показанный студенту), `reply_kind` (+ индекс по `crisis` — пометка куратору). Только добавляет; применять до выкладки `api/` из #71 | #68 | — |
 
 `seed.sql` в `college-tutor` не применялся.
 
@@ -191,6 +193,15 @@ select user_id, count(*) from consents
 ```sql
 select version();
 select count(*) from group_members where role = 'teacher';
+```
+
+После 008 — проверка:
+
+```sql
+select to_regclass('public.rate_limits') is not null as rate_limits,
+       (select count(*) from information_schema.columns
+         where table_name = 'ai_messages'
+           and column_name in ('request_id','run_id','prompt_version','ai_raw','reply_kind')) as new_columns; -- ожидается true, 5
 ```
 
 ## 7. Окружения и бэкапы
