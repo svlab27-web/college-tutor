@@ -75,4 +75,7 @@ test('008: новые значения журнала ИИ и повтор reque
     /ai_messages_request/,
   );
   await assert.rejects(sql`insert into ai_messages (user_id, mode, question) values (${userId}, 'nope', 'x')`, /ai_messages_mode_check/);
+  await sql`insert into ai_messages (user_id, mode, question, answer, ai_raw, reply_kind)
+            values (${userId}, 'chat', 'вопрос', 'подсказка урока', 'Правильный ответ: 5', 'crisis')`;
+  await assert.rejects(sql`insert into ai_messages (user_id, mode, question, reply_kind) values (${userId}, 'chat', 'x', 'nope')`, /ai_messages_reply_kind/);
 });
