@@ -39,14 +39,14 @@ const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
 // jsonb хранит ключи в своём порядке — сравниваем ответы без учёта порядка ключей
 const canon = (o: Obj) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
 
-interface Viewer {
+export interface Viewer {
   telegramUserId: number;
   user: UserRow | undefined;
   staff: boolean;
   canSave: boolean;
 }
 
-async function viewer(sql: Sql, req: Request): Promise<Viewer> {
+export async function viewer(sql: Sql, req: Request): Promise<Viewer> {
   const identity = requireIdentity(req);
   const user = await findUser(sql, identity.telegramUserId);
   let canSave = false;
@@ -66,11 +66,11 @@ async function viewer(sql: Sql, req: Request): Promise<Viewer> {
 // Вариант самостоятельной задачи — по записи студента; в демо — по Telegram
 const seedOf = (v: Viewer) => v.user?.id ?? `tg:${v.telegramUserId}`;
 
-function langOf(req: Request, body?: Obj): Lang {
+export function langOf(req: Request, body?: Obj): Lang {
   return cleanLanguage(body?.lang ?? new URL(req.url).searchParams.get('lang')) ?? 'ru';
 }
 
-interface LessonRow {
+export interface LessonRow {
   id: string;
   subject_id: string;
   slug: string;
@@ -103,7 +103,7 @@ async function loadLessons(sql: Sql, v: Viewer, lang: Lang, id?: string): Promis
   return [...rows].sort(byPlan);
 }
 
-function contentOf(row: LessonRow): { content: Obj; language: Lang } {
+export function contentOf(row: LessonRow): { content: Obj; language: Lang } {
   return row.translation ? { content: row.translation, language: 'kk' } : { content: row.content, language: 'ru' };
 }
 
@@ -216,7 +216,7 @@ function lessonIdFrom(req: Request): string {
   return id;
 }
 
-async function requireLesson(sql: Sql, v: Viewer, lang: Lang, id: unknown): Promise<LessonRow> {
+export async function requireLesson(sql: Sql, v: Viewer, lang: Lang, id: unknown): Promise<LessonRow> {
   if (typeof id !== 'string' || !UUID.test(id)) throw new HttpError(404, 'lesson_not_found', 'Урок не найден.');
   const [row] = await loadLessons(sql, v, lang, id);
   if (!row) throw new HttpError(404, 'lesson_not_found', 'Урок не найден.');

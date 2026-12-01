@@ -37,6 +37,7 @@ import { postHelp } from './routes/help';
 import { getLesson, getLessons, postAnswer } from './routes/lessons';
 import { getMe, postMe } from './routes/me';
 import { getCuratorProgress } from './routes/progress';
+import { postTutor } from './routes/tutor';
 
 type Handler = (req: Request) => Promise<Response>;
 
@@ -53,6 +54,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/curator/help': { GET: getCuratorHelp },
   '/api/lessons': { GET: getLessons },
   '/api/answer': { POST: postAnswer },
+  '/api/tutor': { POST: postTutor },
   '/api/admin/staff': { GET: getAdminStaff, POST: postAdminStaff },
   '/api/admin/groups': { GET: getAdminGroups, POST: postAdminGroup },
 };
