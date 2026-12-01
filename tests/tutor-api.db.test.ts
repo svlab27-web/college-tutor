@@ -296,3 +296,20 @@ test('верный ответ после «запинки» на термине 
   assert.equal(ev[1].source, 'script');
   assert.equal(ev[1].term_id, ev[0].term_id);
 });
+
+test('/api/answer отдаёт attempt_id — по нему «Объясни мой ответ»; повтор того же нажатия — тот же id', opts, async () => {
+  const s = await student();
+  const rid = `aid-${run}-${s.tg}`;
+  const post = () => route(new Request('http://localhost/api/answer', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData(s.tg) },
+    body: JSON.stringify({ lesson_id: lessonId, step_id: 's1', answer: 0, request_id: rid }),
+  })).then((r) => r.json() as Promise<any>);
+  const a = await post();
+  const b = await post();
+  assert.match(a.attempt_id, /^[0-9a-f-]{36}$/);
+  assert.equal(b.attempt_id, a.attempt_id);
+  const r = await ask(s.tg, { mode: 'explain', attempt_id: a.attempt_id });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.source, 'ai');
+});

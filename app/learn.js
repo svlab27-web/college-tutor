@@ -4,6 +4,8 @@
 // Ответы в браузер не приходят: checks и free_input сервер отдаёт только после верного ответа (reveal).
 // Код «напиши сам» запускается в браузере (Pyodide в отдельном потоке) и в прогресс не идёт (решение #7).
 // Нет Telegram, нет связи или уроков на сервере нет — остаётся прототип (демо на localStorage).
+// ИИ-тьютор (POST /api/tutor, docs/ai-dialog.md): «Объясни мой ответ», «Спросить тьютора», «Что значит …?» —
+// только студенту с согласиями (can_save_progress); готовых ответов тьютор не даёт, при сбое — подсказка урока.
 'use strict';
 (function(){
   const tg=window.Telegram&&window.Telegram.WebApp;
@@ -38,7 +40,10 @@
     medalNext:{silver:'До золота: все шаги с первой попытки и без подсказок.',bronze:'До серебра: самостоятельную задачу — с первой попытки.'},
     streak:n=>`🔥 ${n} ${plural(n,['день','дня','дней'])} подряд`,streakStart:'🔥 Начни серию сегодня',streakToday:'сегодня уже занимался(ась) ✓',streakKeep:'позанимайся сегодня, чтобы не прервать',
     skills:(a,b)=>`Навыков освоено: ${a} из ${b}`,demoMedal:'В демо значок не сохраняется.',
-    nameErr:'Ошибка в ФИО?',nameTitle:'Как правильно пишутся ваши фамилия, имя, отчество?',nameSent:'Отправлено — куратор исправит.'
+    nameErr:'Ошибка в ФИО?',nameTitle:'Как правильно пишутся ваши фамилия, имя, отчество?',nameSent:'Отправлено — куратор исправит.',
+    tutor:'Тьютор',explain:'🧑‍🏫 Объясни мой ответ',explainMine:'Объясни мой ответ',ask:'💬 Спросить тьютора',reply:'Ответить тьютору',gotIt:'Понятно',
+    terms:'Термины урока',whatIs:x=>`Что значит «${x}»?`,thinking:'Тьютор думает…',tutorPh:'Пишите только вопрос по уроку — без имён и личного',
+    left:n=>`Ещё вопросов по этому шагу сегодня: ${n}`,tutorFail:'Тьютор не ответил. Проверьте интернет и спросите ещё раз.'
   },kk:{
     brand:'Менің колледжім',all:'← Барлық сабақтар',week:n=>`${n}-апта`,extra:'Қосымша',min:'мин',
     start:'Бастау',cont:'Жалғастыру',done:'Өтілді ✓',again:'Қайталау',
@@ -68,7 +73,10 @@
     medalNext:{silver:'Алтынға дейін: барлық қадам бірінші әрекеттен және кеңессіз.',bronze:'Күміске дейін: өз бетінше есепті бірінші әрекеттен шеш.'},
     streak:n=>`🔥 Қатарынан ${n} күн`,streakStart:'🔥 Серияны бүгін баста',streakToday:'бүгін оқыдың ✓',streakKeep:'серия үзілмеуі үшін бүгін оқы',
     skills:(a,b)=>`Меңгерілген дағдылар: ${a}/${b}`,demoMedal:'Демода белгі сақталмайды.',
-    nameErr:'Аты-жөнде қате бар ма?',nameTitle:'Тегіңіз, атыңыз, әкеңіздің аты қалай дұрыс жазылады?',nameSent:'Жіберілді — куратор түзетеді.'
+    nameErr:'Аты-жөнде қате бар ма?',nameTitle:'Тегіңіз, атыңыз, әкеңіздің аты қалай дұрыс жазылады?',nameSent:'Жіберілді — куратор түзетеді.',
+    tutor:'Тьютор',explain:'🧑‍🏫 Жауабымды түсіндір',explainMine:'Жауабымды түсіндір',ask:'💬 Тьютордан сұрау',reply:'Тьюторға жауап беру',gotIt:'Түсінікті',
+    terms:'Сабақ терминдері',whatIs:x=>`«${x}» деген не?`,thinking:'Тьютор ойлануда…',tutorPh:'Тек сабақ бойынша сұрақ жазыңыз — есімсіз және жеке мәліметсіз',
+    left:n=>`Бүгін осы қадам бойынша тағы сұрақ: ${n}`,tutorFail:'Тьютор жауап бермеді. Интернетті тексеріп, қайта сұраңыз.'
   }}[lang];
 
   const plural=(n,f)=>{const a=Math.abs(n)%100,b=a%10;return a>10&&a<20?f[2]:b===1?f[0]:b>=2&&b<=4?f[1]:f[2]};
@@ -88,7 +96,7 @@
   wait.textContent='html.lv-wait .app{visibility:hidden}';document.head.appendChild(wait);html.classList.add('lv-wait');
   const showProto=()=>html.classList.remove('lv-wait');setTimeout(showProto,5000);
 
-  const S={busy:false,code:{},out:{},labX:{},first:{},stats:null,helpOpen:null,me:null,canSave:false,list:[],subject:null,lesson:null,progress:null,idx:0,hints:{},showSimple:{},sel:{},result:{},reveal:{},solved:new Set(),firstTry:null};
+  const S={tutor:{},busy:false,code:{},out:{},labX:{},first:{},stats:null,helpOpen:null,me:null,canSave:false,list:[],subject:null,lesson:null,progress:null,idx:0,hints:{},showSimple:{},sel:{},result:{},reveal:{},solved:new Set(),firstTry:null};
   let root;
 
   window.MeReady.then(async me=>{
@@ -122,7 +130,7 @@ html[data-theme=dark] .lv-bar{background:#2a3530}.lv-go{font-size:12px;font-weig
 html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font-weight:700;font-size:13px}
 .lv-code textarea{width:100%;min-height:150px;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;border:1px solid var(--line);border-radius:10px;padding:12px;background:#1f302d;color:#dce9df;tab-size:4}
 .lv-tests{margin-top:10px;font-size:13px}.lv-tests div{padding:4px 0;border-bottom:1px solid var(--line)}.lv-tests code{font-size:12px}
-.lv-small{font-size:12px;padding:6px 0}.lv-stats{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}.lv-stats span{border:1px solid var(--line);background:var(--white);border-radius:20px;padding:6px 12px;font-size:12px;font-weight:600}.lv-lab{margin:16px 0 4px;padding:14px;border:1px dashed #9cb98a;border-radius:12px;background:#f6f9ef}html[data-theme=dark] .lv-lab{background:#18221d;border-color:#4f6b48}.lv-lab table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.lv-lab td,.lv-lab th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}.lv-lab th{font-size:11px;color:var(--muted);font-weight:500}.lv-lab .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.lv-lab input{width:140px}.lv-medal{font-size:44px;line-height:1;margin-bottom:8px}.lv-end{text-align:center;padding:28px 10px}.lv-end .badge{margin:0 auto 16px}`;
+.lv-small{font-size:12px;padding:6px 0}.lv-stats{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}.lv-stats span{border:1px solid var(--line);background:var(--white);border-radius:20px;padding:6px 12px;font-size:12px;font-weight:600}.lv-lab{margin:16px 0 4px;padding:14px;border:1px dashed #9cb98a;border-radius:12px;background:#f6f9ef}html[data-theme=dark] .lv-lab{background:#18221d;border-color:#4f6b48}.lv-lab table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.lv-lab td,.lv-lab th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}.lv-lab th{font-size:11px;color:var(--muted);font-weight:500}.lv-lab .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.lv-lab input{width:140px}.lv-medal{font-size:44px;line-height:1;margin-bottom:8px}.lv-tutor{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.lv-tbtns{display:flex;gap:8px;flex-wrap:wrap}.lv-terms{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.lv-terms span{font-size:12px;color:var(--muted)}.lv-terms button{border:1px dashed #9cb98a;background:transparent;color:var(--ink);border-radius:16px;padding:4px 10px;font-size:12px;cursor:pointer}.lv-msgs{display:grid;gap:8px;margin-top:10px}.lv-msg{max-width:88%;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}.lv-msg.me{justify-self:end;background:#eef0ea}.lv-msg.ai{justify-self:start;background:#e6f1df;border:1px solid #cfe2c2}.lv-msg.ai b{display:block;font-size:11px;color:#3a6b4a;margin-bottom:3px}.lv-msg.note{justify-self:start;background:transparent;border:0;padding:0 4px;font-size:12px;color:var(--muted)}html[data-theme=dark] .lv-msg.me{background:#26302b}html[data-theme=dark] .lv-msg.ai{background:#1c2b22;border-color:#2f4a38}html[data-theme=dark] .lv-msg.ai b{color:#9fcfa9}.lv-ask{margin-top:10px}.lv-ask textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--white);color:var(--ink)}.lv-ask .row{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}.lv-ask .cnt{font-size:12px;color:var(--muted);margin-left:auto}.lv-end{text-align:center;padding:28px 10px}.lv-end .badge{margin:0 auto 16px}`;
     document.head.appendChild(st);
     root=document.createElement('div');root.className='lv';document.body.insertBefore(root,document.body.firstChild);
     root.addEventListener('click',onClick);root.addEventListener('input',onInput);
@@ -174,7 +182,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     const r=await api(`/api/lessons/${encodeURIComponent(id)}?lang=${lang}`).catch(()=>null);
     if(!r||!r.ok){say(srvMsg(r));return}
     S.lesson=r.j.lesson;S.progress=r.j.progress;S.canSave=!!r.j.can_save_progress;
-    S.hints={};S.showSimple={};S.sel={};S.result={};S.reveal={};S.firstTry=null;S.indepTries=0;S.code={};S.out={};S.busy=false;S.labX={};S.first={};
+    S.tutor={};S.hints={};S.showSimple={};S.sel={};S.result={};S.reveal={};S.firstTry=null;S.indepTries=0;S.code={};S.out={};S.busy=false;S.labX={};S.first={};
     S.solved=new Set(S.progress&&S.progress.completed||[]);
     const steps=S.lesson.steps;const cur=S.progress&&S.progress.current_step;
     S.idx=Math.max(0,cur?steps.findIndex(s=>s.id===cur):0); // продолжаем с того же шага
@@ -222,7 +230,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
       `<button type="button" class="btn primary" data-act="check" ${S.busy?'disabled':''}>${T.check}</button>${!s.independent&&hs.length?`<button type="button" class="btn secondary" data-act="hint" ${shown>=hs.length?'disabled':''}>${shown>=hs.length?T.noHints:T.hint(shown+1,hs.length)}</button>`:''}${s.simple&&!s.independent?`<button type="button" class="btn plain" data-act="simple">${T.simple}</button>`:''}${res&&res.correct===null?`<button type="button" class="btn plain" data-act="next">${last?T.finish:T.next}</button>`:''}`}</div>`;
     const rv=S.reveal[s.id]||(solved?{checks:s.checks,free_input:s.free_input}:null);
     const help=S.helpOpen===s.id?helpForm(T.helpTitle,T.helpPh,''):`<div style="margin-top:8px"><button type="button" class="btn plain lv-small" data-act="help">${T.help}</button></div>`;
-    return head+body+hints+simple+fb+actions+help+(rv?revealHtml(s,rv):'');
+    return head+body+hints+simple+fb+actions+tutorHtml(s,res)+help+(rv?revealHtml(s,rv):'');
   }
 
   // Лаборатория: та же формула, что labResult в scripts/lessons.ts (lessons:check сверяет её с checks)
@@ -243,6 +251,43 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
       <div class="row"><input class="input" inputmode="decimal" autocomplete="off" data-labx aria-label="${esc(lab.label)}" placeholder="${esc(T.labIn)}"><button type="button" class="btn secondary" data-act="labadd">${T.labAdd}</button></div></div>`;
   }
 
+  // ── ИИ-тьютор ─────────────────────────────────────────────
+  function tutorOf(s){return S.tutor[s.id]=S.tutor[s.id]||{msgs:[],open:false,busy:false,left:null,draft:''}}
+  function tutorHtml(s,res){
+    if(!S.canSave)return ''; // демо и без согласий — только подсказки урока
+    const t=tutorOf(s),terms=(S.lesson.terms||[]).filter(x=>x&&x.term);
+    const btns=[];
+    if(!s.independent&&res&&res.attempt_id&&res.correct!==null)btns.push(`<button type="button" class="btn ${res.correct?'plain':'secondary'}" data-act="tex" ${t.busy?'disabled':''}>${T.explain}</button>`);
+    if(!s.independent&&!t.open)btns.push(`<button type="button" class="btn plain" data-act="task" ${t.busy?'disabled':''}>${t.msgs.length?T.reply:T.ask}</button>`);
+    const chips=terms.length?`<div class="lv-terms"><span>${T.terms}:</span>${terms.map((x,i)=>`<button type="button" data-term="${i}" ${t.busy?'disabled':''}>${esc(x.term)}</button>`).join('')}</div>`:'';
+    const msgs=t.msgs.length||t.busy?`<div class="lv-msgs" data-tmsgs>${t.msgs.map(m=>m.who==='me'?`<div class="lv-msg me">${esc(m.text)}</div>`:m.who==='note'?`<div class="lv-msg note">${esc(m.text)}</div>`:`<div class="lv-msg ai"><b>🧑‍🏫 ${T.tutor}</b>${esc(m.text)}</div>`).join('')}${t.busy?`<div class="lv-msg note">${T.thinking}</div>`:''}</div>`:'';
+    const left=t.left!==null&&t.left<=3&&!t.busy?`<p class="small" style="margin:6px 0 0">${T.left(t.left)}</p>`:'';
+    const ask=t.open&&!s.independent?`<div class="lv-ask"><textarea maxlength="500" data-tq placeholder="${esc(T.tutorPh)}">${esc(t.draft)}</textarea><div class="row"><button type="button" class="btn primary" data-act="tsend" ${t.busy?'disabled':''}>${T.send}</button><button type="button" class="btn plain" data-act="tclose">${T.cancel}</button><span class="cnt" data-tcnt>${t.draft.length}/500</span></div></div>`:'';
+    const ok=t.msgs.length&&!t.busy&&!t.open?`<button type="button" class="btn plain lv-small" data-act="tok">${T.gotIt}</button>`:'';
+    if(!btns.length&&!chips&&!msgs)return '';
+    return `<div class="lv-tutor">${btns.length?`<div class="lv-tbtns">${btns.join('')}</div>`:''}${chips}${msgs}${left}${ask}${ok}</div>`;
+  }
+  async function askTutor(s,mode,extra,shown){
+    const t=tutorOf(s);if(t.busy)return;
+    const L=S.lesson,rid=uuid();
+    t.msgs.push({who:'me',text:shown});t.busy=true;t.open=false;keepInputs();lesson();scrollTutor();
+    const send=()=>api('/api/tutor',{method:'POST',body:JSON.stringify({lesson_id:L.id,step_id:s.id,mode,request_id:rid,hints_used:S.hints[s.id]||0,lang,...extra})},40000);
+    let r=await send().catch(()=>null);
+    if(!r)r=await send().catch(()=>null); // обрыв — тем же request_id: сервер не спросит ИИ второй раз
+    t.busy=false;
+    if(S.lesson!==L)return;
+    if(!r)t.msgs.push({who:'note',text:T.tutorFail});
+    else if(r.ok||r.status===429){
+      if(r.j.reply)t.msgs.push({who:'ai',text:r.j.reply});
+      if(r.j.hidden_note)t.msgs.push({who:'note',text:r.j.hidden_note});
+      if(Number.isInteger(r.j.exchanges_left))t.left=r.j.exchanges_left;
+      if(mode==='chat'&&r.j.source!=='blocked')t.draft='';
+      if(mode==='chat'&&r.j.source==='blocked'){t.open=true} // убрать личное и отправить заново
+    }else t.msgs.push({who:'note',text:srvMsg(r)});
+    keepInputs();lesson();scrollTutor();
+  }
+  function scrollTutor(){const m=root.querySelector('[data-tmsgs]');if(m)m.lastElementChild.scrollIntoView({block:'nearest',behavior:'smooth'})}
+
   function revealHtml(s,rv){
     let h='';
     if(Array.isArray(rv.checks)&&rv.checks.length)h+=`<div style="margin-top:18px"><h3>${T.checks}</h3><table class="test-table"><thead><tr><th>${T.input}</th><th>${T.expect}</th></tr></thead><tbody>${rv.checks.map(c=>{const u=s.lab&&s.lab.unit?' '+esc(s.lab.unit):'',f=v=>typeof v==='number'?fmtNum(v)+u:esc(v);return `<tr><td>${f(c.input)}</td><td>${f(c.expect)}</td></tr>`}).join('')}</tbody></table></div>`;
@@ -258,6 +303,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     const el=e.target;if(!S.lesson)return;const s=S.lesson.steps[S.idx];
     if(el.dataset.in){(S.sel[s.id]=S.sel[s.id]||{})[el.dataset.in]=el.value;el.classList.remove('bad')}
     if(el.dataset.code)S.code[el.dataset.code]=el.value;
+    if(el.matches('[data-tq]')){tutorOf(s).draft=el.value;const c=root.querySelector('[data-tcnt]');if(c)c.textContent=`${el.value.length}/500`}
   }
 
   async function onClick(e){
@@ -281,6 +327,12 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     if(a==='simple'){S.showSimple[s.id]=!S.showSimple[s.id];keepInputs();lesson();return}
     if(a==='next'){S.helpOpen=null;if(S.idx<S.lesson.steps.length-1){S.idx++;lesson(true)}else end();return}
     if(a==='check'){check(s,b);return}
+    if(b.dataset.term!==undefined&&s){const x=(S.lesson.terms||[])[+b.dataset.term];if(x)askTutor(s,'term',{term:x.term},T.whatIs(x.term));return}
+    if(a==='tex'){const res=S.result[s.id];if(res&&res.attempt_id)askTutor(s,'explain',{attempt_id:res.attempt_id},T.explainMine);return}
+    if(a==='task'){keepInputs();tutorOf(s).open=true;lesson();const ta=root.querySelector('[data-tq]');if(ta){ta.focus();ta.scrollIntoView({block:'center'})}return}
+    if(a==='tclose'){tutorOf(s).open=false;keepInputs();lesson();return}
+    if(a==='tok'){const t=tutorOf(s);t.msgs=[];t.left=null;keepInputs();lesson();return}
+    if(a==='tsend'){const t=tutorOf(s),q=(t.draft||'').trim();if(!q){const ta=root.querySelector('[data-tq]');ta&&ta.focus();return}askTutor(s,'chat',{question:q.slice(0,500)},q.slice(0,500));return}
   }
   function focusHelp(){const t=root.querySelector('[data-help]');if(t){t.focus();t.scrollIntoView({block:'center'})}}
   async function sendHelp(btn){
