@@ -308,7 +308,31 @@ export async function postAnswer(req: Request): Promise<Response> {
             completed_steps = excluded.completed_steps,
             completed_at = coalesce(progress.completed_at, excluded.completed_at),
             updated_at = now()`;
+    // Термин прояснён (docs/ai-dialog.md, разд. 7): студент спотыкался на термине на этом шаге,
+    // а теперь ответил верно — term_resolved для каждого такого термина, один раз после последней «запинки»
+    if (check.correct) await resolveTerms(tx, userId, row.id, step.id);
     return { correct: check.correct, progress: (await lessonProgress(tx, userId, row.id, row.content))! };
   });
   return json(200, { ...check, ...(reveal ? { reveal } : {}), saved: true, progress: outcome.progress });
+}
+
+/**
+ * term_resolved после верного ответа на шаг: по каждому термину, на котором студент споткнулся на этом шаге
+ * (term_stumble) и который ещё не отмечен прояснённым после последней запинки. Источник — 'script'.
+ */
+export async function resolveTerms(sql: Sql, userId: string, lessonId: string, stepId: string): Promise<number> {
+  const rows = await sql`
+    insert into learning_events (user_id, topic_id, lesson_id, step_id, term_id, kind, source)
+    select s.user_id, s.topic_id, s.lesson_id, s.step_id, s.term_id, 'term_resolved', 'script'
+      from (select distinct on (term_id) user_id, topic_id, lesson_id, step_id, term_id, created_at
+              from learning_events
+             where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${stepId}
+               and kind = 'term_stumble' and term_id is not null
+             order by term_id, created_at desc) s
+     where not exists (
+       select 1 from learning_events r
+        where r.user_id = s.user_id and r.lesson_id = s.lesson_id and r.step_id = s.step_id
+          and r.term_id = s.term_id and r.kind = 'term_resolved' and r.created_at >= s.created_at)
+    returning id`;
+  return rows.length;
 }
