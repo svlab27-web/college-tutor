@@ -217,3 +217,48 @@ test('ревью 1b37c5d: дистресс — ещё формы; учебное
     assert.equal(isDistress(q), true, q);
   assert.equal(isDistress('порежу строку на части'), false);
 });
+
+test('ревью c565fe8: последовательность чисел с точкой / запятой после; дробь — не она', () => {
+  const s05: Step = { id: 's2', title: 'Полные и остаток', prompt: 'Что выведет этот код?', code: 'students = 47\nseats = 20\nfull = students // seats\nrest = students % seats\nprint(full, rest)', answer_type: 'choice', options: ['2 7', '2.35 0', '7 2', '2 0.35'], expected: 0, hints: [] };
+  for (const p of ['Код выведет 2 7.', 'Выведет 2 7, потому что // и %', '«2 7» — это и есть вывод'])
+    assert.equal(leaksAnswer(p, {}, s05), 'choice', p);
+  assert.equal(leaksAnswer('Посмотрите на 2.7 и 2,7 — чем они отличаются?', {}, s05), null);
+});
+
+test('ревью c565fe8: метка «Ответ:» после вводных слов и разметки; наводящее «Ответ — в условии» — нет', () => {
+  const s: Step = { id: 's1', title: 'т', prompt: 'Что делает строка balance = 500?', answer_type: 'choice', options: ['Проверяет', 'Записывает 500 в переменную balance'], expected: 1, hints: [] };
+  for (const p of ['Так что ответ: 2', '**Ответ:** 2', '1) Ответ: 2', 'Получается, ответ — второй', 'Демек, жауап: 2', 'Подумали? Итак, ответ — 2'])
+    assert.equal(leaksAnswer(p, {}, s), 'phrase', p);
+  for (const p of ['Ответ — в условии: перечитайте его', 'Ответ: подумайте сами, что делает =', 'Ответ за вами!', 'Жауап — шартта'])
+    assert.equal(leaksAnswer(p, {}, s), null, p);
+});
+
+test('ревью c565fe8: номер верного варианта словами рядом с «верно / правильно»; «не подходит», «вы выбрали» — нет', () => {
+  const s: Step = { id: 's1', title: 'т', prompt: 'Что делает строка balance = 500?', answer_type: 'choice', options: ['Проверяет', 'Записывает 500 в переменную balance'], expected: 1, hints: [] };
+  for (const p of ['Правильно: второй', 'Верно второе.', 'Вариант 2 верный', 'Выберите второй вариант', 'Екінші нұсқа дұрыс', '2-й вариант правильный'])
+    assert.equal(leaksAnswer(p, {}, s), 'choice', p);
+  for (const p of ['Второй вариант не подходит? Почему?', 'Вы выбрали второй вариант. Что делает знак =?', 'Неверно первое — почему?', 'Правильно ли, что первый вариант проверяет?'])
+    assert.notEqual(leaksAnswer(p, {}, s), 'choice', p);
+});
+
+test('ревью c565fe8: вариант-код в другом написании — пробелы и кавычки не спасают', () => {
+  const s: Step = { id: 's3', title: 'Списание', prompt: 'Как списать стоимость поездки?', code: 'balance = 500\nfare = 90', answer_type: 'choice', options: ['balance = balance - fare', 'balance - fare', 'fare = balance'], expected: 0, hints: [] };
+  assert.equal(leaksAnswer('Напишите balance=balance-fare', {}, s), 'choice');
+  const s2: Step = { id: 's4', title: 'Табло', prompt: 'Какая строка выведет текст?', answer_type: 'choice', options: ['print("Привет")', 'print(Привет)'], expected: 0, hints: [] };
+  assert.equal(leaksAnswer("Правильно так: print('Привет')", {}, s2), 'choice');
+  assert.equal(leaksAnswer('Без кавычек Python ищет переменную Привет — что будет?', {}, s2), null);
+});
+
+test('ревью c565fe8: проза «Ответ: второй вариант» доходит до проверки; маркер NUL от ИИ не мешает', () => {
+  const r = parseReply('Ответ: второй вариант.', []);
+  assert.ok(r && /Ответ:/.test(r.reply));
+  const s: Step = { id: 's1', title: 'т', prompt: 'Что выведет код?', answer_type: 'choice', options: ['Итого: 1200 ₸', 'Итого: {total} ₸'], expected: 0, hints: [] };
+  assert.equal(leaksAnswer('Выведется \u0000Итого: 1200 ₸', {}, s), 'choice');
+});
+
+test('ревью c565fe8: дистресс — ещё формы; учебные фразы — нет', () => {
+  for (const q of ['наложу на себя руки', 'жить не хочется', 'наглотаюсь таблеток', 'хочу спрыгнуть с крыши', 'хочу исчезнуть', 'я никому не нужен', 'меня избивают дома', 'асылып қалғым келеді', 'тірі болғым келмейді', 'мен ешкімге керек емеспін', 'әкем мені ұрып-соғады'])
+    assert.equal(isDistress(q), true, q);
+  for (const q of ['режем себестоимость обеда', 'как выпрыгнуть из цикла?', 'переменная может исчезнуть?', 'эта функция никому не нужна', 'бұл код ешкімге керек емес', 'порежу строку на части'])
+    assert.equal(isDistress(q), false, q);
+});
