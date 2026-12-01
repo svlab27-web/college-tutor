@@ -41,6 +41,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const AI_TIMEOUT_MS = 15_000;
 export const RETRY_BEFORE_MS = 30_000;
+// Лимит ответа ИИ в токенах. 300 не хватало: DeepSeek тратит часть на скрытые рассуждения и обрывал JSON
+// на полуслове (живая проверка 01.12). Длину ответа студенту по-прежнему держит REPLY_MAX (400 знаков).
+export const AI_MAX_TOKENS = 800;
 
 type Status = 'ok' | 'fallback' | 'limit' | 'error' | 'blocked';
 type Source = 'ai' | 'fallback' | 'blocked';
@@ -67,7 +70,10 @@ export async function postTutor(req: Request): Promise<Response> {
   }
   const requestId = body.request_id;
   const row = await requireLesson(sql, v, lang, body.lesson_id);
-  const { content, language } = contentOf(row);
+  const { content } = contentOf(row);
+  // Отвечаем на языке интерфейса студента; материал урока при этом может быть русским (живая проверка 01.12:
+  // казахский студент на непереведённом уроке получал ответ по-русски)
+  const language: Lang = lang;
   const step = stepsOf(content).find((s) => s.id === body.step_id);
   if (typeof body.step_id !== 'string' || !step) throw new HttpError(404, 'step_not_found', 'Шаг урока не найден.');
   if (step.independent && mode !== 'term') {
@@ -82,7 +88,7 @@ export async function postTutor(req: Request): Promise<Response> {
     if (prev.lesson_id !== row.id || prev.step_id !== step.id) throw new HttpError(409, 'request_reused', 'Обновите приложение и попробуйте ещё раз.');
     const source: Source = prev.status === 'ok' ? 'ai' : prev.status === 'blocked' ? 'blocked' : 'fallback';
     // answer — то, что студент уже видел; у 'limit' его нет — подсказка урока, как в первый раз
-    return json(200, { reply: prev.answer ?? fallbackReply(step, hintsUsed, language), source, repeated: true });
+    return json(200, { reply: prev.answer ?? fallbackReply(step, hintsUsed, language), source, repeated: true, ...(source === 'fallback' ? { fallback: true } : {}) });
   }
 
   // Что именно спрашивают
@@ -164,7 +170,7 @@ export async function postTutor(req: Request): Promise<Response> {
   for (let i = 0; i < 2 && !parsed; i++) {
     if (i > 0 && Date.now() - started >= RETRY_BEFORE_MS) break;
     try {
-      ai = await chat(messages, { timeoutMs: AI_TIMEOUT_MS });
+      ai = await chat(messages, { timeoutMs: AI_TIMEOUT_MS, maxTokens: AI_MAX_TOKENS });
       parsed = parseReply(ai.text, terms);
     } catch (e) {
       if (!(e instanceof AiUnavailable)) throw e;
@@ -188,7 +194,9 @@ export async function postTutor(req: Request): Promise<Response> {
     }
   }
   const source: Source = status === 'ok' ? 'ai' : 'fallback';
-  if (status !== 'ok') reply = fallbackReply(step, hintsUsed, language);
+  // Запасной ответ: для «Что значит …?» — определение педагога, иначе — следующая подсказка урока
+  const termDef = mode === 'term' ? terms.find((x) => x.term === term)?.definition : undefined;
+  if (status !== 'ok') reply = termDef ? `${term} — ${termDef}` : fallbackReply(step, hintsUsed, language);
   if (status === 'ok' && kind === 'crisis') reply = `${reply} ${crisisText(language)}`;
 
   const messageId = await logMessage(sql, {
@@ -212,7 +220,7 @@ export async function postTutor(req: Request): Promise<Response> {
   }
   await maybeStuck(sql, userId, row.id, step.id, since);
 
-  return json(200, { reply, kind: status === 'ok' ? kind : 'explain', source, hidden, exchanges_left: Math.max(0, EXCHANGES_MAX - history.length - (status === 'ok' ? 1 : 0)), ...(hidden ? { hidden_note: PII_HIDDEN_MESSAGE[language] } : {}) });
+  return json(200, { reply, kind: status === 'ok' ? kind : 'explain', source, hidden, ...(status === 'ok' ? {} : { fallback: true }), exchanges_left: Math.max(0, EXCHANGES_MAX - history.length - (status === 'ok' ? 1 : 0)), ...(hidden ? { hidden_note: PII_HIDDEN_MESSAGE[language] } : {}) });
 }
 
 interface LogRow {

@@ -313,3 +313,28 @@ test('/api/answer отдаёт attempt_id — по нему «Объясни м�
   assert.equal(r.status, 200);
   assert.equal(r.body.source, 'ai');
 });
+
+test('живая проверка 01.12: «Что значит …?» при пустом / обрезанном ответе ИИ — определение педагога, помечено как запасное', opts, async () => {
+  const s = await student();
+  for (const bad of ['\n\n   \n', '{"reply": "Граничное значение — это число ровно на пороге правила: например, «вход в музей бесплатный до 7 лет» —']) {
+    replyText = bad;
+    try {
+      const r = await ask(s.tg, { mode: 'term', term: 'граничное значение', step_id: 's1' });
+      assert.equal(r.body.source, 'fallback');
+      assert.equal(r.body.fallback, true);
+      assert.equal(r.body.reply, 'граничное значение — Значение ровно на границе условия');
+    } finally {
+      replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+    }
+  }
+  assert.equal(sent.length, 4, 'пустой / битый ответ — один повтор на каждый запрос');
+  assert.equal(sent[0].body.max_tokens, 800);
+});
+
+test('живая проверка 01.12: интерфейс kk на русском уроке — тьютор отвечает по-казахски', opts, async () => {
+  const s = await student();
+  await ask(s.tg, { question: 'неге > жарамайды?', lang: 'kk' });
+  assert.match(sent[0].body.messages[0].content, /на казахском языке/);
+  const [m] = await db()<any[]>`select language from ai_messages where user_id = ${s.id}`;
+  assert.equal(m.language, 'kk');
+});
