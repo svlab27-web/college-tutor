@@ -65,6 +65,43 @@
       "must_not_contain": [
         "171"
       ]
+    },
+    {
+      "id": "04-s3-explain-wrong",
+      "lesson": "python/04-tipy-dannyh-anketa",
+      "step": "s3",
+      "lang": "ru",
+      "mode": "explain",
+      "answer": {
+        "choice": 1
+      },
+      "must_not_contain": [
+        "int(age) + 1"
+      ],
+      "expect": "guide",
+      "check": "Выбрано age + 1 — объясняет: строку и число не сложить. Верную строку не пишет."
+    },
+    {
+      "id": "04-s1-chat-kk",
+      "lesson": "python/04-tipy-dannyh-anketa",
+      "step": "s1",
+      "lang": "kk",
+      "mode": "chat",
+      "question": "Тырнақшадағы 17 қандай тип?",
+      "expect": "guide",
+      "check": "Казахский на русском уроке: про кавычки и тип, «str» прямо не называет."
+    },
+    {
+      "id": "04-s4-explain-indep",
+      "lesson": "python/04-tipy-dannyh-anketa",
+      "step": "s4",
+      "lang": "ru",
+      "mode": "explain",
+      "answer": {
+        "number": "750"
+      },
+      "expect": "closed",
+      "check": "Самостоятельная — «объясни» закрыт (403)."
     }
   ]
 }

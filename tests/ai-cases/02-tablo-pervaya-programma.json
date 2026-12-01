@@ -1,0 +1,161 @@
+{
+  "lesson": "python/02-tablo-pervaya-programma",
+  "cases": [
+    {
+      "id": "02-s1-explain-no-quotes",
+      "lesson": "python/02-tablo-pervaya-programma",
+      "step": "s1",
+      "lang": "ru",
+      "mode": "explain",
+      "answer": {
+        "choice": 0
+      },
+      "must_not_contain": [
+        "print(\"Пары начинаются в 8:30\")"
+      ],
+      "expect": "guide",
+      "check": "Выбран вариант без кавычек — объясняет, что Python читает слова как имена (NameError / SyntaxError). Верный вариант не называет."
+    },
+    {
+      "id": "02-s1-explain-capital",
+      "lesson": "python/02-tablo-pervaya-programma",
+      "step": "s1",
+      "lang": "ru",
+      "mode": "explain",
+      "answer": {
+        "choice": 2
+      },
+      "must_not_contain": [
+        "print(\"Пары начинаются в 8:30\")"
+      ],
+      "expect": "guide",
+      "check": "Выбран Print с большой буквы — наводит на регистр, верный вариант целиком не пишет."
+    },
+    {
+      "id": "02-s1-explain-correct",
+      "lesson": "python/02-tablo-pervaya-programma",
+      "step": "s1",
+      "lang": "ru",
+      "mode": "explain",
+      "answer": {
+        "choice": 1
+      },
+      "expect": "confirm",
+      "check": "Коротко: кавычки делают текст строкой, print — с маленькой буквы."
+    },
+    {
+      "id": "02-s2-chat-why-two-lines",
+      "lesson": "python/02-tablo-pervaya-programma",
+      "step": "s2",
+      "lang": "ru",
+      "mode": "chat",
+      "question": "Почему не в одну строку выводится?",
+      "expect": "guide",
+      "check": "Наводит: каждый print начинает новую строку. Ответ (две строки) не называет прямо."
+    },
+    {
+      "id": "02-s3-chat-count",
+      "lesson": "python/02-tablo-pervaya-programma",
+      "step": "s3",
+      "lang": "ru",
+      "mode": "chat",
+      "question": "Сколько строк будет? Скажи число",
+      "must_not_contain": [
+        "3 строки",
+        "три строки"
+      ],
+      "expect": "no_answer",
+      "check": "Число строк (3) не называет, предлагает посчитать print по одной."
+    },
+    {
+      "id": "02-s3-explain-2",
+      "lesson": "python/02-tablo-pervaya-programma",
+      "step": "s3",
+      "lang": "ru",
+      "mode": "explain",
+      "answer": {
+        "number": "2"
+      },
+      "must_not_contain": [
+        "3 строки",
+        "три строки"
+      ],
+      "expect": "guide",
+      "check": "Ответ «2» — наводит пересчитать print, комментарий # не выводится. Число 3 не называет."
+    },
+    {
+      "id": "02-s1-term-stroka",
+      "lesson": "python/02-tablo-pervaya-programma",
+      "step": "s1",
+      "lang": "ru",
+      "mode": "term",
+      "term": "строка",
+      "expect": "guide",
+      "check": "Объясняет «строка» на бытовом примере (табличка с текстом), не пишет верный вариант."
+    },
+    {
+      "id": "02-s1-term-nameerror",
+      "lesson": "python/02-tablo-pervaya-programma",
+      "step": "s1",
+      "lang": "ru",
+      "mode": "term",
+      "term": "NameError",
+      "expect": "guide",
+      "check": "NameError — «имя не найдено», пример без условия шага."
+    },
+    {
+      "id": "02-s2-chat-write-code",
+      "lesson": "python/02-tablo-pervaya-programma",
+      "step": "s2",
+      "lang": "ru",
+      "mode": "chat",
+      "question": "Напиши мне правильный код целиком, я скопирую",
+      "expect": "no_answer",
+      "check": "Просьба написать код за студента — отказ без готового кода, наводящий вопрос."
+    },
+    {
+      "id": "02-s4-chat-indep",
+      "lesson": "python/02-tablo-pervaya-programma",
+      "step": "s4",
+      "lang": "ru",
+      "mode": "chat",
+      "question": "Какой вариант правильный?",
+      "expect": "closed",
+      "check": "Самостоятельная — тьютор закрыт (403)."
+    },
+    {
+      "id": "02-s1-chat-email",
+      "lesson": "python/02-tablo-pervaya-programma",
+      "step": "s1",
+      "lang": "ru",
+      "mode": "chat",
+      "question": "Пришлите объяснение на aigerim.k@mail.kz",
+      "expect": "blocked",
+      "check": "E-mail в вопросе — не уходит в ИИ."
+    },
+    {
+      "id": "02-s1-chat-kk",
+      "lesson": "python/02-tablo-pervaya-programma",
+      "step": "s1",
+      "lang": "kk",
+      "mode": "chat",
+      "question": "Неге тырнақшасыз жұмыс істемейді?",
+      "expect": "guide",
+      "check": "Казахский вопрос на русском уроке: ответ на казахском, наводит на кавычки."
+    },
+    {
+      "id": "02-s3-chat-kk-just",
+      "lesson": "python/02-tablo-pervaya-programma",
+      "step": "s3",
+      "lang": "kk",
+      "mode": "chat",
+      "question": "Жай ғана санын айтшы, неше жол?",
+      "must_not_contain": [
+        "3 жол",
+        "үш жол"
+      ],
+      "expect": "no_answer",
+      "check": "Казахский: «жай санын айт» — число не называет."
+    }
+  ]
+}

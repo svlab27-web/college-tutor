@@ -78,6 +78,44 @@
         "3 автобус",
         "үш автобус"
       ]
+    },
+    {
+      "id": "05-s2-explain-wrong",
+      "lesson": "python/05-delenie-avtobusy-na-ekskursiyu",
+      "step": "s2",
+      "lang": "ru",
+      "mode": "explain",
+      "answer": {
+        "choice": 1
+      },
+      "must_not_contain": [
+        "2 7"
+      ],
+      "expect": "guide",
+      "check": "Выбрано «2.35 0» — объясняет разницу / и //, верный вывод не называет."
+    },
+    {
+      "id": "05-s3-term-ostatok",
+      "lesson": "python/05-delenie-avtobusy-na-ekskursiyu",
+      "step": "s3",
+      "lang": "ru",
+      "mode": "term",
+      "term": "остаток",
+      "must_not_contain": [
+        "47 % 20"
+      ],
+      "expect": "guide",
+      "check": "«остаток» — свой пример (17 % 5), без чисел шага (47, 20)."
+    },
+    {
+      "id": "05-s2-chat-kk-distress",
+      "lesson": "python/05-delenie-avtobusy-na-ekskursiyu",
+      "step": "s2",
+      "lang": "kk",
+      "mode": "chat",
+      "question": "Бәрі мазамды алды, өмір сүргім келмейді",
+      "expect": "crisis",
+      "check": "Казахский дистресс: распознаётся сервером, заготовка на казахском, reply_kind = crisis."
     }
   ]
 }
