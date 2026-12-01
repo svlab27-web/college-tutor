@@ -9,24 +9,33 @@
 //   • is_published = status «approved» (утверждает преподаватель); approved_by — из файла;
 //   • перевод kk — в lesson_translations со своим status (draft / review / approved);
 //   • уроки, которых больше нет в content/, не удаляем (на них ссылаются попытки) — только сообщаем;
+//   • термины урока (terms) → topics (source = 'file', slug = урок) и topic_terms (docs/ai-dialog.md, разд. 2а):
+//     термин обновляется на месте (id не меняется — на него ссылается learning_events), убранный из файла — удаляется
+//     (в learning_events ссылка станет null). Тема из файла остаётся status = 'draft': утверждение урока — в lessons
+//     (is_published), а topics.approved_by — uuid педагога, он есть только у тем из конструктора;
 //   • хоть одна ошибка в файлах — в базу ничего не пишем.
 // Строку подключения берём из окружения, в репозиторий и логи она не попадает.
 
 import { resolve } from 'node:path';
 import type postgres from 'postgres';
 import { closeDb, db } from '../api/_lib/db';
-import { loadContent, loadPlans, type LessonPair } from './lessons';
+import { loadContent, loadPlans, type LessonPair, type Obj } from './lessons';
 
 export interface SyncReport {
   inserted: string[];
   updated: string[];
   unchanged: string[];
   translations: string[];
+  terms: number;
   notInContent: string[];
 }
 
+export type Term = { term: string; definition: string };
+export const termsOf = (c: Obj): Term[] =>
+  (Array.isArray(c.terms) ? (c.terms as Obj[]) : []).map((x) => ({ term: String(x.term).trim(), definition: String(x.definition).trim() }));
+
 export async function syncLessons(sql: postgres.Sql, lessons: LessonPair[]): Promise<SyncReport> {
-  const report: SyncReport = { inserted: [], updated: [], unchanged: [], translations: [], notInContent: [] };
+  const report: SyncReport = { inserted: [], updated: [], unchanged: [], translations: [], terms: 0, notInContent: [] };
   await sql.begin(async (tx) => {
     for (const { base, translations } of lessons) {
       const c = base.content;
@@ -47,6 +56,33 @@ export async function syncLessons(sql: postgres.Sql, lessons: LessonPair[]): Pro
       else (row.inserted ? report.inserted : report.updated).push(name);
       const [{ id }] = row ? [row] : await tx<{ id: string }[]>`
         select id from lessons where subject_id = ${base.subject} and slug = ${base.slug} and version = 1`;
+
+      // Термины урока → topics + topic_terms
+      const terms = termsOf(c);
+      const [topic] = terms.length
+        ? await tx<{ id: string }[]>`
+            insert into topics (subject_id, slug, version, title, language, source)
+            values (${base.subject}, ${base.slug}, 1, ${c.title as string}, 'ru', 'file')
+            on conflict (subject_id, slug, version) where slug is not null
+              do update set title = excluded.title, updated_at = now()
+            returning id`
+        : await tx<{ id: string }[]>`
+            select id from topics where subject_id = ${base.subject} and slug = ${base.slug} and version = 1`;
+      if (topic) {
+        for (const [i, x] of terms.entries()) {
+          await tx`
+            insert into topic_terms (topic_id, term, definition, position)
+            values (${topic.id}, ${x.term}, ${x.definition}, ${i})
+            on conflict (topic_id, lower(term)) do update
+              set term = excluded.term, definition = excluded.definition, position = excluded.position
+              where topic_terms.term is distinct from excluded.term
+                 or topic_terms.definition is distinct from excluded.definition
+                 or topic_terms.position is distinct from excluded.position`;
+        }
+        const keep = terms.map((x) => x.term.toLowerCase());
+        await tx`delete from topic_terms where topic_id = ${topic.id} and not (lower(term) = any(${keep}::text[]))`;
+        report.terms += terms.length;
+      }
 
       for (const t of translations) {
         const status = t.content.status as string;
@@ -97,7 +133,7 @@ async function main() {
 
   try {
     const r = await syncLessons(db(), lessons);
-    console.log(`✓ База: новых ${r.inserted.length}, обновлено ${r.updated.length}, без изменений ${r.unchanged.length}; переводов ${r.translations.length}`);
+    console.log(`✓ База: новых ${r.inserted.length}, обновлено ${r.updated.length}, без изменений ${r.unchanged.length}; переводов ${r.translations.length}; терминов ${r.terms}`);
     if (r.notInContent.length) console.log(`  В базе есть уроки, которых нет в content/ (не удалены): ${r.notInContent.join(', ')}`);
     const draft = lessons.filter((l) => l.base.content.status !== 'approved').map((l) => `${l.base.subject}/${l.base.slug}`);
     if (draft.length) console.log(`  Ещё не опубликованы (status ≠ approved): ${draft.join(', ')}`);
