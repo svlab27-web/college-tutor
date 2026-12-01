@@ -354,6 +354,31 @@
     "variable": {
       "type": "string",
       "description": "Обозначение переменной в уроке (математика: x)"
+    },
+    "terms": {
+      "type": "array",
+      "maxItems": 20,
+      "description": "Термины урока с определениями педагога. lessons:sync создаёт по ним topics (source='file') и topic_terms — на них ссылается журнал «споткнулся на термине» (docs/ai-dialog.md, разд. 2а)",
+      "items": {
+        "type": "object",
+        "required": [
+          "term",
+          "definition"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "term": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "definition": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      }
     }
   }
 }

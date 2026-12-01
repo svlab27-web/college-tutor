@@ -58,7 +58,8 @@ function variantOf(step: Step, index: number): Obj | null {
 }
 
 // ── Урок для браузера ────────────────────────────────────────
-const LESSON_FIELDS = ['subject', 'slug', 'title', 'skill', 'minutes', 'week', 'order', 'story', 'material'] as const;
+// terms — термины с определениями педагога: студент видит их у «Что значит …?» (docs/ai-dialog.md, разд. 2а)
+const LESSON_FIELDS = ['subject', 'slug', 'title', 'skill', 'minutes', 'week', 'order', 'story', 'material', 'terms'] as const;
 // lab — лаборатория шага (content/lesson.schema.json): только входные значения и формула, ответов в ней нет
 const STEP_FIELDS = ['id', 'title', 'prompt', 'code', 'answer_type', 'options', 'hints', 'simple', 'independent', 'lab'] as const;
 const FREE_INPUT_FIELDS = ['prompt', 'answer_type', 'starter_code', 'tests', 'expected', 'label'] as const;

@@ -125,6 +125,25 @@ export function validateLesson(c: unknown): string[] {
   if ('status' in c && !STATUSES.includes(c.status as string)) errors.push(`status: одно из ${STATUSES.join(', ')}`);
   for (const k of ['approved_by', 'material', 'variable']) if (k in c && typeof c[k] !== 'string') errors.push(`${k}: строка`);
 
+  if ('terms' in c) {
+    if (!Array.isArray(c.terms)) errors.push('terms: массив');
+    else {
+      if (c.terms.length > 20) errors.push('terms: не больше 20 терминов');
+      const seen = new Set<string>();
+      c.terms.forEach((x, i) => {
+        const at = `terms[${i}]`;
+        if (!isObj(x) || !isStr(x.term) || !isStr(x.definition)) return errors.push(`${at}: нужны term и definition`);
+        const extra = Object.keys(x).filter((k) => k !== 'term' && k !== 'definition');
+        if (extra.length) errors.push(`${at}: лишние поля ${extra.join(', ')}`);
+        if ((x.term as string).length > 60) errors.push(`${at}.term: не длиннее 60 знаков`);
+        if ((x.definition as string).length > 500) errors.push(`${at}.definition: не длиннее 500 знаков`);
+        const k = (x.term as string).trim().toLowerCase();
+        if (seen.has(k)) errors.push(`${at}.term: «${x.term}» повторяется`);
+        seen.add(k);
+      });
+    }
+  }
+
   const steps = c.steps;
   if ('steps' in c && (!Array.isArray(steps) || steps.length === 0)) errors.push('steps: хотя бы один шаг');
   const ids = new Set<string>();
@@ -210,6 +229,8 @@ export function structureOf(c: Obj): Json {
   return {
     subject: c.subject ?? null,
     slug: c.slug ?? null,
+    // термины перевода — те же по порядку: на них по номеру ссылаются topic_terms (переводятся только тексты)
+    terms: Array.isArray(c.terms) ? c.terms.length : 0,
     steps: steps.map((s) => ({
       id: s.id ?? null,
       answer_type: s.answer_type ?? null,

@@ -213,3 +213,19 @@ test('лаборатория уходит в браузер, но не в сам
   assert.deepEqual(publicStep(step, 0).lab, lab);
   assert.equal(publicStep({ ...step, independent: true }, 0).lab, undefined);
 });
+
+// ── Термины урока (terms, docs/ai-dialog.md разд. 2а) ──
+import { validateLesson as vTerms } from '../scripts/lessons';
+const baseLesson = () => ({
+  subject: 'python', slug: '01-x', title: 'Т', skill: 'С', minutes: 5, story: 'И', status: 'draft',
+  steps: [{ id: 's1', title: 'Ш', prompt: 'В', answer_type: 'choice', options: ['a', 'b'], expected: 0, hints: [] }],
+});
+test('terms: правильные проходят', () => {
+  assert.deepEqual(vTerms({ ...baseLesson(), terms: [{ term: 'print', definition: 'вывод' }] }), []);
+});
+test('terms: повтор без учёта регистра, пустые и лишние поля — ошибки', () => {
+  const e = vTerms({ ...baseLesson(), terms: [{ term: 'Print', definition: 'a' }, { term: 'print', definition: 'b' }, { term: '', definition: 'c' }, { term: 'x', definition: 'd', extra: 1 }] });
+  assert.ok(e.some((x) => x.includes('повторяется')));
+  assert.ok(e.some((x) => x.includes('terms[2]')));
+  assert.ok(e.some((x) => x.includes('лишние поля')));
+});
