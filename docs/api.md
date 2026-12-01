@@ -168,7 +168,7 @@
 }
 ```
 
-`parts` — только у шагов с `number_part`: `{ choice, number }` или `{ number, part }`. `reveal` — `{ checks?, free_input? }`, только при `correct: true`. `saved: false` и `progress: null` — демо или нет согласий. Самостоятельная у заведённого студента без согласий — `correct: null` и текст «проверим, когда включится сохранение» (чтобы нельзя было перебрать ответ до согласия); демо проверяется как обычно. Ошибки: `400 bad_answer` (не тот формат), `404 lesson_not_found` / `step_not_found`, `409 request_reused`, `422 browser_check` (тип ответа проверяется в браузере).
+`attempt_id` — id записанной попытки (только при `saved: true`): по нему «Объясни мой ответ» (`POST /api/tutor`, `mode: explain`). `parts` — только у шагов с `number_part`: `{ choice, number }` или `{ number, part }`. `reveal` — `{ checks?, free_input? }`, только при `correct: true`. `saved: false` и `progress: null` — демо или нет согласий. Самостоятельная у заведённого студента без согласий — `correct: null` и текст «проверим, когда включится сохранение» (чтобы нельзя было перебрать ответ до согласия); демо проверяется как обычно. Ошибки: `400 bad_answer` (не тот формат), `404 lesson_not_found` / `step_not_found`, `409 request_reused`, `422 browser_check` (тип ответа проверяется в браузере).
 
 **`GET /api/curator/progress?group_id=`** — вкладка «Прогресс» (только чтение, доступ как у `/api/curator/students`):
 

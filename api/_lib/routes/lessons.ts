@@ -290,12 +290,12 @@ export async function postAnswer(req: Request): Promise<Response> {
     if (!inserted.length) {
       // Повтор того же нажатия: отвечаем по записанной попытке. Тот же request_id для другого
       // шага или с другим ответом — ошибка клиента, а не новая попытка.
-      const [prev] = await tx<{ lesson_id: string; step_id: string; answer: Obj; is_correct: boolean }[]>`
-        select lesson_id, step_id, answer, is_correct from attempts where user_id = ${userId} and request_id = ${requestId}`;
+      const [prev] = await tx<{ id: string; lesson_id: string; step_id: string; answer: Obj; is_correct: boolean }[]>`
+        select id, lesson_id, step_id, answer, is_correct from attempts where user_id = ${userId} and request_id = ${requestId}`;
       if (!prev || prev.lesson_id !== row.id || prev.step_id !== step.id || canon(prev.answer) !== canon(stored)) {
         throw new HttpError(409, 'request_reused', 'Обновите приложение и попробуйте ещё раз.');
       }
-      return { correct: prev.is_correct, progress: (await lessonProgress(tx, userId, row.id, row.content))! };
+      return { attemptId: prev.id, correct: prev.is_correct, progress: (await lessonProgress(tx, userId, row.id, row.content))! };
     }
     // Прогресс считаем по основному тексту урока (структура перевода с ним совпадает, 003)
     const p = (await lessonProgress(tx, userId, row.id, row.content))!;
@@ -311,9 +311,10 @@ export async function postAnswer(req: Request): Promise<Response> {
     // Термин прояснён (docs/ai-dialog.md, разд. 7): студент спотыкался на термине на этом шаге,
     // а теперь ответил верно — term_resolved для каждого такого термина, один раз после последней «запинки»
     if (check.correct) await resolveTerms(tx, userId, row.id, step.id);
-    return { correct: check.correct, progress: (await lessonProgress(tx, userId, row.id, row.content))! };
+    return { attemptId: inserted[0].id, correct: check.correct, progress: (await lessonProgress(tx, userId, row.id, row.content))! };
   });
-  return json(200, { ...check, ...(reveal ? { reveal } : {}), saved: true, progress: outcome.progress });
+  // attempt_id — для «Объясни мой ответ» (POST /api/tutor, mode = explain)
+  return json(200, { ...check, ...(reveal ? { reveal } : {}), saved: true, attempt_id: outcome.attemptId, progress: outcome.progress });
 }
 
 /**
