@@ -13,7 +13,8 @@
     "lessons:check": "tsc && node dist/scripts/sync-lessons.js --check",
     "lessons:sync": "tsc && node dist/scripts/sync-lessons.js",
     "lessons:sql": "tsc && node dist/scripts/lessons-sql.js",
-    "staff:sql": "tsc && node dist/scripts/staff-sql.js"
+    "staff:sql": "tsc && node dist/scripts/staff-sql.js",
+    "ai:cases": "tsc && node dist/scripts/ai-cases.js"
   },
   "dependencies": {
     "postgres": "^3.4.5"

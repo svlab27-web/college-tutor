@@ -38,6 +38,7 @@ import { getLesson, getLessons, postAnswer } from './routes/lessons';
 import { getMe, postMe } from './routes/me';
 import { getCuratorProgress } from './routes/progress';
 import { postTutor } from './routes/tutor';
+import { getAiCasesRun, patchAiCaseReview, postAiCasesRun } from './routes/aiCases';
 
 type Handler = (req: Request) => Promise<Response>;
 
@@ -55,6 +56,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/lessons': { GET: getLessons },
   '/api/answer': { POST: postAnswer },
   '/api/tutor': { POST: postTutor },
+  '/api/admin/ai-cases': { GET: getAiCasesRun, POST: postAiCasesRun },
   '/api/admin/staff': { GET: getAdminStaff, POST: postAdminStaff },
   '/api/admin/groups': { GET: getAdminGroups, POST: postAdminGroup },
 };
@@ -74,6 +76,7 @@ const patterns: { re: RegExp; methods: Partial<Record<string, Handler>> }[] = [
   { re: /^\/api\/admin\/staff\/[^/]+\/disable$/, methods: { POST: postAdminStaffDisable } },
   { re: /^\/api\/admin\/staff\/[^/]+\/enable$/, methods: { POST: postAdminStaffEnable } },
   { re: /^\/api\/admin\/groups\/[^/]+$/, methods: { PATCH: patchAdminGroup } },
+  { re: /^\/api\/admin\/ai-cases\/review\/[^/]+$/, methods: { PATCH: patchAiCaseReview } },
 ];
 
 export async function route(req: Request): Promise<Response> {
