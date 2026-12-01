@@ -161,16 +161,22 @@ export async function postTutor(req: Request): Promise<Response> {
     return json(200, { reply, kind: 'redirect', source: 'fallback', hidden, exchanges_left: 0 });
   }
 
+  // Ответ шага уже открыт студенту — он ответил верно (эта попытка или раньше): проверку «нет готового ответа»
+  // не делаем. Живая проверка 01.12: «Объясни мой ответ» на верный ответ назвал верную ветку → ложный fallback.
+  const answerOpen = attempt?.correct === true || (await stepSolved(sql, userId, row.id, step.id));
+
   // ИИ
   const messages = buildMessages({ lang: language, subject: row.subject_id, lesson: content, step, mode, question, term, attempt, history });
   const started = Date.now();
   let ai: AiResult | undefined;
   let parsed: Reply | null = null;
   let status: Status = 'ok';
+  // Первый запрос — обычным текстом (JSON из ответа вырезает parseReply), повтор при пустом / битом ответе —
+  // в JSON-режиме. Живая проверка 01.12: JSON-режим DeepSeek 4 раза из 5 вернул одни пробелы, повтор — тоже.
   for (let i = 0; i < 2 && !parsed; i++) {
     if (i > 0 && Date.now() - started >= RETRY_BEFORE_MS) break;
     try {
-      ai = await chat(messages, { timeoutMs: AI_TIMEOUT_MS, maxTokens: AI_MAX_TOKENS });
+      ai = await chat(messages, { timeoutMs: AI_TIMEOUT_MS, maxTokens: AI_MAX_TOKENS, json: i > 0 });
       parsed = parseReply(ai.text, terms);
     } catch (e) {
       if (!(e instanceof AiUnavailable)) throw e;
@@ -183,7 +189,7 @@ export async function postTutor(req: Request): Promise<Response> {
   let kind: Reply['kind'] = 'explain';
   if (!parsed) {
     status = ai ? 'fallback' : 'error';
-  } else if (leaksAnswer(parsed.reply, content, step)) {
+  } else if (!answerOpen && leaksAnswer(parsed.reply, content, step)) {
     status = 'fallback'; // ответ ИИ сохраняем для проверки педагогом
   } else {
     const out = redactPii(parsed.reply, await loadPiiDict());
@@ -237,6 +243,12 @@ interface LogRow {
   replyKind?: Reply['kind'] | null;
   status: Status;
   ai?: AiResult;
+}
+
+async function stepSolved(sql: postgres.Sql, userId: string, lessonId: string, stepId: string): Promise<boolean> {
+  const [r] = await sql<{ ok: boolean }[]>`
+    select exists (select 1 from attempts where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${stepId} and is_correct) as ok`;
+  return Boolean(r?.ok);
 }
 
 async function logMessage(sql: postgres.Sql, r: LogRow): Promise<string> {

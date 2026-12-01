@@ -33,7 +33,7 @@ function cost(input: number | null, output: number | null): number | null {
 
 export async function chat(
   messages: ChatMessage[],
-  o: { timeoutMs: number; maxTokens?: number; temperature?: number },
+  o: { timeoutMs: number; maxTokens?: number; temperature?: number; json?: boolean },
   fetchImpl: typeof fetch = fetch,
 ): Promise<AiResult> {
   const provider = env('AI_PROVIDER') ?? 'deepseek';
@@ -52,7 +52,8 @@ export async function chat(
         messages,
         temperature: o.temperature ?? 0.3,
         max_tokens: o.maxTokens ?? 300,
-        response_format: { type: 'json_object' },
+        // JSON-режим DeepSeek иногда возвращает только пробелы (живая проверка 01.12) — включаем его по запросу
+        ...(o.json ? { response_format: { type: 'json_object' } } : {}),
         stream: false,
       }),
       signal: AbortSignal.timeout(o.timeoutMs),
