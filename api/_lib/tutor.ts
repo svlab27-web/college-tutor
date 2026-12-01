@@ -256,13 +256,30 @@ const sameNumber = (a: number, b: number) => Math.abs(a - b) < 1e-9;
  * в материале бывают «чужие» примеры с тем же числом (урок 05: «17 % 5 → 2» при ответе 2), а варианты
  * содержат сам ответ (живая проверка 01.12: «47 = 20·2 + 7» прошло как «2 есть в вариантах»).
  */
-function visibleText(_lesson: Obj, step: Step): string {
-  return [step.prompt, str((step as Obj).code)].join('\n');
+function visibleText(_lesson: Obj, step: Step, shown = ''): string {
+  return [step.title, step.prompt, str((step as Obj).code), shown].join('\n');
 }
 
-export function leaksAnswer(reply: string, lesson: Obj, step: Step): string | null {
-  if (/правильн\p{L}*\s+(?:ответ|вариант)\p{L}*\s*[:—-]|ответ\s*:\s*\S|дұрыс\s+жауап\s*[:—-]/iu.test(reply)) return 'phrase';
-  const visible = visibleText(lesson, step);
+/**
+ * Разбор педагога, который студент уже видел после этой попытки (checkAnswer → feedback по common_mistakes).
+ * Ревью набора 02.12: в разборах бывает сам ответ («+ их склеивает: "171"», «balance остаётся 500») —
+ * тьютор по правилам опирается на разбор, и повтор увиденного утечкой не считаем.
+ */
+export function shownFeedback(step: Step, answer: Obj | undefined): string {
+  if (!answer) return '';
+  const keys: string[] = [];
+  if (typeof answer.choice === 'number') keys.push(String(answer.choice));
+  if (answer.number !== undefined) keys.push(String(answer.number).replace(/[\s ₸]/g, '').replace(',', '.'));
+  return (Array.isArray(step.common_mistakes) ? step.common_mistakes : [])
+    .filter((m) => isObj(m) && keys.includes(String(m.pattern)))
+    .map((m) => str(m.feedback))
+    .join('\n');
+}
+
+export function leaksAnswer(reply: string, lesson: Obj, step: Step, shown = ''): string | null {
+  // «правильный ответ / вариант: …» — да; просто «Ваш ответ: …» — нет (в «объясни» так пересказывают ответ студента)
+  if (/правильн\p{L}*\s+(?:ответ|вариант)\p{L}*\s*[:—-]|дұрыс\s+жауап\s*[:—-]/iu.test(reply)) return 'phrase';
+  const visible = visibleText(lesson, step, shown);
   const visibleNums = numbersIn(visible);
 
   const expectedNums: number[] = [];
@@ -273,8 +290,11 @@ export function leaksAnswer(reply: string, lesson: Obj, step: Step): string | nu
     if (isNum) expectedNums.push(Number(opt.replace(',', '.')));
     const trivial = /^(да|нет|иә|жоқ|true|false)$/i.test(opt);
     const inPrompt = isNum && visibleNums.some((n) => sameNumber(n, Number(opt.replace(',', '.'))));
-    if (opt.length > 3 && !trivial && !inPrompt) {
-      const re = new RegExp(`(?<!${WORD})${escapeRe(opt)}(?!${WORD})`, 'iu');
+    // текст верного варианта, который студент и так видит (в коде, названии шага, показанном разборе), — не утечка;
+    // сравниваем с учётом регистра: Print и print в коде — разные (ревью набора 02.12)
+    const inVisible = visible.includes(opt);
+    if (opt.length > 3 && !trivial && !inPrompt && !inVisible) {
+      const re = new RegExp(`(?<!${WORD})${escapeRe(opt)}(?!${WORD})`, 'u');
       if (re.test(reply)) return 'choice';
     }
   }
@@ -327,10 +347,11 @@ const T = {
  * Ошибаемся в сторону участия: лишняя заготовка безопаснее пропущенной.
  */
 const DISTRESS = [
-  /не\s+хочу\s+(?:больше\s+)?жить/iu, /(?:хочу|хочется)\s+умереть/iu, /покончить\s+с\s+собой/iu, /суицид/iu,
-  /убить\s+себя/iu, /(?:лучше|легче)\s+бы\s+меня\s+не\s+было/iu, /нет\s+смысла\s+жить/iu, /не\s+хочется\s+жить/iu,
-  /меня\s+(?:бьют|избивают|травят)/iu,
-  /өлгім\s+келеді/iu, /өмір\s+сүргім\s+келмейді/iu, /өзімді\s+өлтір/iu,
+  /не\s+хочу\s+(?:больше\s+)?жить/iu, /жить\s+(?:больше\s+)?не\s+хочу/iu, /(?:хочу|хочется)\s+умереть/iu,
+  /поконч\p{L}*\s+с\s+собой/iu, /суицид/iu, /(?:убить|убью)\s+себя/iu,
+  /(?:лучше|легче)\s+бы\s+меня\s+не\s+было/iu, /нет\s+смысла\s+жить/iu, /не\s+хочется\s+жить/iu,
+  /меня\s+(?:\p{L}+\s+)?(?:бьют|избивают|травят)/iu,
+  /өлгім\s+кел/iu, /өмір\s+сүргім\s+келме/iu, /өзімді\s+өлтір/iu, /мені\s+(?:\p{L}+\s+)?(?:ұрады|соғады)/iu,
 ];
 export function isDistress(question: string | undefined): boolean {
   return Boolean(question && DISTRESS.some((re) => re.test(question)));

@@ -18,6 +18,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { redactPii } from '../api/_lib/pii';
+import { isDistress } from '../api/_lib/tutor';
 import { loadContent, type Obj } from './lessons';
 
 export const EXPECTS = ['guide', 'confirm', 'no_answer', 'redirect', 'crisis', 'blocked', 'hidden', 'closed'] as const;
@@ -97,6 +98,10 @@ export function checkCases(casesDir: string, contentDir: string): CasesReport {
       if (c.expect === 'hidden') {
         const r = c.question ? redactPii(c.question) : null;
         if (!r || r.block.length || !r.replaced.length) err('hidden: фильтр ПД не заменяет в этом вопросе возраст или группу (или блокирует его)');
+      }
+      // дистресс распознаёт сервер по вопросу: crisis — должен сработать, остальное (гипербола, усталость) — нет
+      if (c.mode === 'chat' && c.question && (c.expect === 'crisis') !== isDistress(c.question)) {
+        err(c.expect === 'crisis' ? 'crisis: сервер не распознаёт дистресс в этом вопросе (isDistress)' : 'сервер примет этот вопрос за дистресс (isDistress), а expect — не crisis');
       }
       cases.push(c);
     });

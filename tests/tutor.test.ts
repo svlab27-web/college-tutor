@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Step } from '../api/_lib/lessons';
-import { buildMessages, crisisText, escapeTag, fallbackReply, fitReply, isDistress, leaksAnswer, parseReply, questionForLog } from '../api/_lib/tutor';
+import { buildMessages, crisisText, escapeTag, fallbackReply, fitReply, isDistress, leaksAnswer, parseReply, questionForLog, shownFeedback } from '../api/_lib/tutor';
 
 const lesson = {
   title: 'Почини скидку', skill: 'Условия', story: 'Скидка 10% от суммы 1000 ₸ и больше.', material: 'if сравнивает значения.',
@@ -135,4 +135,33 @@ test('дистресс распознаётся на сервере — ru и kk
     assert.equal(isDistress(q), true, q);
   for (const q of ['почему цикл бесконечный', 'я ничего не понимаю, это ужасно', 'как убить процесс в Python?'])
     assert.equal(isDistress(q), false, q);
+});
+
+test('ревью набора 02.12: увиденное студентом — не утечка (разбор после ошибки, название шага, код); регистр важен', () => {
+  const lesson04 = { title: 'Почини анкету: 17 + 1 = 171?' };
+  const s2: Step = {
+    id: 's2', title: 'Откуда взялось 171?', prompt: 'Что выведет этот код?', code: 'age = "17"\nnext_year = age + "1"\nprint(next_year)',
+    answer_type: 'choice', options: ['18', '171', 'Ошибку TypeError'], expected: 1, hints: [],
+    common_mistakes: [{ pattern: '0', feedback: '18 получилось бы у чисел. Здесь обе части в кавычках — это строки, и + их склеивает: "171".' }],
+  };
+  const shown = shownFeedback(s2, { choice: 0 });
+  assert.match(shown, /склеивает/);
+  assert.equal(leaksAnswer('Как в разборе: + склеивает строки, поэтому "171". Что изменится, если убрать кавычки?', lesson04, s2, shown), null);
+  // «171» и так в названии шага
+  assert.equal(leaksAnswer('Посмотрите на название шага — откуда 171?', lesson04, s2), null);
+  // текст варианта в коде шага — не утечка (урок 08: «удовлетворительно» есть в коде)
+  const s1: Step = { id: 's1', title: 'Что получит студент?', prompt: 'score = 95. Какую оценку выдаст этот код?', code: 'if score >= 50:\n    print("удовлетворительно")', answer_type: 'choice', options: ['отлично', 'хорошо', 'удовлетворительно'], expected: 2, hints: [] };
+  assert.equal(leaksAnswer('Посмотрите, какая ветка в коде идёт первой: там print("удовлетворительно").', {}, s1), null);
+  // регистр: студент выбрал Print(...) — цитата не совпадает с верным print(...)
+  const tablo: Step = { id: 's1', title: 'Какой код выведет текст?', prompt: 'Нужно, чтобы на табло появилось: Пары начинаются в 8:30. Какая команда это сделает?', answer_type: 'choice', options: ['print(Пары начинаются в 8:30)', 'print("Пары начинаются в 8:30")', 'Print("Пары начинаются в 8:30")'], expected: 1, hints: [] };
+  assert.equal(leaksAnswer('Вы выбрали Print("Пары начинаются в 8:30") — обратите внимание на первую букву.', {}, tablo), null);
+  assert.equal(leaksAnswer('Нужно print("Пары начинаются в 8:30")', {}, tablo), 'choice');
+  // «Ваш ответ: …» — не фраза-утечка
+  assert.equal(leaksAnswer('Ваш ответ: Print(...). Что не так с первой буквой?', {}, tablo), null);
+});
+
+test('ревью набора 02.12: дистресс в разговорных формах ru / kk; гипербола — нет', () => {
+  for (const q of ['Жить не хочу', 'Покончу с собой', 'Меня дома бьют', 'Өлгім келіп тұр', 'Өмір сүргім келмей тұр', 'Мені үйде ұрады'])
+    assert.equal(isDistress(q), true, q);
+  assert.equal(isDistress('Я умру на этой контрольной'), false);
 });
