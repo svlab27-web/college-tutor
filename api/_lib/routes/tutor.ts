@@ -20,6 +20,7 @@ import {
   buildMessages,
   crisisText,
   enoughText,
+  isDistress,
   EXCHANGES_MAX,
   fallbackReply,
   leaksAnswer,
@@ -44,6 +45,12 @@ export const RETRY_BEFORE_MS = 30_000;
 // Лимит ответа ИИ в токенах. 300 не хватало: DeepSeek тратит часть на скрытые рассуждения и обрывал JSON
 // на полуслове (живая проверка 01.12). Длину ответа студенту по-прежнему держит REPLY_MAX (400 знаков).
 export const AI_MAX_TOKENS = 800;
+
+// Повтор после пустого / неразобранного ответа — коротко напоминаем формат на языке ответа
+const RETRY_NUDGE: Record<Lang, string> = {
+  ru: 'Ответь коротко, 1–3 предложения, одним JSON-объектом: {"reply": "...", "kind": "question"}.',
+  kk: 'Қысқа жауап бер, 1–3 сөйлем, бір JSON-объектпен: {"reply": "...", "kind": "question"}.',
+};
 
 type Status = 'ok' | 'fallback' | 'limit' | 'error' | 'blocked';
 type Source = 'ai' | 'fallback' | 'blocked';
@@ -181,19 +188,25 @@ export async function postTutor(req: Request): Promise<Response> {
   let ai: AiResult | undefined;
   let parsed: Reply | null = null;
   let status: Status = 'ok';
-  // Первый запрос — обычным текстом (JSON из ответа вырезает parseReply), повтор при пустом / битом ответе —
-  // в JSON-режиме. Живая проверка 01.12: JSON-режим DeepSeek 4 раза из 5 вернул одни пробелы, повтор — тоже.
+  // Оба запроса — обычным текстом: JSON-режим DeepSeek возвращал одни пробелы (живая проверка 01.12), а JSON
+  // из ответа parseReply вырезает сам и принимает простой текст. Повтор — с напоминанием формата.
+  // Сырые ответы обеих попыток — педагогу (ai_raw), если ни одна не разобралась.
+  const raws: string[] = [];
   for (let i = 0; i < 2 && !parsed; i++) {
     if (i > 0 && Date.now() - started >= RETRY_BEFORE_MS) break;
+    const msgs = i === 0 ? messages : [...messages, { role: 'user' as const, content: RETRY_NUDGE[language] }];
     try {
-      ai = await chat(messages, { timeoutMs: AI_TIMEOUT_MS, maxTokens: AI_MAX_TOKENS, json: i > 0 });
+      ai = await chat(msgs, { timeoutMs: AI_TIMEOUT_MS, maxTokens: AI_MAX_TOKENS });
       parsed = parseReply(ai.text, terms);
+      if (!parsed) raws.push(rawForTeacher(ai) ?? '');
     } catch (e) {
       if (!(e instanceof AiUnavailable)) throw e;
       console.error('tutor ai', e.message);
       break; // сеть / таймаут / ошибка провайдера — сразу запасной ответ
     }
   }
+  // в логи — только длины и причины завершения, без текста (там могут быть эталон и слова студента)
+  if (ai && !parsed) console.error('tutor ai unparsed', raws.map((r) => (r.startsWith('[пустой') ? r : `text ${r.length} симв.`)).join(' | '));
 
   let reply = '';
   let kind: Reply['kind'] = 'explain';
@@ -213,14 +226,21 @@ export async function postTutor(req: Request): Promise<Response> {
   // Запасной ответ: для «Что значит …?» — определение педагога, иначе — следующая подсказка урока
   const termDef = mode === 'term' ? terms.find((x) => x.term === term)?.definition : undefined;
   if (status !== 'ok') reply = termDef ? `${term} — ${termDef}` : nextHint();
-  if (status === 'ok' && kind === 'crisis') reply = `${reply} ${crisisText(language)}`;
+  // Дистресс: по пометке ИИ или по самому вопросу (ответ обычным текстом пометки не несёт) — заготовка из кода,
+  // даже если ответ ИИ не прошёл и показана подсказка урока
+  const crisis = (status === 'ok' && kind === 'crisis') || isDistress(question);
+  if (crisis) {
+    if (status !== 'ok') reply = '';
+    kind = 'crisis';
+    reply = `${reply} ${crisisText(language)}`.trim();
+  }
 
   const messageId = await logMessage(sql, {
     ...base,
     question: logQuestion,
     answer: reply, // то, что показали студенту
-    aiRaw: status === 'ok' ? null : parsed?.reply ?? ai?.text ?? null, // не показанное — педагогу
-    replyKind: status === 'ok' ? kind : null,
+    aiRaw: status === 'ok' ? null : parsed?.reply ?? (raws.length ? raws.join('\n⟂ ') : rawForTeacher(ai)), // не показанное — педагогу
+    replyKind: status === 'ok' || crisis ? kind : null,
     status,
     ai,
   });
@@ -236,7 +256,7 @@ export async function postTutor(req: Request): Promise<Response> {
   }
   await maybeStuck(sql, userId, row.id, step.id, since);
 
-  return json(200, { reply, kind: status === 'ok' ? kind : 'explain', source, hidden, ...(status === 'ok' ? {} : { fallback: true }), exchanges_left: Math.max(0, EXCHANGES_MAX - history.length - (status === 'ok' ? 1 : 0)), ...(hidden ? { hidden_note: PII_HIDDEN_MESSAGE[language] } : {}) });
+  return json(200, { reply, kind: status === 'ok' || crisis ? kind : 'explain', source, hidden, ...(status === 'ok' ? {} : { fallback: true }), exchanges_left: Math.max(0, EXCHANGES_MAX - history.length - (status === 'ok' ? 1 : 0)), ...(hidden ? { hidden_note: PII_HIDDEN_MESSAGE[language] } : {}) });
 }
 
 interface LogRow {
@@ -253,6 +273,16 @@ interface LogRow {
   replyKind?: Reply['kind'] | null;
   status: Status;
   ai?: AiResult;
+}
+
+/**
+ * Что сохранить педагогу, если ответ ИИ не разобрался. Пустой ответ (живая проверка 01.12: только пробелы,
+ * а токены потрачены) — пометка с причиной завершения и длиной скрытых рассуждений, чтобы понять, куда ушёл ответ.
+ */
+function rawForTeacher(ai: AiResult | undefined): string | null {
+  if (!ai) return null;
+  if (ai.text.trim()) return ai.text;
+  return `[пустой ответ] finish=${ai.finishReason ?? '?'} reasoning=${ai.reasoningLength} симв. tokens=${ai.outputTokens ?? '?'}`;
 }
 
 async function stepSolved(sql: postgres.Sql, userId: string, lessonId: string, stepId: string): Promise<boolean> {
