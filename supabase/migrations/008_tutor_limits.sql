@@ -25,6 +25,15 @@ alter table ai_messages add column run_id text;
 -- Версия правил тьютора: каждая правка правил — новая версия; результаты 100 случаев привязаны к ней.
 alter table ai_messages add column prompt_version text;
 
+-- answer — только то, что ПОКАЗАЛИ студенту (повтор request_id отдаёт его же). Ответ ИИ, которого студент
+-- не увидел (поймана выдача готового ответа или личные данные), — отдельно, для проверки педагогом.
+alter table ai_messages add column ai_raw text;
+
+-- Вид ответа тьютора (question / explain / confirm / redirect / crisis): crisis — пометка для куратора.
+alter table ai_messages add column reply_kind text
+  constraint ai_messages_reply_kind check (reply_kind in ('question','explain','confirm','redirect','crisis'));
+create index ai_messages_crisis on ai_messages (created_at) where reply_kind = 'crisis';
+
 -- ── 2. Лимиты запросов (#58) ─────────────────────────────────
 -- Счётчик на окно: key = '<лимит>:<кто>' (кто — user_id студента; демо ИИ не получает),
 -- window_start — начало окна (минута; сутки — по времени Казахстана, UTC+5). Функции Vercel без состояния, поэтому в базе:
