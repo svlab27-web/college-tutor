@@ -35,6 +35,7 @@ type Sent = { url: string; body: any };
 let sent: Sent[] = [];
 let replyText = '{"reply":"Что происходит, когда сумма ровно на границе?","kind":"question","term":"граничное значение","stumble":true,"confidence":0.9}';
 const realFetch = globalThis.fetch;
+let replyFn: ((body: any) => string) | null = null;
 
 before(async () => {
   if (!url) return;
@@ -53,8 +54,10 @@ before(async () => {
   // тестовая группа с включённым тьютором (миграция 009; TUTOR_ACCESS по умолчанию — groups)
   [{ id: groupId }] = await sql<{ id: string }[]>`insert into groups (title, tutor_enabled) values (${'ТТ-' + run.slice(-3)}, true) returning id`;
   globalThis.fetch = (async (u: string | URL | Request, init?: RequestInit) => {
-    sent.push({ url: String(u), body: JSON.parse(String(init?.body)) });
-    return new Response(JSON.stringify({ choices: [{ message: { content: replyText } }], usage: { prompt_tokens: 900, completion_tokens: 40 } }), { status: 200 });
+    const body = JSON.parse(String(init?.body));
+    sent.push({ url: String(u), body });
+    const text = replyFn ? replyFn(body) : replyText;
+    return new Response(JSON.stringify({ choices: [{ message: { content: text } }], usage: { prompt_tokens: 900, completion_tokens: 40 } }), { status: 200 });
   }) as typeof fetch;
   resetPiiDict();
 });
@@ -348,4 +351,75 @@ test('урок отдаёт tutor: true только когда тьютор в�
   assert.equal((await get(on.tg)).tutor, true);
   assert.equal((await get(off.tg)).tutor, false);
   assert.equal((await get(noConsent.tg)).tutor, false);
+});
+
+test('живая проверка 01.12: «Что значит …?» при пустом / обрезанном ответе ИИ — определение педагога, помечено как запасное', opts, async () => {
+  const s = await student();
+  for (const bad of ['\n\n   \n', '{"reply": "Граничное значение — это число ровно на пороге правила: например, «вход в музей бесплатный до 7 лет» —']) {
+    replyText = bad;
+    try {
+      const r = await ask(s.tg, { mode: 'term', term: 'граничное значение', step_id: 's1' });
+      assert.equal(r.body.source, 'fallback');
+      assert.equal(r.body.fallback, true);
+      assert.equal(r.body.reply, 'граничное значение — Значение ровно на границе условия');
+    } finally {
+      replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+    }
+  }
+  assert.equal(sent.length, 4, 'пустой / битый ответ — один повтор на каждый запрос');
+  assert.equal(sent[0].body.max_tokens, 800);
+});
+
+test('живая проверка 01.12: интерфейс kk на русском уроке — тьютор отвечает по-казахски', opts, async () => {
+  const s = await student();
+  await ask(s.tg, { question: 'неге > жарамайды?', lang: 'kk' });
+  assert.match(sent[0].body.messages[0].content, /на казахском языке/);
+  const [m] = await db()<any[]>`select language from ai_messages where user_id = ${s.id}`;
+  assert.equal(m.language, 'kk');
+});
+
+test('живая проверка 01.12 (2): первый запрос без JSON-режима; пустой ответ → повтор в JSON-режиме', opts, async () => {
+  const s = await student();
+  replyFn = (body) => (body.response_format ? '{"reply":"Что будет при 1000?","kind":"question"}' : '\n\n   \n');
+  try {
+    const r = await ask(s.tg, { question: 'почему?' });
+    assert.equal(r.body.source, 'ai');
+    assert.equal(r.body.reply, 'Что будет при 1000?');
+    assert.equal(sent.length, 2);
+    assert.equal(sent[0].body.response_format, undefined);
+    assert.deepEqual(sent[1].body.response_format, { type: 'json_object' });
+  } finally {
+    replyFn = null;
+  }
+});
+
+test('живая проверка 01.12 (2): «Объясни мой ответ» на верный ответ может назвать верный вариант', opts, async () => {
+  const s = await student();
+  const [{ id: att }] = await db()<{ id: string }[]>`
+    insert into attempts (user_id, lesson_id, step_id, answer, is_correct, request_id) values (${s.id}, ${lessonId}, 's1', '{"choice":1}', true, ${'ok' + run + s.tg}) returning id`;
+  replyText = '{"reply":"Верно: правильный вариант — >=, он включает 1000.","kind":"confirm"}';
+  try {
+    const r = await ask(s.tg, { mode: 'explain', attempt_id: att });
+    assert.equal(r.body.source, 'ai');
+    assert.match(r.body.reply, />=/);
+    // а тот же ответ на ещё не пройденном шаге — по-прежнему запасной
+    const other = await student();
+    const r2 = await ask(other.tg, { question: 'какой знак?' });
+    assert.equal(r2.body.source, 'fallback');
+  } finally {
+    replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+  }
+});
+
+test('живая проверка 01.12 (2): запасные подсказки идут по очереди (счёт на сервере), потом «объясни проще»', opts, async () => {
+  const s = await student();
+  replyText = '\n  \n';
+  try {
+    const got: string[] = [];
+    for (let i = 0; i < 3; i++) got.push((await ask(s.tg, { question: `вопрос ${i}`, hints_used: 0 })).body.reply);
+    assert.deepEqual(got.slice(0, 2), ['Что будет при 1000?', 'Включается ли граница?']);
+    assert.notEqual(got[2], got[1]);
+  } finally {
+    replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+  }
 });

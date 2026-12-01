@@ -223,9 +223,13 @@ function numbersIn(text: string): number[] {
 }
 const sameNumber = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
-/** Текст, который студент и так видит на шаге: условие, код, варианты, материал, сюжет. */
-function visibleText(lesson: Obj, step: Step): string {
-  return [str(lesson.story), str(lesson.material), step.prompt, str((step as Obj).code), ...(step.options ?? [])].join('\n');
+/**
+ * Числа, которые студент и так видит в условии шага: prompt и код. Материал и варианты ответа сюда не входят:
+ * в материале бывают «чужие» примеры с тем же числом (урок 05: «17 % 5 → 2» при ответе 2), а варианты
+ * содержат сам ответ (живая проверка 01.12: «47 = 20·2 + 7» прошло как «2 есть в вариантах»).
+ */
+function visibleText(_lesson: Obj, step: Step): string {
+  return [step.prompt, str((step as Obj).code)].join('\n');
 }
 
 export function leaksAnswer(reply: string, lesson: Obj, step: Step): string | null {
@@ -233,9 +237,12 @@ export function leaksAnswer(reply: string, lesson: Obj, step: Step): string | nu
   const visible = visibleText(lesson, step);
   const visibleNums = numbersIn(visible);
 
+  const expectedNums: number[] = [];
   if (step.answer_type === 'choice' && typeof step.expected === 'number') {
     const opt = (step.options?.[step.expected] ?? '').trim();
     const isNum = /^-?\d+(?:[.,]\d+)?$/.test(opt);
+    // вариант-число («2», «2.35») проверяем как число в любом написании, а не как короткий текст
+    if (isNum) expectedNums.push(Number(opt.replace(',', '.')));
     const trivial = /^(да|нет|иә|жоқ|true|false)$/i.test(opt);
     const inPrompt = isNum && visibleNums.some((n) => sameNumber(n, Number(opt.replace(',', '.'))));
     if (opt.length > 3 && !trivial && !inPrompt) {
@@ -243,7 +250,6 @@ export function leaksAnswer(reply: string, lesson: Obj, step: Step): string | nu
       if (re.test(reply)) return 'choice';
     }
   }
-  const expectedNums: number[] = [];
   const e = step.expected as unknown;
   if (step.answer_type === 'number' && isObj(e) && typeof e.value === 'number') expectedNums.push(e.value);
   const np = (step as Obj).number_part;
