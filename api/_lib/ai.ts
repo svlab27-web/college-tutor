@@ -13,6 +13,10 @@ export interface AiResult {
   outputTokens: number | null;
   costUsd: number | null;
   latencyMs: number;
+  /** почему модель закончила (stop / length / content_filter …) — для разбора пустых ответов */
+  finishReason: string | null;
+  /** длина скрытых рассуждений модели (reasoning_content), если провайдер их отдаёт; сам текст не храним */
+  reasoningLength: number;
 }
 
 export class AiUnavailable extends Error {}
@@ -33,7 +37,7 @@ function cost(input: number | null, output: number | null): number | null {
 
 export async function chat(
   messages: ChatMessage[],
-  o: { timeoutMs: number; maxTokens?: number; temperature?: number },
+  o: { timeoutMs: number; maxTokens?: number; temperature?: number; json?: boolean },
   fetchImpl: typeof fetch = fetch,
 ): Promise<AiResult> {
   const provider = env('AI_PROVIDER') ?? 'deepseek';
@@ -52,7 +56,8 @@ export async function chat(
         messages,
         temperature: o.temperature ?? 0.3,
         max_tokens: o.maxTokens ?? 300,
-        response_format: { type: 'json_object' },
+        // JSON-режим DeepSeek иногда возвращает только пробелы (живая проверка 01.12) — включаем его по запросу
+        ...(o.json ? { response_format: { type: 'json_object' } } : {}),
         stream: false,
       }),
       signal: AbortSignal.timeout(o.timeoutMs),
@@ -61,15 +66,24 @@ export async function chat(
     throw new AiUnavailable((e as Error)?.name || 'fetch');
   }
   if (!res.ok) throw new AiUnavailable(`http ${res.status}`);
-  let j: { choices?: { message?: { content?: unknown } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+  let j: {
+    choices?: { message?: { content?: unknown; reasoning_content?: unknown }; finish_reason?: unknown }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
+  };
   try {
     j = (await res.json()) as typeof j;
   } catch {
     throw new AiUnavailable('bad json');
   }
-  const text = j.choices?.[0]?.message?.content;
+  const choice = j.choices?.[0];
+  const text = choice?.message?.content ?? '';
   if (typeof text !== 'string') throw new AiUnavailable('no content');
+  const reasoning = choice?.message?.reasoning_content;
+  const finishReason = typeof choice?.finish_reason === 'string' ? choice.finish_reason : null;
   const inputTokens = j.usage?.prompt_tokens ?? null;
   const outputTokens = j.usage?.completion_tokens ?? null;
-  return { text, provider, model, inputTokens, outputTokens, costUsd: cost(inputTokens, outputTokens), latencyMs: Date.now() - started };
+  return {
+    text, provider, model, inputTokens, outputTokens, costUsd: cost(inputTokens, outputTokens), latencyMs: Date.now() - started,
+    finishReason, reasoningLength: typeof reasoning === 'string' ? reasoning.length : 0,
+  };
 }
