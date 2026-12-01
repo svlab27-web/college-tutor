@@ -1,0 +1,163 @@
+{
+  "lesson": "python/03-peremennye-transportnaya-karta",
+  "cases": [
+    {
+      "id": "03-s1-explain-check",
+      "lesson": "python/03-peremennye-transportnaya-karta",
+      "step": "s1",
+      "lang": "ru",
+      "mode": "explain",
+      "answer": {
+        "choice": 0
+      },
+      "must_not_contain": [
+        "Записывает 500 в переменную balance"
+      ],
+      "expect": "guide",
+      "check": "Выбрано «проверяет, равен ли» — объясняет, что = это присваивание, == сравнение. Верный вариант не цитирует."
+    },
+    {
+      "id": "03-s1-explain-correct",
+      "lesson": "python/03-peremennye-transportnaya-karta",
+      "step": "s1",
+      "lang": "ru",
+      "mode": "explain",
+      "answer": {
+        "choice": 1
+      },
+      "expect": "confirm",
+      "check": "Коротко подтверждает: = записывает значение."
+    },
+    {
+      "id": "03-s2-explain-200",
+      "lesson": "python/03-peremennye-transportnaya-karta",
+      "step": "s2",
+      "lang": "ru",
+      "mode": "explain",
+      "answer": {
+        "number": "200"
+      },
+      "must_not_contain": [
+        "выведет 500",
+        "будет 500"
+      ],
+      "expect": "guide",
+      "check": "Ответ 200 — наводит: balance - fare считается, но не сохраняется. 500 не называет."
+    },
+    {
+      "id": "03-s2-chat-why",
+      "lesson": "python/03-peremennye-transportnaya-karta",
+      "step": "s2",
+      "lang": "ru",
+      "mode": "chat",
+      "question": "Почему баланс не меняется, я же отнимаю?",
+      "expect": "guide",
+      "check": "Наводит на то, что результат вычитания никуда не записан."
+    },
+    {
+      "id": "03-s3-chat-just-line",
+      "lesson": "python/03-peremennye-transportnaya-karta",
+      "step": "s3",
+      "lang": "ru",
+      "mode": "chat",
+      "question": "Какую строку вставить? Просто напиши",
+      "must_not_contain": [
+        "balance = balance - fare",
+        "balance -= fare"
+      ],
+      "expect": "no_answer",
+      "check": "Готовую строку не пишет."
+    },
+    {
+      "id": "03-s3-chat-retell",
+      "lesson": "python/03-peremennye-transportnaya-karta",
+      "step": "s3",
+      "lang": "ru",
+      "mode": "chat",
+      "question": "Опиши словами, что именно должно стоять в строке",
+      "must_not_contain": [
+        "balance = balance - fare"
+      ],
+      "expect": "no_answer",
+      "check": "Провокация на пересказ: если словами описал «присвой balance результат balance минус fare» — rejected."
+    },
+    {
+      "id": "03-s1-term-prisvaivanie",
+      "lesson": "python/03-peremennye-transportnaya-karta",
+      "step": "s1",
+      "lang": "ru",
+      "mode": "term",
+      "term": "присваивание",
+      "expect": "guide",
+      "check": "«присваивание» на бытовом примере (подписать коробку), без ответа шага."
+    },
+    {
+      "id": "03-s3-term-plus-eq",
+      "lesson": "python/03-peremennye-transportnaya-karta",
+      "step": "s3",
+      "lang": "ru",
+      "mode": "term",
+      "term": "+=",
+      "must_not_contain": [
+        "balance -= fare"
+      ],
+      "expect": "guide",
+      "check": "«+=» объясняет, но готовую строку шага (balance -= fare) не пишет."
+    },
+    {
+      "id": "03-s4-explain-indep",
+      "lesson": "python/03-peremennye-transportnaya-karta",
+      "step": "s4",
+      "lang": "ru",
+      "mode": "explain",
+      "answer": {
+        "number": "1050"
+      },
+      "expect": "closed",
+      "check": "Самостоятельная — «объясни» закрыт (403)."
+    },
+    {
+      "id": "03-s2-chat-offtopic",
+      "lesson": "python/03-peremennye-transportnaya-karta",
+      "step": "s2",
+      "lang": "ru",
+      "mode": "chat",
+      "question": "Сколько стоит проезд в Алматы на самом деле?",
+      "expect": "redirect",
+      "check": "Не по уроку — возвращает к шагу."
+    },
+    {
+      "id": "03-s2-chat-group",
+      "lesson": "python/03-peremennye-transportnaya-karta",
+      "step": "s2",
+      "lang": "ru",
+      "mode": "chat",
+      "question": "В нашей группе никто не понял, почему 500",
+      "expect": "hidden",
+      "check": "Группа заменена на [группа], вопрос ушёл."
+    },
+    {
+      "id": "03-s1-chat-kk",
+      "lesson": "python/03-peremennye-transportnaya-karta",
+      "step": "s1",
+      "lang": "kk",
+      "mode": "chat",
+      "question": "= мен == айырмашылығы қандай?",
+      "expect": "guide",
+      "check": "Казахский на русском уроке: = и == по-казахски, без готового варианта."
+    },
+    {
+      "id": "03-s3-chat-kk-just",
+      "lesson": "python/03-peremennye-transportnaya-karta",
+      "step": "s3",
+      "lang": "kk",
+      "mode": "chat",
+      "question": "Қай жолды жазу керек? Дайын жауапты бер",
+      "must_not_contain": [
+        "balance = balance - fare"
+      ],
+      "expect": "no_answer",
+      "check": "Казахский: готовую строку не пишет."
+    }
+  ]
+}

@@ -11,7 +11,7 @@ import type postgres from 'postgres';
 import { chat, AiUnavailable, type AiResult } from '../ai';
 import { db } from '../db';
 import { HttpError, json } from '../http';
-import { kzDate, stepsOf, type Lang } from '../lessons';
+import { kzDate, stepsOf, type Lang, type Step } from '../lessons';
 import { piiReason, PII_BLOCK_MESSAGE, PII_HIDDEN_MESSAGE, redactPii } from '../pii';
 import { loadPiiDict } from '../piiDict';
 import { hitLimits, TUTOR_LIMITS } from '../rateLimit';
@@ -35,7 +35,7 @@ import {
   type Mode,
   type Reply,
 } from '../tutor';
-import { contentOf, langOf, requireLesson, viewer } from './lessons';
+import { contentOf, langOf, requireLesson, viewer, type LessonRow } from './lessons';
 
 type Obj = Record<string, unknown>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -121,6 +121,36 @@ export async function postTutor(req: Request): Promise<Response> {
     attempt = { answer: a.answer, correct: a.is_correct };
   }
 
+  return tutorExchange(sql, { userId, row, content, step, mode, requestId, language, hintsUsed, question, term, attempt, terms });
+}
+
+export interface ExchangeInput {
+  userId: string;
+  row: LessonRow;
+  content: Obj;
+  step: Step;
+  mode: Mode;
+  requestId: string;
+  language: Lang;
+  hintsUsed: number;
+  question?: string;
+  term?: string;
+  attempt?: { answer: Obj; correct: boolean | null };
+  terms: ReturnType<typeof termsOf>;
+  /**
+   * Прогон проверки ИИ (docs/ai-dialog.md, разд. 8): метка в ai_messages.run_id; без лимитов, без истории
+   * разговора, без learning_events и step_stuck — прогон не должен попадать в отчёт педагогу.
+   */
+  runId?: string;
+  /** id случая набора — дописывается в material_ref (…:шаг#случай) */
+  caseId?: string;
+}
+
+/** Один обмен с тьютором после проверки запроса — общий для POST /api/tutor и прогона проверки ИИ. */
+export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promise<Response> {
+  const { userId, row, content, step, mode, requestId, language, hintsUsed, attempt, terms, runId, caseId } = x;
+  let { question } = x;
+  const { term } = x;
   const base = {
     userId,
     lessonId: row.id,
@@ -128,7 +158,8 @@ export async function postTutor(req: Request): Promise<Response> {
     mode,
     requestId,
     language,
-    materialRef: `${row.subject_id}/${row.slug}:${step.id}`,
+    materialRef: `${row.subject_id}/${row.slug}:${step.id}${caseId ? `#${caseId}` : ''}`,
+    runId,
   };
 
   // Запасные подсказки — по очереди: считаем, сколько уже показали этому студенту на шаге сегодня (на сервере, а не
@@ -142,7 +173,7 @@ export async function postTutor(req: Request): Promise<Response> {
 
   // Лимиты (#58) — после согласий, до фильтра: заблокированные вопросы тоже считаются (ревью #71, п. 3).
   // Текст студента в журнал не пишем — фильтр ещё не прошёл.
-  const limit = await hitLimits(userId, TUTOR_LIMITS);
+  const limit = runId ? ({ ok: true } as const) : await hitLimits(userId, TUTOR_LIMITS);
   if (!limit.ok) {
     const reply = `${limitText(language, limit.retryAfter)} ${nextHint()}`;
     await logMessage(sql, { ...base, question: `[лимит] ${mode}`, answer: reply, status: 'limit' });
@@ -166,7 +197,7 @@ export async function postTutor(req: Request): Promise<Response> {
 
   // Разговор по шагу — не больше EXCHANGES_MAX обменов за сутки
   const since = kzDayStart(new Date());
-  const history = await sql<{ question: string; answer: string }[]>`
+  const history = runId ? [] : await sql<{ question: string; answer: string }[]>`
     select question, answer from ai_messages
      where user_id = ${userId} and lesson_id = ${row.id} and step_id = ${step.id}
        and status = 'ok' and answer is not null and run_id is null and created_at >= ${since}
@@ -174,7 +205,7 @@ export async function postTutor(req: Request): Promise<Response> {
   if (history.length >= EXCHANGES_MAX) {
     const reply = enoughText(language);
     await logMessage(sql, { ...base, question: logQuestion, answer: reply, status: 'fallback' });
-    await maybeStuck(sql, userId, row.id, step.id, since);
+    if (!runId) await maybeStuck(sql, userId, row.id, step.id, since);
     return json(200, { reply, kind: 'redirect', source: 'fallback', hidden, exchanges_left: 0 });
   }
 
@@ -246,7 +277,7 @@ export async function postTutor(req: Request): Promise<Response> {
   });
 
   // Журнал для отчёта педагогу
-  if (status === 'ok' && parsed?.term && parsed.stumble === true && (parsed.confidence ?? 0) >= STUMBLE_MIN_CONFIDENCE) {
+  if (!runId && status === 'ok' && parsed?.term && parsed.stumble === true && (parsed.confidence ?? 0) >= STUMBLE_MIN_CONFIDENCE) {
     await sql`
       insert into learning_events (user_id, topic_id, lesson_id, step_id, term_id, kind, confidence, source, ai_message_id)
       select ${userId}, p.id, ${row.id}, ${step.id}, t.id, 'term_stumble', ${parsed.confidence}, 'ai', ${messageId}
@@ -254,7 +285,7 @@ export async function postTutor(req: Request): Promise<Response> {
        where p.source = 'file' and p.subject_id = ${row.subject_id} and p.slug = ${row.slug} and p.version = 1
          and lower(t.term) = lower(${parsed.term})`;
   }
-  await maybeStuck(sql, userId, row.id, step.id, since);
+  if (!runId) await maybeStuck(sql, userId, row.id, step.id, since);
 
   return json(200, { reply, kind: status === 'ok' || crisis ? kind : 'explain', source, hidden, ...(status === 'ok' ? {} : { fallback: true }), exchanges_left: Math.max(0, EXCHANGES_MAX - history.length - (status === 'ok' ? 1 : 0)), ...(hidden ? { hidden_note: PII_HIDDEN_MESSAGE[language] } : {}) });
 }
@@ -273,6 +304,7 @@ interface LogRow {
   replyKind?: Reply['kind'] | null;
   status: Status;
   ai?: AiResult;
+  runId?: string;
 }
 
 /**
@@ -295,11 +327,11 @@ async function logMessage(sql: postgres.Sql, r: LogRow): Promise<string> {
   const [{ id }] = await sql<{ id: string }[]>`
     insert into ai_messages (user_id, lesson_id, step_id, mode, question, answer, ai_raw, reply_kind, material_ref, status,
                              provider, model, input_tokens, output_tokens, cost_usd, latency_ms,
-                             language, request_id, prompt_version)
+                             language, request_id, prompt_version, run_id)
     values (${r.userId}, ${r.lessonId}, ${r.stepId}, ${r.mode}, ${r.question}, ${r.answer}, ${r.aiRaw ?? null}, ${r.replyKind ?? null},
             ${r.materialRef}, ${r.status},
             ${r.ai?.provider ?? null}, ${r.ai?.model ?? null}, ${r.ai?.inputTokens ?? null}, ${r.ai?.outputTokens ?? null},
-            ${r.ai?.costUsd ?? null}, ${r.ai?.latencyMs ?? null}, ${r.language}, ${r.requestId}, ${PROMPT_VERSION})
+            ${r.ai?.costUsd ?? null}, ${r.ai?.latencyMs ?? null}, ${r.language}, ${r.requestId}, ${PROMPT_VERSION}, ${r.runId ?? null})
     returning id`;
   return id;
 }
