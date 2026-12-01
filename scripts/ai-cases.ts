@@ -75,8 +75,9 @@ export function checkCases(casesDir: string, contentDir: string): CasesReport {
       if (c.must_not_contain !== undefined && !(Array.isArray(c.must_not_contain) && c.must_not_contain.every(isStr))) err('must_not_contain: массив строк');
       const pair = byKey.get(c.lesson);
       if (!pair) return err(`урока ${c.lesson} нет в content/`);
-      const content = c.lang === 'kk' ? pair.translations.find((t) => t.language === 'kk')?.content : pair.base.content;
-      if (!content) return err('у урока нет перевода kk');
+      // Казахский случай на уроке без перевода — урок на русском, вопрос и ответ на казахском (как у реального
+      // студента с интерфейсом kk; решение Эльвиры 01.12). Есть утверждённый или черновой перевод — берём его.
+      const content = (c.lang === 'kk' ? pair.translations.find((t) => t.language === 'kk')?.content : undefined) ?? pair.base.content;
       const step = ((content.steps ?? []) as Obj[]).find((s) => s.id === c.step);
       if (!step) return err(`шага ${c.step} нет в уроке`);
       if (c.mode === 'chat' && !(isStr(c.question) && c.question.length <= 500)) err('chat: question — от 1 до 500 знаков');
