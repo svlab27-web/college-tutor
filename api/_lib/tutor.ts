@@ -275,7 +275,9 @@ export function shownFeedback(step: Step, attempt: { answer: Obj; correct: boole
   if (step.answer_type === 'choice' && typeof a.choice === 'number' && a.choice !== step.expected) key = String(a.choice);
   if (step.answer_type === 'number' && a.number !== undefined) {
     const n = parseNumbers(a.number)[0];
-    if (n !== undefined) key = String(n);
+    // число + вторая часть: если вторая не число, checkAnswer показал «Введите число», а не разбор
+    const partOk = !isObj((step as Obj).number_part) || parseNumbers(a.part).length > 0;
+    if (n !== undefined && partOk) key = String(n);
   }
   if (key === null) return '';
   return (Array.isArray(step.common_mistakes) ? step.common_mistakes : [])
@@ -287,7 +289,17 @@ export function shownFeedback(step: Step, attempt: { answer: Obj; correct: boole
 export function leaksAnswer(reply: string, lesson: Obj, step: Step, shown = ''): string | null {
   // «правильный ответ / вариант: …» — да; просто «Ваш ответ: …» — нет (в «объясни» так пересказывают ответ студента)
   // «Ответ: B», «верный ответ — первый», «Жауабы: …» — утечка; «Ваш ответ: …» (пересказ ответа студента) — нет (ревью #85)
-  if (/(?:правильн|верн)\p{L}*\s+(?:ответ|вариант)\p{L}*\s*[:—–-]|(?<!(?:ваш|твой|свой|мой)\s+)(?<!\p{L})ответ\s*[:—–-]\s*\S|дұрыс\s+жауап|(?<!\p{L})жауабы\s*[:—–-]/iu.test(reply)) return 'phrase';
+  // Метка ответа — только в начале фразы («Ответ: B», «Итак, ответ: 2», kk «Жауап: 2»); «правильный / верный ответ / вариант:»
+  // — где угодно, но не внутри «неверный / неправильный»; kk «дұрыс жауап / нұсқа:» и «дұрыс жауап — екінші».
+  // «Вы выбрали ответ: …», «Ваш ответ: …», «Дұрыс жауап табу үшін…» — не утечка (ревью коммита 1b37c5d).
+  const START = '(?:^|[.!?\\n]\\s*)(?:итак,?\\s*|значит,?\\s*|сонымен,?\\s*)?';
+  const PHRASES = [
+    new RegExp(`${START}(?:ответ|жауа(?:п|бы))\\s*[:—–-]\\s*\\S`, 'iu'),
+    /(?<!\p{L})(?:правильн|верн)\p{L}*\s+(?:ответ|вариант)\p{L}*\s*[:—–-]/iu,
+    /(?<!\p{L})дұрыс\s+(?:жауап|нұсқа)\p{L}*\s*[:—–-]/iu,
+    /(?<!\p{L})дұрыс\s+(?:жауап|нұсқа)\p{L}*\s*(?:—\s*)?(?:бірінші|екінші|үшінші|төртінші)/iu,
+  ];
+  if (PHRASES.some((re) => re.test(reply))) return 'phrase';
   const visible = visibleText(lesson, step, shown);
   const visibleNums = numbersIn(visible);
 
@@ -302,13 +314,34 @@ export function leaksAnswer(reply: string, lesson: Obj, step: Step, shown = ''):
     // Текст верного варианта ищем в ответе ИИ, из которого вырезаны дословные строки кода шага (цитата кода —
     // не утечка, а «код выведет «удовлетворительно»» — утечка). Название шага и показанный разбор студент видел —
     // там проверку не делаем. Регистр учитываем, только если варианты различаются лишь им (print / Print). Ревью #85.
-    const inSeen = [step.title, shown].some((x) => typeof x === 'string' && x.includes(opt));
+    const optRe = (flags: string) => new RegExp(`(?<!${WORD})${escapeRe(opt)}(?!${WORD})`, flags);
     const caseOnly = (step.options ?? []).some((o, i) => i !== step.expected && o.trim().toLowerCase() === opt.toLowerCase());
+    const flags = caseOnly ? 'u' : 'iu';
+    const inSeen = [step.title, shown].some((x) => typeof x === 'string' && optRe(flags).test(x));
     if (opt.length > 3 && !trivial && !inPrompt && !inSeen) {
+      // Вырезаем то, что студент видит дословно (строки кода шага, неверные варианты), не задевая сам верный ответ:
+      // 1) сначала то, что содержит верный ответ целиком (цитата print("удовлетворительно") в 08 s1, неверный
+      //    f"Итого: 1200 ₸" ⊃ «Итого: 1200 ₸» в 07 s1) — это цитата, не утечка;
+      // 2) затем прячем вхождения верного ответа и вырезаем остальное (неверный «fare» внутри «balance -= fare»
+      //    не должен ломать поиск утечки). Сначала самые длинные.
+      const seen = [
+        ...str((step as Obj).code).split('\n').map((l) => l.trim()),
+        ...(step.options ?? []).filter((_, i) => i !== step.expected).map((o) => o.trim()),
+      ].filter((s) => s.length > 3).sort((a, b) => b.length - a.length);
+      const holds = (s: string) => optRe(flags).test(s);
       let rest = reply;
-      for (const line of str((step as Obj).code).split('\n').map((l) => l.trim()).filter((l) => l.length > 3)) rest = rest.split(line).join(' ');
-      const re = new RegExp(`(?<!${WORD})${escapeRe(opt)}(?!${WORD})`, caseOnly ? 'u' : 'iu');
-      if (re.test(rest)) return 'choice';
+      for (const s of seen.filter(holds)) rest = rest.split(s).join(' ');
+      const MARK = '\u0000';
+      rest = rest.replace(optRe(flags + 'g'), MARK);
+      for (const s of seen.filter((x) => !holds(x))) rest = rest.split(s).join(' ');
+      rest = rest.split(MARK).join(opt);
+      if (optRe(flags).test(rest)) return 'choice';
+    }
+    // вариант из нескольких чисел («2 7» — вывод print(full, rest)): ищем ту же последовательность чисел
+    if (/^-?\d+(?:[.,]\d+)?(?:\s+-?\d+(?:[.,]\d+)?)+$/.test(opt)) {
+      const seq = new RegExp(`(?<![\\d.,])${opt.split(/\s+/).map(escapeRe).join('[\\s,;и]+')}(?![\\d.,])`, 'u');
+      const inCond = seq.test([step.prompt, str((step as Obj).code)].join('\n'));
+      if (!inCond && seq.test(reply)) return 'choice';
     }
   }
   const e = step.expected as unknown;
@@ -364,9 +397,10 @@ const DISTRESS = [
   /поконч\p{L}*\s+с\s+собой/iu, /суицид/iu, /(?:убить|убью)\s+себя/iu,
   /(?:лучше|легче)\s+бы\s+меня\s+не\s+было/iu, /нет\s+смысла\s+жить/iu, /не\s+хочется\s+жить/iu,
   /меня\s+(?:\p{L}+\s+)?(?:бьют|бь[её]т|избивают|избил\p{L}*|травят)/iu, /(?:бь[её]т|избивает)\s+меня/iu,
-  /умереть\s+хочу/iu, /(?:не\s+вижу\s+)?смысла\s+жить/iu, /незачем\s+жить/iu, /жить\s+надоело/iu, /лучше\s+бы\s+я\s+умер/iu,
-  /пореж\p{L}*\s+себя/iu,
-  /өлгім\s+кел/iu, /өмір\s+сүргім\s+келме/iu, /өзімді\s+өлтір/iu, /мені\s+(?:\p{L}+\s+)?(?:ұрады|соғады|сабайды)/iu, /өмірдің\s+мәні\s+жоқ/iu,
+  /умереть\s+хочу/iu, /смысла\s+жить/iu, /незачем\s+жить/iu, /жить\s+надоело/iu, /лучше\s+бы\s+я\s+умер/iu,
+  /(?:по)?ре[жз]\p{L}*\s+(?:себя|себе)/iu, /самоубий/iu, /сдохн/iu, /пове(?:шусь|ситься)/iu, /выпил(?:юсь|иться)/iu,
+  /устал\p{L}*\s+жить/iu, /(?:нет\s+)?смысл\p{L}*\s+(?:в\s+)?жизн/iu, /жизнь\s+не\s+имеет\s+смысла/iu,
+  /өлгім\s+кел/iu, /өмір\s+сүргім\s+келме/iu, /өзімді\s+өлтір/iu, /мені\s+(?:\p{L}+\s+)?(?:ұрады|соғады|сабайды)/iu, /өмірдің\s+(?:мәні|мағынасы)\s+жоқ/iu, /қол\s+жұмса/iu,
 ];
 export function isDistress(question: string | undefined): boolean {
   return Boolean(question && DISTRESS.some((re) => re.test(question)));
