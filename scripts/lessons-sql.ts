@@ -11,6 +11,7 @@
 
 import { resolve } from 'node:path';
 import { loadContent, type Obj } from './lessons';
+import { termsOf } from './sync-lessons';
 
 const lit = (s: unknown) => (s === null || s === undefined ? 'null' : `'${String(s).replace(/'/g, "''")}'`);
 
@@ -45,6 +46,23 @@ on conflict (subject_id, slug, version) do update
   where lessons.content is distinct from excluded.content
      or lessons.is_published is distinct from excluded.is_published
      or lessons.approved_by is distinct from excluded.approved_by;`);
+    // термины → topics + topic_terms — как в syncLessons
+    const terms = termsOf(c);
+    const topicRef = `(select id from topics where subject_id = ${lit(base.subject)} and slug = ${lit(base.slug)} and version = 1)`;
+    if (terms.length) {
+      out.push(`insert into topics (subject_id, slug, version, title, language, source)
+values (${lit(base.subject)}, ${lit(base.slug)}, 1, ${lit(c.title)}, 'ru', 'file')
+on conflict (subject_id, slug, version) where slug is not null do update set title = excluded.title, updated_at = now();`);
+      terms.forEach((x, i) => out.push(`insert into topic_terms (topic_id, term, definition, position)
+values (${topicRef}, ${lit(x.term)}, ${lit(x.definition)}, ${i})
+on conflict (topic_id, lower(term)) do update
+  set term = excluded.term, definition = excluded.definition, position = excluded.position
+  where topic_terms.term is distinct from excluded.term
+     or topic_terms.definition is distinct from excluded.definition
+     or topic_terms.position is distinct from excluded.position;`));
+    }
+    out.push(`delete from topic_terms where topic_id = ${topicRef}
+  and not (lower(term) = any(array[${terms.map((x) => lit(x.term.toLowerCase())).join(', ')}]::text[]));`);
     for (const t of translations) {
       const st = t.content.status as string;
       out.push(`insert into lesson_translations (lesson_id, language, content, status, approved_by, approved_at, updated_at)
