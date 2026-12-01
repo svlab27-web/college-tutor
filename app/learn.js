@@ -281,7 +281,8 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     const t=tutorOf(s),used=S.marked[s.id]||new Set(),terms=(S.lesson.terms||[]).map((x,i)=>({...x,i})).filter(x=>x&&x.term&&!used.has(x.i));
     const btns=[];
     if(!s.independent&&res&&res.attempt_id&&res.correct!==null)btns.push(`<button type="button" class="btn ${res.correct?'plain':'secondary'}" data-act="tex" ${t.busy?'disabled':''}>${T.explain}</button>`);
-    if(!s.independent&&!t.open)btns.push(`<button type="button" class="btn plain" data-act="task" ${t.busy?'disabled':''}>${t.msgs.length?T.reply:T.ask}</button>`);
+    // всегда «Спросить тьютора» и обычной кнопкой с контуром — бледное «Ответить тьютору» принимали за выключенное (живая проверка 01.12)
+    if(!s.independent&&!t.open)btns.push(`<button type="button" class="btn secondary" data-act="task" ${t.busy?'disabled':''}>${T.ask}</button>`);
     const chips=terms.length?`<div class="lv-terms"><span>${T.terms}:</span>${terms.map(x=>`<button type="button" data-term="${x.i}" ${t.busy?'disabled':''}>${esc(x.term)}</button>`).join('')}</div>`:'';
     const msgs=t.msgs.length||t.busy?`<div class="lv-msgs" data-tmsgs>${t.msgs.map(m=>m.who==='me'?`<div class="lv-msg me">${esc(m.text)}</div>`:m.who==='note'?`<div class="lv-msg note">${esc(m.text)}</div>`:`<div class="lv-msg ai${m.fb?' fb':''}"><b>${m.fb?T.fromLesson:'🧑‍🏫 '+T.tutor}</b>${codeSpans(esc(m.text))}</div>`).join('')}${t.busy?`<div class="lv-msg note">${T.thinking}</div>`:''}</div>`:'';
     const left=t.left!==null&&t.left<=3&&!t.busy?`<p class="small" style="margin:6px 0 0">${T.left(t.left)}</p>`:'';
