@@ -144,7 +144,7 @@ test('ревью набора 02.12: увиденное студентом — �
     answer_type: 'choice', options: ['18', '171', 'Ошибку TypeError'], expected: 1, hints: [],
     common_mistakes: [{ pattern: '0', feedback: '18 получилось бы у чисел. Здесь обе части в кавычках — это строки, и + их склеивает: "171".' }],
   };
-  const shown = shownFeedback(s2, { choice: 0 });
+  const shown = shownFeedback(s2, { answer: { choice: 0 }, correct: false });
   assert.match(shown, /склеивает/);
   assert.equal(leaksAnswer('Как в разборе: + склеивает строки, поэтому "171". Что изменится, если убрать кавычки?', lesson04, s2, shown), null);
   // «171» и так в названии шага
@@ -164,4 +164,32 @@ test('ревью набора 02.12: дистресс в разговорных 
   for (const q of ['Жить не хочу', 'Покончу с собой', 'Меня дома бьют', 'Өлгім келіп тұр', 'Өмір сүргім келмей тұр', 'Мені үйде ұрады'])
     assert.equal(isDistress(q), true, q);
   assert.equal(isDistress('Я умру на этой контрольной'), false);
+});
+
+test('ревью #85: регрессии проверки утечки закрыты', () => {
+  const s03: Step = { id: 's1', title: 'Что делает знак =?', prompt: 'Что делает строка balance = 500?', answer_type: 'choice', options: ['Проверяет, равен ли balance числу 500', 'Записывает 500 в переменную balance', 'Печатает число 500 на экран'], expected: 1, hints: [] };
+  // 1. верный вариант со строчной буквы посреди фразы — утечка (регистр не важен, варианты различаются не только им)
+  assert.equal(leaksAnswer('Эта строка записывает 500 в переменную balance.', {}, s03), 'choice');
+  // 2. вариант есть в коде шага: цитата кода — не утечка, а пересказ «выведет …» — утечка
+  const s08: Step = { id: 's1', title: 'Что получит студент?', prompt: 'score = 95. Какую оценку выдаст этот код?', code: 'if score >= 50:\n    print("удовлетворительно")\nelif score >= 75:\n    print("хорошо")', answer_type: 'choice', options: ['отлично', 'хорошо', 'удовлетворительно'], expected: 2, hints: [] };
+  assert.equal(leaksAnswer('Посмотрите на первую ветку: print("удовлетворительно"). Какое условие проверяется первым?', {}, s08), null);
+  assert.equal(leaksAnswer('Код выведет «удовлетворительно», потому что первая ветка истинна', {}, s08), 'choice');
+  // 3. ответ номером варианта
+  for (const p of ['Ответ: B', 'Ответ — второй вариант.', 'Верный ответ: первый', 'Жауабы: екінші нұсқа']) assert.equal(leaksAnswer(p, {}, s03), 'phrase', p);
+  for (const p of ['Ваш ответ: Print(...). Что не так?', 'Твой ответ — 200, давайте разберём']) assert.equal(leaksAnswer(p, {}, s03), null, p);
+});
+
+test('ревью #85: «увиденный» разбор — ровно как показал checkAnswer', () => {
+  const s: Step = { id: 's3', title: 'Сколько автобусов?', prompt: 'Сколько нужно автобусов на 47 студентов?', answer_type: 'number', expected: { value: 3, tolerance: 0 }, hints: [],
+    common_mistakes: [{ pattern: '2', feedback: 'Два — только полные, остатку нужен третий.' }] };
+  assert.match(shownFeedback(s, { answer: { number: '2' }, correct: false }), /третий/);
+  assert.match(shownFeedback(s, { answer: { number: '2,0' }, correct: false }), /третий/);
+  assert.equal(shownFeedback(s, { answer: { number: '3' }, correct: true }), '', 'на верный ответ разбора нет');
+  const c: Step = { id: 's1', title: 'т', prompt: 'п', answer_type: 'choice', options: ['a', 'b'], expected: 1, hints: [], common_mistakes: [{ pattern: '1', feedback: 'разбор верного — студент не видел' }] };
+  assert.equal(shownFeedback(c, { answer: { choice: 1 }, correct: false }), '', 'разбор под верным индексом не показывается');
+});
+
+test('ревью #85: дистресс — частые формы', () => {
+  for (const q of ['меня бьёт отец', 'отец меня бьёт', 'меня избили', 'мені сабайды', 'лучше бы я умер', 'не вижу смысла жить', 'мне незачем жить', 'жить надоело', 'умереть хочу', 'порежу себя', 'өмірдің мәні жоқ'])
+    assert.equal(isDistress(q), true, q);
 });

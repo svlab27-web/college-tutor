@@ -244,7 +244,7 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   let kind: Reply['kind'] = 'explain';
   if (!parsed) {
     status = ai ? 'fallback' : 'error';
-  } else if (!answerOpen && leaksAnswer(parsed.reply, content, step, shownFeedback(step, attempt?.answer))) {
+  } else if (!answerOpen && leaksAnswer(parsed.reply, content, step, shownFeedback(step, attempt))) {
     status = 'fallback'; // ответ ИИ сохраняем для проверки педагогом
   } else {
     const out = redactPii(parsed.reply, await loadPiiDict());
