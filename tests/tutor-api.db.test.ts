@@ -272,3 +272,27 @@ test('угроза жизни — пометка crisis в журнале для
     replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
   }
 });
+
+test('верный ответ после «запинки» на термине — term_resolved, один раз', opts, async () => {
+  const s = await student();
+  replyText = '{"reply":"Что значит граница?","kind":"question","term":"граничное значение","stumble":true,"confidence":0.9}';
+  try {
+    await ask(s.tg, { question: 'не понимаю границу' });
+  } finally {
+    replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+  }
+  const answer = (choice: number, rid: string) => route(new Request('http://localhost/api/answer', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData(s.tg) },
+    body: JSON.stringify({ lesson_id: lessonId, step_id: 's1', answer: choice, request_id: rid }),
+  }));
+  await answer(0, `w-${run}-${s.tg}`); // неверно — прояснения нет
+  let ev = await db()<any[]>`select kind from learning_events where user_id = ${s.id} order by created_at`;
+  assert.deepEqual(ev.map((e) => e.kind), ['term_stumble']);
+  await answer(1, `c-${run}-${s.tg}`); // верно
+  await answer(1, `c2-${run}-${s.tg}`); // ещё раз верно — второй записи нет
+  ev = await db()<any[]>`select kind, source, term_id from learning_events where user_id = ${s.id} order by created_at`;
+  assert.deepEqual(ev.map((e) => e.kind), ['term_stumble', 'term_resolved']);
+  assert.equal(ev[1].source, 'script');
+  assert.equal(ev[1].term_id, ev[0].term_id);
+});
