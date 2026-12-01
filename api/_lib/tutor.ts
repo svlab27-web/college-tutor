@@ -1,6 +1,7 @@
 // ИИ-диалог — чистая логика без базы и сети (docs/ai-dialog.md): правила тьютора, сборка запроса,
 // разбор ответа, проверка «нет готового ответа», запасной ответ. Маршрут — routes/tutor.ts.
 
+import { env } from './env';
 import type { Lang, Step } from './lessons';
 
 type Obj = Record<string, unknown>;
@@ -282,13 +283,12 @@ const T = {
 } as const;
 
 /**
- * Телефон доверия для заготовки «угроза жизни». Какой номер давать — уточняем у колледжа
- * (docs/ai-dialog.md, «Открыто»); пока номера нет — только куратор и близкие.
+ * Телефон доверия для заготовки «угроза жизни» — у каждого заказчика свой (решение Светы 01.12):
+ * задаётся при сдаче заказчику, как и учебные материалы, — переменная окружения установки TUTOR_HELPLINE.
+ * Текст заготовки — здесь, в коде; номер — только из настроек установки. Не задан — куратор и близкие, без номера.
  */
-export const HELPLINE: string | null = null;
-
-export function crisisText(lang: Lang): string {
-  return [T[lang].crisis, HELPLINE ? T[lang].helpline(HELPLINE) : ''].filter(Boolean).join(' ');
+export function crisisText(lang: Lang, helpline: string | undefined = env('TUTOR_HELPLINE')): string {
+  return [T[lang].crisis, helpline ? T[lang].helpline(helpline) : ''].filter(Boolean).join(' ');
 }
 
 /** Следующая неоткрытая подсказка урока → «объясни проще» → общий текст. Слова «ошибка» студент не видит. */

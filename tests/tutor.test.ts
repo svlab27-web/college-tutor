@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Step } from '../api/_lib/lessons';
-import { buildMessages, escapeTag, fallbackReply, leaksAnswer, parseReply, questionForLog } from '../api/_lib/tutor';
+import { buildMessages, crisisText, escapeTag, fallbackReply, leaksAnswer, parseReply, questionForLog } from '../api/_lib/tutor';
 
 const lesson = {
   title: 'Почини скидку', skill: 'Условия', story: 'Скидка 10% от суммы 1000 ₸ и больше.', material: 'if сравнивает значения.',
@@ -91,4 +91,11 @@ test('запасной ответ: следующая подсказка → «�
   assert.equal(fallbackReply({ ...choice, simple: 'Граница входит?' }, 2, 'ru'), 'Граница входит?');
   assert.match(fallbackReply(choice, 2, 'kk'), /Шартты/);
   assert.match(fallbackReply(indep, 0, 'ru'), /Перечитайте/);
+});
+
+test('угроза жизни: номер — из настроек установки заказчика, без номера — только куратор и близкие', () => {
+  assert.match(crisisText('ru', '150'), /Телефон доверия: 150/);
+  assert.match(crisisText('kk', '150'), /Сенім телефоны: 150/);
+  assert.doesNotMatch(crisisText('ru', undefined), /Телефон доверия/);
+  assert.match(crisisText('ru', undefined), /куратору/);
 });
