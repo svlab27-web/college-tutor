@@ -17,6 +17,7 @@ const run = Date.now().toString(36);
 // свой диапазон Telegram ID — не пересекается с другими тестами (те берут секунды × 1000 + сдвиг)
 let nextTg = 6_000_000_000_000 + Math.floor(Math.random() * 1e9) * 1000;
 let lessonId = '';
+let groupId = '';
 const slug = `01-tutor-t${run}`;
 
 const content = {
@@ -49,7 +50,8 @@ before(async () => {
   const [{ id: topicId }] = await sql<{ id: string }[]>`
     insert into topics (subject_id, slug, version, title, source) values ('python', ${slug}, 1, 'Почини скидку', 'file') returning id`;
   await sql`insert into topic_terms (topic_id, term, definition) values (${topicId}, 'граничное значение', 'Значение ровно на границе условия')`;
-  await sql`insert into groups (title) values (${'ТТ-' + run.slice(-3)})`;
+  // тестовая группа с включённым тьютором (миграция 009; TUTOR_ACCESS по умолчанию — groups)
+  [{ id: groupId }] = await sql<{ id: string }[]>`insert into groups (title, tutor_enabled) values (${'ТТ-' + run.slice(-3)}, true) returning id`;
   globalThis.fetch = (async (u: string | URL | Request, init?: RequestInit) => {
     sent.push({ url: String(u), body: JSON.parse(String(init?.body)) });
     return new Response(JSON.stringify({ choices: [{ message: { content: replyText } }], usage: { prompt_tokens: 900, completion_tokens: 40 } }), { status: 200 });
@@ -66,7 +68,7 @@ after(async () => {
   if (url) await closeDb();
 });
 
-async function student(o: { consent?: boolean; name?: string } = {}) {
+async function student(o: { consent?: boolean; name?: string; group?: boolean } = {}) {
   const sql = db();
   const tg = ++nextTg;
   const [{ id }] = await sql<{ id: string }[]>`
@@ -76,6 +78,7 @@ async function student(o: { consent?: boolean; name?: string } = {}) {
     await sql`insert into consents (user_id, telegram_user_id, kind, doc_version, granted_via)
               values (${id}, ${tg}, 'personal_data', ${CONSENT_DOC_VERSION}, 'telegram')`;
   }
+  if (o.group !== false) await sql`insert into group_members (group_id, user_id, role) values (${groupId}, ${id}, 'student')`;
   resetPiiDict();
   return { id, tg };
 }
@@ -312,4 +315,37 @@ test('/api/answer отдаёт attempt_id — по нему «Объясни м�
   const r = await ask(s.tg, { mode: 'explain', attempt_id: a.attempt_id });
   assert.equal(r.status, 200);
   assert.equal(r.body.source, 'ai');
+});
+
+test('выключатель: группа без tutor_enabled — 403 tutor_off, ИИ не зовём', opts, async () => {
+  const s = await student({ group: false });
+  const r = await ask(s.tg, { question: 'почему?' });
+  assert.equal(r.status, 403);
+  assert.equal(r.body.error, 'tutor_off');
+  assert.equal(sent.length, 0);
+});
+
+test('выключатель: TUTOR_ACCESS=off — никому; =all — всем со согласиями', opts, async () => {
+  const inGroup = await student();
+  const outside = await student({ group: false });
+  try {
+    process.env.TUTOR_ACCESS = 'off';
+    assert.equal((await ask(inGroup.tg, { question: 'почему?' })).body.error, 'tutor_off');
+    process.env.TUTOR_ACCESS = 'all';
+    assert.equal((await ask(outside.tg, { question: 'почему?' })).status, 200);
+  } finally {
+    delete process.env.TUTOR_ACCESS;
+  }
+});
+
+test('урок отдаёт tutor: true только когда тьютор включён студенту', opts, async () => {
+  const on = await student();
+  const off = await student({ group: false });
+  const noConsent = await student({ consent: false });
+  const get = async (tg: number) => (await (await route(new Request(`http://localhost/api/lessons/${lessonId}`, {
+    headers: { 'x-telegram-init-data': initData(tg) },
+  }))).json()) as any;
+  assert.equal((await get(on.tg)).tutor, true);
+  assert.equal((await get(off.tg)).tutor, false);
+  assert.equal((await get(noConsent.tg)).tutor, false);
 });

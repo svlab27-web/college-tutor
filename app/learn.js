@@ -181,7 +181,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
   async function open(id){
     const r=await api(`/api/lessons/${encodeURIComponent(id)}?lang=${lang}`).catch(()=>null);
     if(!r||!r.ok){say(srvMsg(r));return}
-    S.lesson=r.j.lesson;S.progress=r.j.progress;S.canSave=!!r.j.can_save_progress;
+    S.lesson=r.j.lesson;S.progress=r.j.progress;S.canSave=!!r.j.can_save_progress;S.tutorOn=!!r.j.tutor;
     S.tutor={};S.hints={};S.showSimple={};S.sel={};S.result={};S.reveal={};S.firstTry=null;S.indepTries=0;S.code={};S.out={};S.busy=false;S.labX={};S.first={};
     S.solved=new Set(S.progress&&S.progress.completed||[]);
     const steps=S.lesson.steps;const cur=S.progress&&S.progress.current_step;
@@ -257,7 +257,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
   // Термины урока в тексте шага — пунктиром; первое вхождение каждого, в любом падеже («условие» → «условии»).
   // Только студенту с согласиями: без них «Что значит …?» не работает.
   function markTerms(text){
-    const plain=esc(text),used=new Set(),terms=S.canSave&&S.lesson&&Array.isArray(S.lesson.terms)?S.lesson.terms:[];
+    const plain=esc(text),used=new Set(),terms=S.canSave&&S.tutorOn&&S.lesson&&Array.isArray(S.lesson.terms)?S.lesson.terms:[];
     if(!terms.length)return {html:plain,used};
     const stem=w=>w.length>4&&/[аяыиеоуйьәіұүө]$/i.test(w)?w.slice(0,-1):w;
     const reEsc=w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -275,7 +275,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
   }
   function tutorOf(s){return S.tutor[s.id]=S.tutor[s.id]||{msgs:[],open:false,busy:false,left:null,draft:''}}
   function tutorHtml(s,res){
-    if(!S.canSave)return ''; // демо и без согласий — только подсказки урока
+    if(!S.canSave||!S.tutorOn)return ''; // демо, без согласий или тьютор не включён для группы — только подсказки урока
     const t=tutorOf(s),used=S.marked[s.id]||new Set(),terms=(S.lesson.terms||[]).map((x,i)=>({...x,i})).filter(x=>x&&x.term&&!used.has(x.i));
     const btns=[];
     if(!s.independent&&res&&res.attempt_id&&res.correct!==null)btns.push(`<button type="button" class="btn ${res.correct?'plain':'secondary'}" data-act="tex" ${t.busy?'disabled':''}>${T.explain}</button>`);

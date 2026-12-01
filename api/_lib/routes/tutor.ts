@@ -16,6 +16,7 @@ import { piiReason, PII_BLOCK_MESSAGE, PII_HIDDEN_MESSAGE, redactPii } from '../
 import { loadPiiDict } from '../piiDict';
 import { hitLimits, TUTOR_LIMITS } from '../rateLimit';
 import { readJson } from '../session';
+import { tutorAllowed } from '../tutorAccess';
 import {
   buildMessages,
   crisisText,
@@ -59,6 +60,10 @@ export async function postTutor(req: Request): Promise<Response> {
   // Только студент с согласиями (и согласием родителя, если младше 18). Демо и без согласий — нет ИИ.
   if (!v.user || !v.canSave) throw new HttpError(403, 'no_consent', 'Тьютор включится, когда будут согласия. Пока — подсказки урока.');
   const userId = v.user.id;
+  // Выключатель (миграция 009, TUTOR_ACCESS): до проверки на 100 случаях — только тестовые группы
+  if (!(await tutorAllowed(sql, userId))) {
+    throw new HttpError(403, 'tutor_off', 'Тьютор пока не включён для вашей группы. Пользуйтесь подсказками урока.');
+  }
 
   const mode = body.mode as Mode;
   if (!MODES.includes(mode)) throw new HttpError(400, 'bad_request', 'Обновите приложение и попробуйте ещё раз.');

@@ -28,6 +28,7 @@ import {
 } from '../lessons';
 import { CONSENT_DOC_VERSION, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
+import { tutorAllowed } from '../tutorAccess';
 import { consentFlags, findUser, type UserRow } from '../users';
 
 type Sql = postgres.Sql | postgres.TransactionSql;
@@ -237,7 +238,9 @@ export async function getLesson(req: Request): Promise<Response> {
     is_published: row.is_published,
   };
   const progress = v.user ? await lessonProgress(sql, v.user.id, row.id, row.content) : null;
-  return json(200, { can_save_progress: v.canSave, lesson, progress });
+  // tutor — показывать ли кнопки ИИ-тьютора: согласия есть и тьютор включён для группы студента (009)
+  const tutor = Boolean(v.user && v.canSave && (await tutorAllowed(sql, v.user.id)));
+  return json(200, { can_save_progress: v.canSave, tutor, lesson, progress });
 }
 
 export async function postAnswer(req: Request): Promise<Response> {
