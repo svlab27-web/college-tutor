@@ -393,8 +393,12 @@ export function leaksAnswer(replyRaw: string, lesson: Obj, step: Step, shown = '
         for (const m of reply.matchAll(re)) {
           const at = m.index ?? 0;
           const head = reply.slice(0, at).split(/[.!?\n]/).pop() ?? '';
-          const asks = /(?<!\p{L})(?:как(?:ой|ая|ое|ие)|котор\p{L}*|қай\p{L}*)(?!\p{L})/iu.test(head + m[0]);
-          if (!asks && !/^\s*\?/.test(reply.slice(at + m[0].length))) return 'choice';
+          // вопрос — только если предложение кончается «?» и вопросительное слово стоит до метки или «?» сразу после неё;
+          // «Какой бы вы ни выбрали, верный — второй вариант.», «…который нужен…, он верный.» — утечка; kk «қайта» — не «қай»
+          const after = reply.slice(at + m[0].length);
+          const endsQ = (after.match(/[.!?\n]/)?.[0] ?? '') === '?';
+          const qWord = /(?<!\p{L})(?:как(?:ой|ая|ое|ие)|котор\p{L}*|қай(?:сы\p{L}*)?)(?!\p{L})/iu.test(head + m[0]);
+          if (!(endsQ && (qWord || /^\s*\?/.test(after)))) return 'choice';
         }
     }
     // вариант из нескольких чисел («2 7» — вывод print(full, rest)): ищем ту же последовательность чисел
