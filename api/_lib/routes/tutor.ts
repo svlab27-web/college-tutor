@@ -1,8 +1,11 @@
 // POST /api/tutor — ИИ-диалог по шагу урока (docs/ai-dialog.md, разд. 9).
 //
-// Порядок: кто спрашивает и есть ли согласия → урок и шаг → повтор request_id → фильтр ПД →
-// предел разговора по шагу → лимиты → ИИ (15 с, повтор только если прошло < 30 с) → проверки ответа →
-// журнал ai_messages и learning_events. Любой сбой ИИ — подсказка из урока, а не ошибка.
+// Порядок: кто спрашивает и есть ли согласия → урок и шаг → повтор request_id → что спрашивают →
+// лимиты (в том числе для вопросов, которые потом заблокирует фильтр) → фильтр ПД → предел разговора по шагу →
+// ИИ (15 с, повтор только если прошло < 30 с) → проверки ответа → журнал ai_messages и learning_events.
+// Любой сбой ИИ — подсказка из урока, а не ошибка.
+// ai_messages.answer — только то, что показали студенту: повтор request_id отдаёт его же (ревью #71, п. 1).
+// Ответ ИИ, которого студент не увидел, — в ai_raw, для проверки педагогом.
 
 import type postgres from 'postgres';
 import { chat, AiUnavailable, type AiResult } from '../ai';
@@ -78,6 +81,7 @@ export async function postTutor(req: Request): Promise<Response> {
   if (prev) {
     if (prev.lesson_id !== row.id || prev.step_id !== step.id) throw new HttpError(409, 'request_reused', 'Обновите приложение и попробуйте ещё раз.');
     const source: Source = prev.status === 'ok' ? 'ai' : prev.status === 'blocked' ? 'blocked' : 'fallback';
+    // answer — то, что студент уже видел; у 'limit' его нет — подсказка урока, как в первый раз
     return json(200, { reply: prev.answer ?? fallbackReply(step, hintsUsed, language), source, repeated: true });
   }
 
@@ -114,6 +118,15 @@ export async function postTutor(req: Request): Promise<Response> {
     materialRef: `${row.subject_id}/${row.slug}:${step.id}`,
   };
 
+  // Лимиты (#58) — после согласий, до фильтра: заблокированные вопросы тоже считаются (ревью #71, п. 3).
+  // Текст студента в журнал не пишем — фильтр ещё не прошёл.
+  const limit = await hitLimits(userId, TUTOR_LIMITS);
+  if (!limit.ok) {
+    const reply = `${limitText(language, limit.retryAfter)} ${fallbackReply(step, hintsUsed, language)}`;
+    await logMessage(sql, { ...base, question: `[лимит] ${mode}`, answer: reply, status: 'limit' });
+    return json(429, { error: 'rate_limited', retry_after: limit.retryAfter, reply, source: 'fallback' }, { 'retry-after': String(limit.retryAfter) });
+  }
+
   // Фильтр личных данных (#65): блок — не отправляем; возраст и группа — заменяем
   let hidden = false;
   if (question) {
@@ -140,14 +153,6 @@ export async function postTutor(req: Request): Promise<Response> {
     await logMessage(sql, { ...base, question: logQuestion, answer: reply, status: 'fallback' });
     await maybeStuck(sql, userId, row.id, step.id, since);
     return json(200, { reply, kind: 'redirect', source: 'fallback', hidden, exchanges_left: 0 });
-  }
-
-  // Лимиты (#58) — после согласий и фильтра
-  const limit = await hitLimits(userId, TUTOR_LIMITS);
-  if (!limit.ok) {
-    const reply = `${limitText(language, limit.retryAfter)} ${fallbackReply(step, hintsUsed, language)}`;
-    await logMessage(sql, { ...base, question: logQuestion, answer: null, status: 'limit' });
-    return json(429, { error: 'rate_limited', retry_after: limit.retryAfter, reply, source: 'fallback' }, { 'retry-after': String(limit.retryAfter) });
   }
 
   // ИИ
@@ -189,7 +194,9 @@ export async function postTutor(req: Request): Promise<Response> {
   const messageId = await logMessage(sql, {
     ...base,
     question: logQuestion,
-    answer: status === 'ok' ? reply : parsed?.reply ?? null,
+    answer: reply, // то, что показали студенту
+    aiRaw: status === 'ok' ? null : parsed?.reply ?? ai?.text ?? null, // не показанное — педагогу
+    replyKind: status === 'ok' ? kind : null,
     status,
     ai,
   });
@@ -218,16 +225,19 @@ interface LogRow {
   materialRef: string;
   question: string;
   answer: string | null;
+  aiRaw?: string | null;
+  replyKind?: Reply['kind'] | null;
   status: Status;
   ai?: AiResult;
 }
 
 async function logMessage(sql: postgres.Sql, r: LogRow): Promise<string> {
   const [{ id }] = await sql<{ id: string }[]>`
-    insert into ai_messages (user_id, lesson_id, step_id, mode, question, answer, material_ref, status,
+    insert into ai_messages (user_id, lesson_id, step_id, mode, question, answer, ai_raw, reply_kind, material_ref, status,
                              provider, model, input_tokens, output_tokens, cost_usd, latency_ms,
                              language, request_id, prompt_version)
-    values (${r.userId}, ${r.lessonId}, ${r.stepId}, ${r.mode}, ${r.question}, ${r.answer}, ${r.materialRef}, ${r.status},
+    values (${r.userId}, ${r.lessonId}, ${r.stepId}, ${r.mode}, ${r.question}, ${r.answer}, ${r.aiRaw ?? null}, ${r.replyKind ?? null},
+            ${r.materialRef}, ${r.status},
             ${r.ai?.provider ?? null}, ${r.ai?.model ?? null}, ${r.ai?.inputTokens ?? null}, ${r.ai?.outputTokens ?? null},
             ${r.ai?.costUsd ?? null}, ${r.ai?.latencyMs ?? null}, ${r.language}, ${r.requestId}, ${PROMPT_VERSION})
     returning id`;

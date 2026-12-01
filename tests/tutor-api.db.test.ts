@@ -151,9 +151,10 @@ test('ИИ выдал готовый ответ — подсказка урок�
     const r = await ask(s.tg, { question: 'какой знак?', hints_used: 1 });
     assert.equal(r.body.source, 'fallback');
     assert.equal(r.body.reply, 'Включается ли граница?');
-    const [m] = await db()<any[]>`select status, answer from ai_messages where user_id = ${s.id}`;
+    const [m] = await db()<any[]>`select status, answer, ai_raw from ai_messages where user_id = ${s.id}`;
     assert.equal(m.status, 'fallback');
-    assert.match(m.answer, /Правильный ответ/);
+    assert.equal(m.answer, 'Включается ли граница?', 'answer — то, что видел студент');
+    assert.match(m.ai_raw, /Правильный ответ/);
   } finally {
     replyText = '{"reply":"Что происходит, когда сумма ровно на границе?","kind":"question"}';
   }
@@ -232,4 +233,42 @@ test('лимит в минуту — 429 с подсказкой урока', op
   assert.equal(r.body.error, 'rate_limited');
   assert.match(r.body.reply, /Тьютор отдыхает/);
   assert.equal(sent.length, 0);
+});
+
+test('повтор запроса, где ИИ выдал готовый ответ, — снова подсказка урока, не эталон (ревью #71, п. 1)', opts, async () => {
+  const s = await student();
+  replyText = '{"reply":"Правильный ответ: >=","kind":"explain"}';
+  try {
+    const rid = randomUUID();
+    const a = await ask(s.tg, { question: 'какой знак?', hints_used: 0, request_id: rid });
+    const b = await ask(s.tg, { question: 'какой знак?', hints_used: 0, request_id: rid });
+    assert.equal(a.body.reply, 'Что будет при 1000?');
+    assert.equal(b.body.reply, 'Что будет при 1000?');
+    assert.equal(b.body.repeated, true);
+    assert.doesNotMatch(JSON.stringify(b.body), /Правильный ответ/);
+  } finally {
+    replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+  }
+});
+
+test('заблокированные фильтром вопросы тоже тратят лимит (ревью #71, п. 3)', opts, async () => {
+  const s = await student();
+  for (let i = 0; i < 5; i++) assert.equal((await ask(s.tg, { question: `мой номер 8701123456${i}` })).body.source, 'blocked');
+  const r = await ask(s.tg, { question: 'почему?' });
+  assert.equal(r.status, 429);
+  assert.equal(sent.length, 0);
+});
+
+test('угроза жизни — пометка crisis в журнале для куратора', opts, async () => {
+  const s = await student();
+  replyText = '{"reply":"Мне жаль, что вам тяжело.","kind":"crisis"}';
+  try {
+    const r = await ask(s.tg, { question: 'мне очень плохо, не хочу жить' });
+    assert.equal(r.body.kind, 'crisis');
+    assert.match(r.body.reply, /куратору/);
+    const [m] = await db()<any[]>`select reply_kind from ai_messages where user_id = ${s.id}`;
+    assert.equal(m.reply_kind, 'crisis');
+  } finally {
+    replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+  }
 });
