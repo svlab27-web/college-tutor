@@ -348,7 +348,7 @@ export function leaksAnswer(replyRaw: string, lesson: Obj, step: Step, shown = '
       rest = rest.split(MARK).join(opt);
       if (optRe(flags).test(rest)) return 'choice';
       // вариант-код в другом написании (balance=balance-fare, одинарные кавычки) — сравниваем без пробелов и кавычек
-      const flat = (x: string) => x.replace(/[«»"'`]/g, '"').replace(/\s*([^\p{L}\d_\s])\s*/gu, '$1').replace(/\s+/g, ' ');
+      const flat = (x: string) => x.replace(/[«»"'`“”„]/g, '"').replace(/\s*([^\p{L}\d_\s])\s*/gu, '$1').replace(/\s+/g, ' ');
       // (по исходному ответу: вырезание неверного «balance - fare» не должно съесть часть «balance=balance-fare»;
       // вырезаем только увиденное, что целиком содержит верный вариант)
       if (/[=()"']/.test(opt) && flat(opt).length > 6) {
@@ -365,9 +365,9 @@ export function leaksAnswer(replyRaw: string, lesson: Obj, step: Step, shown = '
       const opRe = (o: string, g = '') => new RegExp(`(?<![${OPS}])${escapeRe(o)}(?![${OPS}])`, 'u' + g);
       let r = reply.replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≠/g, '!=');
       for (const h of step.hints ?? []) r = r.replace(looseRe(h), ' ');
-      const others = (step.options ?? []).filter((o, i) => i !== step.expected && /^[<>=!+\-*/%]{1,3}$/.test(o.trim()));
-      const listed = others.filter((o) => opRe(o.trim()).test(r)).length >= 2;
-      if (!opRe(opt).test(visible) && !listed && opRe(opt).test(r)) return 'choice';
+      const OP = `[${OPS}]{1,3}`;
+      r = r.replace(new RegExp(`(?:${OP}\\s*,\\s*){2,}${OP}|${OP}\\s+(?:или|либо|немесе)\\s+${OP}`, 'gu'), ' ');
+      if (!opRe(opt).test(visible) && opRe(opt).test(r)) return 'choice';
     }
     // Номер верного варианта словами или цифрой рядом с «верно / правильно / выберите / дұрыс» (ИИ видит варианты
     // пронумерованными «1) …»): «Правильно: второй», «Верно второе», «Вариант 2 верный», «Екінші нұсқа дұрыс».
@@ -380,19 +380,21 @@ export function leaksAnswer(replyRaw: string, lesson: Obj, step: Step, shown = '
       // «второй вариант», «вариант второй», «вариант 2», «вариант №2», «2-й вариант», «екінші нұсқа»
       const numV = `(?:${ord}\\s+${V}|${V}\\s+${ord}|${V}\\s*№?\\s*${n}(?!\\d|[.,]\\d)|(?<![\\d\\p{L}])${n}(?:-?(?:й|ой|ая|ое|ші|шы))?\\s+${V})`;
       // «верный / верно», не «вернёмся»; без «не … верно» (но «на экране верно» — это не «не») и «верно ли»
-      const yes = '(?<!(?<!\\p{L})не\\s+(?:\\p{L}+\\s+)?)(?<!\\p{L})(?:правильн(?:ый|ая|ое|ые|о)|верн(?:ый|ая|ое|ые|о)|подходит|подойд[её]т|нужен|нужна|нужно|выберите|выбирайте|ставьте|дұрысы?|таңдаңыз)(?!\\p{L})(?!\\s+(?:ли|ма|ме|ба|бе|па|пе)(?!\\p{L}))';
+      const yes = '(?<!(?<!\\p{L})не\\s+(?:\\p{L}+\\s+)?)(?<!\\p{L})(?:правильн(?:ый|ая|ое|ые|о)|верн(?:ый|ая|ое|ые|о)|подходит|подойд[её]т|выберите|выбирайте|ставьте|дұрысы?|таңдаңыз)(?!\\p{L})(?!\\s+(?:ли|ма|ме|ба|бе|па|пе)(?!\\p{L}))';
       const ANS = '(?:ответ|жауа(?:п|бы))\\p{L}*';
       const res = [
         `${yes}[^.!?\\n]{0,25}?${numV}|${numV}[^.!?\\n]{0,25}?${yes}`,
         // метка без слова «вариант»: «Правильно: второй», «Верно, второй.», «Верно второе!», «Второй — верный.», «Екіншісі дұрыс.»
-        `${yes}\\s*(?:[:—–,-]\\s*${ord}|\\s${ord}(?=\\s*(?:[.!,]|$)))|(?:^|[.!?:]\\s*)${ord}\\s*[—–-]?\\s*${yes}(?=\\s*(?:[.!]|$))`,
+        `${yes}\\s*(?:[:—–-]\\s*${ord}|,\\s*${ord}(?=\\s*(?:[.!]|$))|\\s${ord}(?=\\s*(?:[.!,]|$)))|(?<!\\p{L})(?:нужен|нужна)\\s+${numV}|(?:^|[.!?:]\\s*)${ord}\\s*[—–-]?\\s*${yes}(?=\\s*(?:[.!]|$))`,
         // «Правильный ответ будет второй», «Верный ответ второй.»
         `(?<!\\p{L})(?:правильн|верн)\\p{L}*\\s+${ANS}\\s+(?:будет\\s+|—\\s*)?${ord}`,
       ].map((s) => new RegExp(s, 'giu'));
       for (const re of res)
         for (const m of reply.matchAll(re)) {
-          const tail = reply.slice((m.index ?? 0) + m[0].length).match(/[.!?\n]/);
-          if (!tail || tail[0] !== '?') return 'choice';
+          const at = m.index ?? 0;
+          const head = reply.slice(0, at).split(/[.!?\n]/).pop() ?? '';
+          const asks = /(?<!\p{L})(?:как(?:ой|ая|ое|ие)|котор\p{L}*|қай\p{L}*)(?!\p{L})/iu.test(head + m[0]);
+          if (!asks && !/^\s*\?/.test(reply.slice(at + m[0].length))) return 'choice';
         }
     }
     // вариант из нескольких чисел («2 7» — вывод print(full, rest)): ищем ту же последовательность чисел
