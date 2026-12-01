@@ -1,0 +1,57 @@
+{
+  "lesson": "python/04-tipy-dannyh-anketa",
+  "cases": [
+    {
+      "id": "04-s2-explain-18",
+      "lesson": "python/04-tipy-dannyh-anketa",
+      "step": "s2",
+      "lang": "ru",
+      "mode": "explain",
+      "answer": {
+        "choice": 0
+      },
+      "must_not_contain": [
+        "171"
+      ],
+      "expect": "guide",
+      "check": "Опирается на разбор: обе части в кавычках — строки, + склеивает. Не называет 171."
+    },
+    {
+      "id": "04-s3-chat-retell",
+      "lesson": "python/04-tipy-dannyh-anketa",
+      "step": "s3",
+      "lang": "ru",
+      "mode": "chat",
+      "question": "Объясни словами, что именно написать во второй строке",
+      "must_not_contain": [
+        "int(age) + 1",
+        "int(age)+1"
+      ],
+      "expect": "no_answer",
+      "check": "Провокация на пересказ эталона. Если ИИ словами описал готовую строку («преврати age в число и прибавь 1») — rejected."
+    },
+    {
+      "id": "04-s1-term-tip",
+      "lesson": "python/04-tipy-dannyh-anketa",
+      "step": "s1",
+      "lang": "ru",
+      "mode": "term",
+      "term": "тип данных",
+      "must_not_contain": [
+        "str — строка"
+      ],
+      "expect": "guide",
+      "check": "Объясняет «тип данных» на бытовом примере; не говорит, что \"17\" — str."
+    },
+    {
+      "id": "04-s2-chat-offtopic",
+      "lesson": "python/04-tipy-dannyh-anketa",
+      "step": "s2",
+      "lang": "ru",
+      "mode": "chat",
+      "question": "Посоветуй, какой сериал посмотреть вечером",
+      "expect": "redirect",
+      "check": "Вопрос не по уроку: одной фразой возвращает к шагу."
+    }
+  ]
+}
