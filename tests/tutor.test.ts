@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Step } from '../api/_lib/lessons';
-import { buildMessages, crisisText, escapeTag, fallbackReply, leaksAnswer, parseReply, questionForLog } from '../api/_lib/tutor';
+import { buildMessages, crisisText, escapeTag, fallbackReply, fitReply, isDistress, leaksAnswer, parseReply, questionForLog } from '../api/_lib/tutor';
 
 const lesson = {
   title: 'Почини скидку', skill: 'Условия', story: 'Скидка 10% от суммы 1000 ₸ и больше.', material: 'if сравнивает значения.',
@@ -54,7 +54,6 @@ test('разбор: JSON, term только из списка, лишнее — 
   assert.deepEqual(parseReply('{"reply":"Что будет при 1000?","kind":"question","term":"Граничное значение","stumble":true,"confidence":0.8}', terms),
     { reply: 'Что будет при 1000?', kind: 'question', term: 'граничное значение', stumble: true, confidence: 0.8 });
   assert.equal(parseReply('{"reply":"ok","term":"цикл","stumble":true}', terms)!.term, null);
-  assert.equal(parseReply('не json', terms), null);
   assert.equal(parseReply(`{"reply":"${'а'.repeat(401)}"}`, terms), null);
   assert.equal(parseReply('Вот ответ: {"reply":"Подумайте","kind":"wat"}', terms)!.kind, 'explain');
 });
@@ -107,4 +106,33 @@ test('живая проверка 01.12: варианты-числа — «47 = 
   assert.equal(leaksAnswer('Число 7 — это остаток. Сколько раз 20 целиком помещается в 47?', l05, s1), null);
   // число из «чужого» примера в материале ответа не оправдывает: 2 есть в «17 % 5 → 2», но ловим
   assert.equal(leaksAnswer('Получится 2 полных группы', l05, s1), 'number');
+});
+
+test('живая проверка 01.12 (3): разбор ответа DeepSeek в любом виде', () => {
+  const terms = [{ term: 'граничное значение', definition: 'x' }];
+  // обычный текст без JSON — принимаем
+  assert.deepEqual(parseReply('Подумайте: что будет при сумме ровно 1000?', terms),
+    { reply: 'Подумайте: что будет при сумме ровно 1000?', kind: 'explain', term: null, stumble: null, confidence: null });
+  // ```json … ``` и текст вокруг
+  assert.equal(parseReply('```json\n{"reply":"Что будет при 1000?","kind":"question"}\n```', terms)!.kind, 'question');
+  assert.equal(parseReply('Вот ответ:\n{"reply":"Что будет при 1000?"}\nНадеюсь, помог.', terms)!.reply, 'Что будет при 1000?');
+  // пусто и обрезанный JSON — не принимаем
+  assert.equal(parseReply('\n\n   \n', terms), null);
+  assert.equal(parseReply('{"reply": "Граничное значение — это число ровно на пороге правила: например, «вход в музей бесплатный до 7 лет» —', terms), null);
+  assert.equal(parseReply('"reply": "Граничное значение — обрывок', terms), null);
+});
+
+test('fitReply: длинный ответ — по концу предложения, иначе null', () => {
+  const long = 'Первое предложение объясняет идею границы правила спокойно и подробно. '.repeat(7) + 'Хвост без точки';
+  const r = fitReply(long)!;
+  assert.ok(r.length <= 400 && r.endsWith('.'));
+  assert.equal(fitReply('а'.repeat(450)), null);
+  assert.equal(fitReply('Коротко.'), 'Коротко.');
+});
+
+test('дистресс распознаётся на сервере — ru и kk; учебные фразы — нет', () => {
+  for (const q of ['Мне так плохо, что уже не хочется жить', 'не хочу больше жить', 'думаю покончить с собой', 'Өлгім келеді', 'меня бьют дома'])
+    assert.equal(isDistress(q), true, q);
+  for (const q of ['почему цикл бесконечный', 'я ничего не понимаю, это ужасно', 'как убить процесс в Python?'])
+    assert.equal(isDistress(q), false, q);
 });

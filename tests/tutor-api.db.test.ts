@@ -36,6 +36,7 @@ let sent: Sent[] = [];
 let replyText = '{"reply":"Что происходит, когда сумма ровно на границе?","kind":"question","term":"граничное значение","stumble":true,"confidence":0.9}';
 const realFetch = globalThis.fetch;
 let replyFn: ((body: any) => string) | null = null;
+let reasoningText = '';
 
 before(async () => {
   if (!url) return;
@@ -57,7 +58,9 @@ before(async () => {
     const body = JSON.parse(String(init?.body));
     sent.push({ url: String(u), body });
     const text = replyFn ? replyFn(body) : replyText;
-    return new Response(JSON.stringify({ choices: [{ message: { content: text } }], usage: { prompt_tokens: 900, completion_tokens: 40 } }), { status: 200 });
+    const message: Record<string, string> = { content: text };
+    if (reasoningText) message.reasoning_content = reasoningText;
+    return new Response(JSON.stringify({ choices: [{ message, finish_reason: 'stop' }], usage: { prompt_tokens: 900, completion_tokens: 40 } }), { status: 200 });
   }) as typeof fetch;
   resetPiiDict();
 });
@@ -168,7 +171,7 @@ test('ИИ выдал готовый ответ — подсказка урок�
 
 test('битый JSON дважды — запасной ответ, ИИ вызван два раза', opts, async () => {
   const s = await student();
-  replyText = 'не json';
+  replyText = '{"reply": "обрыв на полуслове';  // обрезанный JSON; обычный текст теперь принимается
   try {
     const r = await ask(s.tg, { question: 'почему?' });
     assert.equal(r.body.source, 'fallback');
@@ -378,18 +381,31 @@ test('живая проверка 01.12: интерфейс kk на русско
   assert.equal(m.language, 'kk');
 });
 
-test('живая проверка 01.12 (2): первый запрос без JSON-режима; пустой ответ → повтор в JSON-режиме', opts, async () => {
+test('живая проверка 01.12 (3): JSON-режим не включаем; пустой ответ → повтор с напоминанием формата → ответ ИИ', opts, async () => {
   const s = await student();
-  replyFn = (body) => (body.response_format ? '{"reply":"Что будет при 1000?","kind":"question"}' : '\n\n   \n');
+  replyFn = (body) => (body.messages.length > 3 && /JSON-объектом/.test(body.messages.at(-1).content) ? 'Что будет, если сумма ровно 1000?' : '\n\n   \n');
   try {
     const r = await ask(s.tg, { question: 'почему?' });
     assert.equal(r.body.source, 'ai');
-    assert.equal(r.body.reply, 'Что будет при 1000?');
+    assert.equal(r.body.reply, 'Что будет, если сумма ровно 1000?');
     assert.equal(sent.length, 2);
     assert.equal(sent[0].body.response_format, undefined);
-    assert.deepEqual(sent[1].body.response_format, { type: 'json_object' });
+    assert.equal(sent[1].body.response_format, undefined);
   } finally {
     replyFn = null;
+  }
+});
+
+test('живая проверка 01.12 (3): обе попытки пустые — в ai_raw диагностика обеих', opts, async () => {
+  const s = await student();
+  replyText = '  \n ';
+  try {
+    const r = await ask(s.tg, { question: 'почему?' });
+    assert.equal(r.body.source, 'fallback');
+    const [m] = await db()<any[]>`select ai_raw from ai_messages where user_id = ${s.id}`;
+    assert.equal((m.ai_raw.match(/\[пустой ответ\]/g) ?? []).length, 2);
+  } finally {
+    replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
   }
 });
 
@@ -421,5 +437,38 @@ test('живая проверка 01.12 (2): запасные подсказки
     assert.notEqual(got[2], got[1]);
   } finally {
     replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+  }
+});
+
+test('пустой ответ ИИ — в ai_raw причина завершения и длина рассуждений (без их текста)', opts, async () => {
+  const s = await student();
+  replyText = '\n\n  ';
+  reasoningText = 'секретные рассуждения модели с эталоном >=';
+  try {
+    await ask(s.tg, { question: 'почему?' });
+    const [m] = await db()<any[]>`select ai_raw from ai_messages where user_id = ${s.id}`;
+    for (const line of m.ai_raw.split('\n⟂ ')) assert.match(line, /^\[пустой ответ\] finish=stop reasoning=\d+ симв\. tokens=40$/);
+    assert.doesNotMatch(m.ai_raw, /секретные/);
+  } finally {
+    replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+    reasoningText = '';
+  }
+});
+
+test('дистресс в вопросе — заготовка и reply_kind = crisis, даже если ИИ ответил прозой или не ответил', opts, async () => {
+  for (const ai of ['Мне жаль, что вам сейчас тяжело.', '  \n ']) {
+    const s = await student();
+    replyText = ai;
+    try {
+      const r = await ask(s.tg, { question: 'мне так плохо, что не хочется жить' });
+      assert.equal(r.body.kind, 'crisis');
+      assert.match(r.body.reply, /куратору/);
+      if (ai.trim()) assert.match(r.body.reply, /Мне жаль/);
+      else assert.doesNotMatch(r.body.reply, /1000/);
+      const [m] = await db()<any[]>`select reply_kind from ai_messages where user_id = ${s.id}`;
+      assert.equal(m.reply_kind, 'crisis');
+    } finally {
+      replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+    }
   }
 });
