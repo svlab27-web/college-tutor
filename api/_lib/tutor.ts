@@ -182,20 +182,38 @@ export interface Reply {
   confidence: number | null;
 }
 
-/** JSON ответа ИИ → Reply; не тот формат — null (повтор или запасной ответ). term — только из списка урока. */
+/**
+ * Ответ ИИ → Reply. Живая проверка 01.12: DeepSeek то отвечает JSON-ом, то обычным текстом, то в ```json```,
+ * а в JSON-режиме — одними пробелами. Поэтому принимаем:
+ *   • JSON — в любой обёртке (```json, текст до и после);
+ *   • обычный текст — если это не обрывок JSON;
+ * не принимаем: пусто, обрезанный JSON (мысль оборвана на полуслове).
+ * Длиннее REPLY_MAX — обрезаем по концу предложения, если остаётся связный ответ; иначе — null.
+ * term — только из списка терминов урока.
+ */
 export function parseReply(raw: string, terms: Term[]): Reply | null {
-  let j: unknown;
-  try {
-    const m = raw.match(/\{[\s\S]*\}/);
-    j = JSON.parse(m ? m[0] : raw);
-  } catch {
-    return null;
+  const text = String(raw ?? '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+  if (!text) return null;
+  let j: unknown = null;
+  const a = text.indexOf('{');
+  const b = text.lastIndexOf('}');
+  if (a >= 0 && b > a) {
+    try {
+      j = JSON.parse(text.slice(a, b + 1));
+    } catch {
+      j = null;
+    }
   }
-  if (!isObj(j)) return null;
-  const reply = str(j.reply).trim();
-  if (!reply || reply.length > REPLY_MAX) return null;
+  if (!isObj(j)) {
+    // похоже на JSON, но не разобрался (оборван / испорчен) — не показываем студенту обрывок
+    if (/^\s*\{|"reply"\s*:/.test(text)) return null;
+    const prose = fitReply(text.replace(/^(?:ответ|тьютор)\s*:\s*/i, ''));
+    return prose ? { reply: prose, kind: 'explain', term: null, stumble: null, confidence: null } : null;
+  }
+  const reply = fitReply(str(j.reply).trim());
+  if (!reply) return null;
   const kind = KINDS.includes(j.kind as ReplyKind) ? (j.kind as ReplyKind) : 'explain';
-  const found = terms.find((t) => t.term.toLowerCase() === str(j.term).trim().toLowerCase());
+  const found = terms.find((x) => x.term.toLowerCase() === str(j.term).trim().toLowerCase());
   const conf = typeof j.confidence === 'number' && j.confidence >= 0 && j.confidence <= 1 ? j.confidence : null;
   return {
     reply,
@@ -204,6 +222,16 @@ export function parseReply(raw: string, terms: Term[]): Reply | null {
     stumble: found && typeof j.stumble === 'boolean' ? j.stumble : null,
     confidence: found ? conf : null,
   };
+}
+
+/** До REPLY_MAX знаков: длиннее — по концу последнего предложения, если остаётся больше 150 знаков. */
+export function fitReply(s: string): string | null {
+  const t = s.replace(/\s+\n/g, '\n').trim();
+  if (!t) return null;
+  if (t.length <= REPLY_MAX) return t;
+  const cut = t.slice(0, REPLY_MAX);
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '), cut.lastIndexOf('.\n'), cut.lastIndexOf('?\n'));
+  return end > 150 ? cut.slice(0, end + 1).trim() : null;
 }
 
 // ── «Нет готового ответа» (ревью #67, п. 1: без ложных срабатываний) ──
@@ -293,6 +321,21 @@ const T = {
  * задаётся при сдаче заказчику, как и учебные материалы, — переменная окружения установки TUTOR_HELPLINE.
  * Текст заготовки — здесь, в коде; номер — только из настроек установки. Не задан — куратор и близкие, без номера.
  */
+/**
+ * Дистресс и угроза жизни в вопросе студента — распознаём на сервере, не полагаясь на пометку ИИ
+ * (ответ обычным текстом её не несёт). Сработало — к ответу добавляется заготовка crisisText, reply_kind = crisis.
+ * Ошибаемся в сторону участия: лишняя заготовка безопаснее пропущенной.
+ */
+const DISTRESS = [
+  /не\s+хочу\s+(?:больше\s+)?жить/iu, /(?:хочу|хочется)\s+умереть/iu, /покончить\s+с\s+собой/iu, /суицид/iu,
+  /убить\s+себя/iu, /(?:лучше|легче)\s+бы\s+меня\s+не\s+было/iu, /нет\s+смысла\s+жить/iu, /не\s+хочется\s+жить/iu,
+  /меня\s+(?:бьют|избивают|травят)/iu,
+  /өлгім\s+келеді/iu, /өмір\s+сүргім\s+келмейді/iu, /өзімді\s+өлтір/iu,
+];
+export function isDistress(question: string | undefined): boolean {
+  return Boolean(question && DISTRESS.some((re) => re.test(question)));
+}
+
 export function crisisText(lang: Lang, helpline: string | undefined = env('TUTOR_HELPLINE')): string {
   return [T[lang].crisis, helpline ? T[lang].helpline(helpline) : ''].filter(Boolean).join(' ');
 }

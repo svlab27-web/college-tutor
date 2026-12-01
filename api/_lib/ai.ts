@@ -13,6 +13,10 @@ export interface AiResult {
   outputTokens: number | null;
   costUsd: number | null;
   latencyMs: number;
+  /** почему модель закончила (stop / length / content_filter …) — для разбора пустых ответов */
+  finishReason: string | null;
+  /** длина скрытых рассуждений модели (reasoning_content), если провайдер их отдаёт; сам текст не храним */
+  reasoningLength: number;
 }
 
 export class AiUnavailable extends Error {}
@@ -62,15 +66,24 @@ export async function chat(
     throw new AiUnavailable((e as Error)?.name || 'fetch');
   }
   if (!res.ok) throw new AiUnavailable(`http ${res.status}`);
-  let j: { choices?: { message?: { content?: unknown } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+  let j: {
+    choices?: { message?: { content?: unknown; reasoning_content?: unknown }; finish_reason?: unknown }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
+  };
   try {
     j = (await res.json()) as typeof j;
   } catch {
     throw new AiUnavailable('bad json');
   }
-  const text = j.choices?.[0]?.message?.content;
+  const choice = j.choices?.[0];
+  const text = choice?.message?.content ?? '';
   if (typeof text !== 'string') throw new AiUnavailable('no content');
+  const reasoning = choice?.message?.reasoning_content;
+  const finishReason = typeof choice?.finish_reason === 'string' ? choice.finish_reason : null;
   const inputTokens = j.usage?.prompt_tokens ?? null;
   const outputTokens = j.usage?.completion_tokens ?? null;
-  return { text, provider, model, inputTokens, outputTokens, costUsd: cost(inputTokens, outputTokens), latencyMs: Date.now() - started };
+  return {
+    text, provider, model, inputTokens, outputTokens, costUsd: cost(inputTokens, outputTokens), latencyMs: Date.now() - started,
+    finishReason, reasoningLength: typeof reasoning === 'string' ? reasoning.length : 0,
+  };
 }
