@@ -181,7 +181,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
   async function open(id){
     const r=await api(`/api/lessons/${encodeURIComponent(id)}?lang=${lang}`).catch(()=>null);
     if(!r||!r.ok){say(srvMsg(r));return}
-    S.lesson=r.j.lesson;S.progress=r.j.progress;S.canSave=!!r.j.can_save_progress;
+    S.lesson=r.j.lesson;S.progress=r.j.progress;S.canSave=!!r.j.can_save_progress;S.lastAttempt=r.j.last_attempts||{};
     S.tutor={};S.hints={};S.showSimple={};S.sel={};S.result={};S.reveal={};S.firstTry=null;S.indepTries=0;S.code={};S.out={};S.busy=false;S.labX={};S.first={};
     S.solved=new Set(S.progress&&S.progress.completed||[]);
     const steps=S.lesson.steps;const cur=S.progress&&S.progress.current_step;
@@ -280,7 +280,9 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     if(!S.canSave)return ''; // демо и без согласий — только подсказки урока
     const t=tutorOf(s),used=S.marked[s.id]||new Set(),terms=(S.lesson.terms||[]).map((x,i)=>({...x,i})).filter(x=>x&&x.term&&!used.has(x.i));
     const btns=[];
-    if(!s.independent&&res&&res.attempt_id&&res.correct!==null)btns.push(`<button type="button" class="btn ${res.correct?'plain':'secondary'}" data-act="tex" ${t.busy?'disabled':''}>${T.explain}</button>`);
+    // «Объясни мой ответ» — по попытке этой сессии или по последней попытке с сервера (шаг проверяли раньше, #79)
+    const att=res&&res.attempt_id&&res.correct!==null?{id:res.attempt_id,correct:res.correct}:(S.lastAttempt&&S.lastAttempt[s.id]?{id:S.lastAttempt[s.id].attempt_id,correct:S.lastAttempt[s.id].correct}:null);
+    if(!s.independent&&att)btns.push(`<button type="button" class="btn ${att.correct?'plain':'secondary'}" data-act="tex" ${t.busy?'disabled':''}>${T.explain}</button>`);
     // всегда «Спросить тьютора» и обычной кнопкой с контуром — бледное «Ответить тьютору» принимали за выключенное (живая проверка 01.12)
     if(!s.independent&&!t.open)btns.push(`<button type="button" class="btn secondary" data-act="task" ${t.busy?'disabled':''}>${T.ask}</button>`);
     const chips=terms.length?`<div class="lv-terms"><span>${T.terms}:</span>${terms.map(x=>`<button type="button" data-term="${x.i}" ${t.busy?'disabled':''}>${esc(x.term)}</button>`).join('')}</div>`:'';
@@ -353,7 +355,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     if(a==='next'){S.helpOpen=null;if(S.idx<S.lesson.steps.length-1){S.idx++;lesson(true)}else end();return}
     if(a==='check'){check(s,b);return}
     if(b.dataset.term!==undefined&&s){const x=(S.lesson.terms||[])[+b.dataset.term];if(x)askTutor(s,'term',{term:x.term},T.whatIs(x.term));return}
-    if(a==='tex'){const res=S.result[s.id];if(res&&res.attempt_id)askTutor(s,'explain',{attempt_id:res.attempt_id},T.explainMine);return}
+    if(a==='tex'){const res=S.result[s.id],last=S.lastAttempt&&S.lastAttempt[s.id];const id=res&&res.attempt_id||last&&last.attempt_id;if(id)askTutor(s,'explain',{attempt_id:id},T.explainMine);return}
     if(a==='task'){keepInputs();tutorOf(s).open=true;lesson();const ta=root.querySelector('[data-tq]');if(ta){ta.focus();ta.scrollIntoView({block:'center'})}return}
     if(a==='tclose'){tutorOf(s).open=false;keepInputs();lesson();return}
     if(a==='tok'){const t=tutorOf(s);t.msgs=[];t.left=null;keepInputs();lesson();return}

@@ -237,7 +237,17 @@ export async function getLesson(req: Request): Promise<Response> {
     is_published: row.is_published,
   };
   const progress = v.user ? await lessonProgress(sql, v.user.id, row.id, row.content) : null;
-  return json(200, { can_save_progress: v.canSave, lesson, progress });
+  // Последняя попытка по каждому шагу — для «Объясни мой ответ» на шаге, проверенном в прошлый раз (#79).
+  // Самостоятельной нет: по ней тьютор закрыт.
+  const lastAttempts: Record<string, { attempt_id: string; correct: boolean | null }> = {};
+  if (v.user && v.canSave) {
+    const rows = await sql<{ step_id: string; id: string; is_correct: boolean | null }[]>`
+      select distinct on (step_id) step_id, id, is_correct from attempts
+       where user_id = ${v.user.id} and lesson_id = ${row.id} and not is_independent
+       order by step_id, created_at desc`;
+    for (const r of rows) lastAttempts[r.step_id] = { attempt_id: r.id, correct: r.is_correct };
+  }
+  return json(200, { can_save_progress: v.canSave, lesson, progress, last_attempts: lastAttempts });
 }
 
 export async function postAnswer(req: Request): Promise<Response> {
