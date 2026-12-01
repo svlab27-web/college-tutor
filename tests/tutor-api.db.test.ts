@@ -35,6 +35,7 @@ let sent: Sent[] = [];
 let replyText = '{"reply":"Что происходит, когда сумма ровно на границе?","kind":"question","term":"граничное значение","stumble":true,"confidence":0.9}';
 const realFetch = globalThis.fetch;
 let replyFn: ((body: any) => string) | null = null;
+let reasoningText = '';
 
 before(async () => {
   if (!url) return;
@@ -55,7 +56,9 @@ before(async () => {
     const body = JSON.parse(String(init?.body));
     sent.push({ url: String(u), body });
     const text = replyFn ? replyFn(body) : replyText;
-    return new Response(JSON.stringify({ choices: [{ message: { content: text } }], usage: { prompt_tokens: 900, completion_tokens: 40 } }), { status: 200 });
+    const message: Record<string, string> = { content: text };
+    if (reasoningText) message.reasoning_content = reasoningText;
+    return new Response(JSON.stringify({ choices: [{ message, finish_reason: 'stop' }], usage: { prompt_tokens: 900, completion_tokens: 40 } }), { status: 200 });
   }) as typeof fetch;
   resetPiiDict();
 });
@@ -385,5 +388,20 @@ test('живая проверка 01.12 (2): запасные подсказки
     assert.notEqual(got[2], got[1]);
   } finally {
     replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+  }
+});
+
+test('пустой ответ ИИ — в ai_raw причина завершения и длина рассуждений (без их текста)', opts, async () => {
+  const s = await student();
+  replyText = '\n\n  ';
+  reasoningText = 'секретные рассуждения модели с эталоном >=';
+  try {
+    await ask(s.tg, { question: 'почему?' });
+    const [m] = await db()<any[]>`select ai_raw from ai_messages where user_id = ${s.id}`;
+    assert.match(m.ai_raw, /^\[пустой ответ\] finish=stop reasoning=\d+ симв\. tokens=40$/);
+    assert.doesNotMatch(m.ai_raw, /секретные/);
+  } finally {
+    replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+    reasoningText = '';
   }
 });

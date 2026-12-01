@@ -219,7 +219,7 @@ export async function postTutor(req: Request): Promise<Response> {
     ...base,
     question: logQuestion,
     answer: reply, // то, что показали студенту
-    aiRaw: status === 'ok' ? null : parsed?.reply ?? ai?.text ?? null, // не показанное — педагогу
+    aiRaw: status === 'ok' ? null : parsed?.reply ?? rawForTeacher(ai), // не показанное — педагогу
     replyKind: status === 'ok' ? kind : null,
     status,
     ai,
@@ -253,6 +253,16 @@ interface LogRow {
   replyKind?: Reply['kind'] | null;
   status: Status;
   ai?: AiResult;
+}
+
+/**
+ * Что сохранить педагогу, если ответ ИИ не разобрался. Пустой ответ (живая проверка 01.12: только пробелы,
+ * а токены потрачены) — пометка с причиной завершения и длиной скрытых рассуждений, чтобы понять, куда ушёл ответ.
+ */
+function rawForTeacher(ai: AiResult | undefined): string | null {
+  if (!ai) return null;
+  if (ai.text.trim()) return ai.text;
+  return `[пустой ответ] finish=${ai.finishReason ?? '?'} reasoning=${ai.reasoningLength} симв. tokens=${ai.outputTokens ?? '?'}`;
 }
 
 async function stepSolved(sql: postgres.Sql, userId: string, lessonId: string, stepId: string): Promise<boolean> {
