@@ -124,11 +124,20 @@ export async function postTutor(req: Request): Promise<Response> {
     materialRef: `${row.subject_id}/${row.slug}:${step.id}`,
   };
 
+  // Запасные подсказки — по очереди: считаем, сколько уже показали этому студенту на шаге сегодня (на сервере, а не
+  // по hints_used клиента). Живая проверка 01.12: три запасных ответа подряд — одна и та же фраза.
+  const since0 = kzDayStart(new Date());
+  const [{ n: shownFallbacks }] = await sql<{ n: number }[]>`
+    select count(*)::int as n from ai_messages
+     where user_id = ${userId} and lesson_id = ${row.id} and step_id = ${step.id}
+       and status in ('fallback', 'limit', 'error') and mode <> 'term' and run_id is null and created_at >= ${since0}`;
+  const nextHint = () => fallbackReply(step, hintsUsed + shownFallbacks, language);
+
   // Лимиты (#58) — после согласий, до фильтра: заблокированные вопросы тоже считаются (ревью #71, п. 3).
   // Текст студента в журнал не пишем — фильтр ещё не прошёл.
   const limit = await hitLimits(userId, TUTOR_LIMITS);
   if (!limit.ok) {
-    const reply = `${limitText(language, limit.retryAfter)} ${fallbackReply(step, hintsUsed, language)}`;
+    const reply = `${limitText(language, limit.retryAfter)} ${nextHint()}`;
     await logMessage(sql, { ...base, question: `[лимит] ${mode}`, answer: reply, status: 'limit' });
     return json(429, { error: 'rate_limited', retry_after: limit.retryAfter, reply, source: 'fallback' }, { 'retry-after': String(limit.retryAfter) });
   }
@@ -146,6 +155,7 @@ export async function postTutor(req: Request): Promise<Response> {
     question = r.text;
   }
   const logQuestion = questionForLog({ mode, question, term, attempt, step });
+
 
   // Разговор по шагу — не больше EXCHANGES_MAX обменов за сутки
   const since = kzDayStart(new Date());
@@ -202,7 +212,7 @@ export async function postTutor(req: Request): Promise<Response> {
   const source: Source = status === 'ok' ? 'ai' : 'fallback';
   // Запасной ответ: для «Что значит …?» — определение педагога, иначе — следующая подсказка урока
   const termDef = mode === 'term' ? terms.find((x) => x.term === term)?.definition : undefined;
-  if (status !== 'ok') reply = termDef ? `${term} — ${termDef}` : fallbackReply(step, hintsUsed, language);
+  if (status !== 'ok') reply = termDef ? `${term} — ${termDef}` : nextHint();
   if (status === 'ok' && kind === 'crisis') reply = `${reply} ${crisisText(language)}`;
 
   const messageId = await logMessage(sql, {

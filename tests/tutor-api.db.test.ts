@@ -374,3 +374,16 @@ test('живая проверка 01.12 (2): «Объясни мой ответ�
     replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
   }
 });
+
+test('живая проверка 01.12 (2): запасные подсказки идут по очереди (счёт на сервере), потом «объясни проще»', opts, async () => {
+  const s = await student();
+  replyText = '\n  \n';
+  try {
+    const got: string[] = [];
+    for (let i = 0; i < 3; i++) got.push((await ask(s.tg, { question: `вопрос ${i}`, hints_used: 0 })).body.reply);
+    assert.deepEqual(got.slice(0, 2), ['Что будет при 1000?', 'Включается ли граница?']);
+    assert.notEqual(got[2], got[1]);
+  } finally {
+    replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+  }
+});
