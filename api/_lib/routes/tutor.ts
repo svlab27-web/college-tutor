@@ -317,6 +317,16 @@ function rawForTeacher(ai: AiResult | undefined): string | null {
   return `[пустой ответ] finish=${ai.finishReason ?? '?'} reasoning=${ai.reasoningLength} симв. tokens=${ai.outputTokens ?? '?'}`;
 }
 
+/**
+ * Что сохранить педагогу, если ответ ИИ не разобрался. Пустой ответ (живая проверка 01.12: только пробелы,
+ * а токены потрачены) — пометка с причиной завершения и длиной скрытых рассуждений, чтобы понять, куда ушёл ответ.
+ */
+function rawForTeacher(ai: AiResult | undefined): string | null {
+  if (!ai) return null;
+  if (ai.text.trim()) return ai.text;
+  return `[пустой ответ] finish=${ai.finishReason ?? '?'} reasoning=${ai.reasoningLength} симв. tokens=${ai.outputTokens ?? '?'}`;
+}
+
 async function stepSolved(sql: postgres.Sql, userId: string, lessonId: string, stepId: string): Promise<boolean> {
   const [r] = await sql<{ ok: boolean }[]>`
     select exists (select 1 from attempts where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${stepId} and is_correct) as ok`;
