@@ -440,6 +440,21 @@ test('живая проверка 01.12 (2): запасные подсказки
   }
 });
 
+test('#79: урок отдаёт последнюю попытку по шагу — «Объясни мой ответ» на шаге, проверенном раньше', opts, async () => {
+  const s = await student();
+  await db()`insert into attempts (user_id, lesson_id, step_id, answer, is_correct, request_id)
+             values (${s.id}, ${lessonId}, 's1', '{"choice":0}', false, ${'old1' + run + s.tg})`;
+  const [{ id: last }] = await db()<{ id: string }[]>`
+    insert into attempts (user_id, lesson_id, step_id, answer, is_correct, request_id, created_at)
+    values (${s.id}, ${lessonId}, 's1', '{"choice":1}', true, ${'old2' + run + s.tg}, now() + interval '1 second') returning id`;
+  const res = await route(new Request(`http://localhost/api/lessons/${lessonId}`, { headers: { 'x-telegram-init-data': initData(s.tg) } }));
+  const j = (await res.json()) as any;
+  assert.deepEqual(j.last_attempts.s1, { attempt_id: last, correct: true });
+  assert.equal(j.last_attempts.s2, undefined, 'самостоятельной нет');
+  const r = await ask(s.tg, { mode: 'explain', attempt_id: last });
+  assert.equal(r.status, 200);
+});
+
 test('пустой ответ ИИ — в ai_raw причина завершения и длина рассуждений (без их текста)', opts, async () => {
   const s = await student();
   replyText = '\n\n  ';
