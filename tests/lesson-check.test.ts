@@ -229,3 +229,27 @@ test('terms: повтор без учёта регистра, пустые и л
   assert.ok(e.some((x) => x.includes('terms[2]')));
   assert.ok(e.some((x) => x.includes('лишние поля')));
 });
+
+// ── Термины не выдают ответ на шаг (ревью #74) ──
+import { termLeaks } from '../scripts/lessons';
+const withTerms = (terms: { term: string; definition: string }[], steps: unknown[]) => ({ ...baseLesson(), terms, steps }) as never;
+test('termLeaks: выражение из условия шага — ошибка (47 // 20)', () => {
+  const e = termLeaks(withTerms([{ term: 'целочисленное деление', definition: 'Деление знаком //: 47 // 20 → 2.' }],
+    [{ id: 's1', title: 'Ш', prompt: 'Что вернёт выражение 47 // 20?', answer_type: 'number', expected: { value: 2, tolerance: 0 }, hints: [] }]));
+  assert.equal(e.length, 1);
+  assert.match(e[0], /47 \/\/ 20/);
+});
+test('termLeaks: строка из кода шага — ошибка ("17" + "1")', () => {
+  const e = termLeaks(withTerms([{ term: 'склеивание строк', definition: 'Знак + соединяет строки: "17" + "1" → "171".' }],
+    [{ id: 's2', title: 'Ш', prompt: 'Откуда взялось 171?', code: 'age = "17"\nprint(age + "1")', answer_type: 'choice', options: ['a', 'b'], expected: 0, hints: [] }]));
+  assert.equal(e.length, 1);
+});
+test('termLeaks: эталон шага и текст верного варианта — ошибка', () => {
+  const steps = [{ id: 's1', title: 'Ш', prompt: 'Сколько автобусов?', answer_type: 'number', expected: { value: 3, tolerance: 0 }, hints: [] },
+    { id: 's2', title: 'Ш', prompt: 'Какой знак?', answer_type: 'choice', options: ['balance -= fare', 'fare'], expected: 0, hints: [] }];
+  assert.equal(termLeaks(withTerms([{ term: 'x', definition: 'Нужно написать balance -= fare.' }], steps)).length, 1);
+});
+test('termLeaks: «чужие» числа и выражения — без ошибок', () => {
+  assert.deepEqual(termLeaks(withTerms([{ term: 'остаток', definition: 'Знак %: 17 % 5 → 2.' }],
+    [{ id: 's1', title: 'Ш', prompt: 'Что вернёт 47 % 20?', answer_type: 'number', expected: { value: 7, tolerance: 0 }, hints: [] }])), []);
+});

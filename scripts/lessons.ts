@@ -144,6 +144,8 @@ export function validateLesson(c: unknown): string[] {
     }
   }
 
+  if (Array.isArray(c.terms) && Array.isArray(c.steps)) errors.push(...termLeaks(c));
+
   const steps = c.steps;
   if ('steps' in c && (!Array.isArray(steps) || steps.length === 0)) errors.push('steps: хотя бы один шаг');
   const ids = new Set<string>();
@@ -218,6 +220,64 @@ export function validateLesson(c: unknown): string[] {
         if (!FREE_TYPES.includes(f.answer_type as string)) errors.push(`${fat}.answer_type: одно из ${FREE_TYPES.join(', ')}`);
         if ('tests' in f && !Array.isArray(f.tests)) errors.push(`${fat}.tests: массив`);
       });
+    }
+  });
+  return errors;
+}
+
+// ── Термины не выдают ответ на шаг (ревью #74, 01.12) ──
+// Определение термина студент видит сразу по «Что значит …?», а проверка ответа тьютора («нет готового ответа»)
+// к нему не применяется. Поэтому примеры в definition — не на числах и выражениях из шагов урока:
+// ошибка, если в определении есть эталон шага (expected, number_part, текст верного варианта), выражение
+// из условия или кода шага (a // b, "17" + "1", f"…{x}…"), строка в кавычках из шага или число из двух и более цифр.
+const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+const numsOf = (s: string) => (s.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => n.replace(',', '.')).filter((n) => n.replace('.', '').length >= 2);
+const EXPR = /[\w."'{}()[\]]+\s*(?:\/\/|\*\*|==|>=|<=|!=|\+=|-=|[-+*/%<>])\s*[\w."'{}()[\]]+/g;
+const QUOTED = /f?"[^"\n]{1,40}"|f?'[^'\n]{1,40}'|\{[^{}\n]{1,30}\}/g;
+
+export function termLeaks(c: Obj): string[] {
+  const terms = Array.isArray(c.terms) ? (c.terms as Obj[]) : [];
+  if (!terms.length) return [];
+  const steps = (Array.isArray(c.steps) ? c.steps : []) as Obj[];
+  const forbidden = new Map<string, string>(); // что нельзя → откуда
+  const add = (v: string, from: string) => {
+    const k = norm(v);
+    if (k.length >= 2 && !forbidden.has(k)) forbidden.set(k, from);
+  };
+  const scan = (text: string, from: string) => {
+    for (const m of text.match(EXPR) ?? []) add(m, from);
+    for (const m of text.match(QUOTED) ?? []) add(m, from);
+    for (const n of numsOf(text)) add(n, from);
+  };
+  const expected = (v: unknown, from: string) => {
+    if (isObj(v) && isNum(v.value)) add(String(v.value), from);
+  };
+  steps.forEach((s, i) => {
+    const at = `steps[${i}]`;
+    for (const src of [s, ...((Array.isArray(s.variants) ? s.variants : []) as Obj[])]) {
+      scan(`${src.prompt ?? ''}\n${s.code ?? ''}`, `${at} (условие / код)`);
+      expected(src.expected ?? s.expected, `${at}.expected`);
+      const np = isObj(src.number_part) ? src.number_part : s.number_part;
+      if (isObj(np)) expected(np.expected, `${at}.number_part`);
+      const opts = (isStrArr(src.options) ? src.options : s.options) as string[] | undefined;
+      const ex = (src.expected ?? s.expected) as unknown;
+      if (Array.isArray(opts) && Number.isInteger(ex) && typeof opts[ex as number] === 'string') {
+        const o = opts[ex as number].trim();
+        if (o.length > 3 && !/^(да|нет|иә|жоқ|true|false)$/i.test(o)) add(o, `${at}: верный вариант`);
+      }
+    }
+  });
+  const errors: string[] = [];
+  terms.forEach((x, i) => {
+    if (!isObj(x) || typeof x.definition !== 'string') return;
+    const d = norm(x.definition);
+    const dNums = new Set(numsOf(x.definition));
+    for (const [v, from] of forbidden) {
+      const hit = /^\d+(?:\.\d+)?$/.test(v) ? dNums.has(v) : d.includes(v);
+      if (hit) {
+        errors.push(`terms[${i}] «${x.term}»: в определении «${v}» — из ${from}; пример в термине не должен выдавать ответ, возьмите другие числа`);
+        break;
+      }
     }
   });
   return errors;

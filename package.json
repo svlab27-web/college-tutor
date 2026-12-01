@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "build:server": "tsc",
     "start": "node dist/server/index.js",
-    "test": "tsc && node --test \"dist/tests/**/*.test.js\"",
+    "test": "tsc && node --test --test-concurrency=1 \"dist/tests/**/*.test.js\"",
     "lessons:check": "tsc && node dist/scripts/sync-lessons.js --check",
     "lessons:sync": "tsc && node dist/scripts/sync-lessons.js",
     "lessons:sql": "tsc && node dist/scripts/lessons-sql.js",
