@@ -1,0 +1,256 @@
+// POST /api/tutor — ИИ-диалог по шагу урока (docs/ai-dialog.md, разд. 9).
+//
+// Порядок: кто спрашивает и есть ли согласия → урок и шаг → повтор request_id → фильтр ПД →
+// предел разговора по шагу → лимиты → ИИ (15 с, повтор только если прошло < 30 с) → проверки ответа →
+// журнал ai_messages и learning_events. Любой сбой ИИ — подсказка из урока, а не ошибка.
+
+import type postgres from 'postgres';
+import { chat, AiUnavailable, type AiResult } from '../ai';
+import { db } from '../db';
+import { HttpError, json } from '../http';
+import { kzDate, stepsOf, type Lang } from '../lessons';
+import { piiReason, PII_BLOCK_MESSAGE, PII_HIDDEN_MESSAGE, redactPii } from '../pii';
+import { loadPiiDict } from '../piiDict';
+import { hitLimits, TUTOR_LIMITS } from '../rateLimit';
+import { readJson } from '../session';
+import {
+  buildMessages,
+  crisisText,
+  enoughText,
+  EXCHANGES_MAX,
+  fallbackReply,
+  leaksAnswer,
+  limitText,
+  MODES,
+  parseReply,
+  PROMPT_VERSION,
+  QUESTION_MAX,
+  questionForLog,
+  STUMBLE_MIN_CONFIDENCE,
+  termsOf,
+  type Mode,
+  type Reply,
+} from '../tutor';
+import { contentOf, langOf, requireLesson, viewer } from './lessons';
+
+type Obj = Record<string, unknown>;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const AI_TIMEOUT_MS = 15_000;
+export const RETRY_BEFORE_MS = 30_000;
+
+type Status = 'ok' | 'fallback' | 'limit' | 'error' | 'blocked';
+type Source = 'ai' | 'fallback' | 'blocked';
+
+/** Начало суток Казахстана (UTC+5) для «не чаще раза в сутки» и счёта обменов. */
+function kzDayStart(now: Date): Date {
+  return new Date(`${kzDate(now)}T00:00:00+05:00`);
+}
+
+export async function postTutor(req: Request): Promise<Response> {
+  const sql = db();
+  const v = await viewer(sql, req);
+  const body = await readJson(req);
+  const lang: Lang = langOf(req, body);
+
+  // Только студент с согласиями (и согласием родителя, если младше 18). Демо и без согласий — нет ИИ.
+  if (!v.user || !v.canSave) throw new HttpError(403, 'no_consent', 'Тьютор включится, когда будут согласия. Пока — подсказки урока.');
+  const userId = v.user.id;
+
+  const mode = body.mode as Mode;
+  if (!MODES.includes(mode)) throw new HttpError(400, 'bad_request', 'Обновите приложение и попробуйте ещё раз.');
+  if (typeof body.request_id !== 'string' || !UUID.test(body.request_id)) {
+    throw new HttpError(400, 'bad_request', 'Обновите приложение и попробуйте ещё раз.');
+  }
+  const requestId = body.request_id;
+  const row = await requireLesson(sql, v, lang, body.lesson_id);
+  const { content, language } = contentOf(row);
+  const step = stepsOf(content).find((s) => s.id === body.step_id);
+  if (typeof body.step_id !== 'string' || !step) throw new HttpError(404, 'step_not_found', 'Шаг урока не найден.');
+  if (step.independent && mode !== 'term') {
+    throw new HttpError(403, 'independent_step', 'В самостоятельной задаче тьютор не подсказывает — решите сами.');
+  }
+  const hintsUsed = Number.isInteger(body.hints_used) ? Math.max(0, Math.min(3, body.hints_used as number)) : 0;
+
+  // Повтор того же нажатия — прежний ответ, без второго вызова ИИ
+  const [prev] = await sql<{ answer: string | null; status: string; lesson_id: string; step_id: string }[]>`
+    select answer, status, lesson_id, step_id from ai_messages where user_id = ${userId} and request_id = ${requestId}`;
+  if (prev) {
+    if (prev.lesson_id !== row.id || prev.step_id !== step.id) throw new HttpError(409, 'request_reused', 'Обновите приложение и попробуйте ещё раз.');
+    const source: Source = prev.status === 'ok' ? 'ai' : prev.status === 'blocked' ? 'blocked' : 'fallback';
+    return json(200, { reply: prev.answer ?? fallbackReply(step, hintsUsed, language), source, repeated: true });
+  }
+
+  // Что именно спрашивают
+  let question: string | undefined;
+  let term: string | undefined;
+  let attempt: { answer: Obj; correct: boolean | null } | undefined;
+  const terms = termsOf(content);
+  if (mode === 'chat') {
+    if (typeof body.question !== 'string' || !body.question.trim() || body.question.length > QUESTION_MAX) {
+      throw new HttpError(400, 'bad_question', `Вопрос — от 1 до ${QUESTION_MAX} знаков.`);
+    }
+    question = body.question.trim();
+  } else if (mode === 'term') {
+    const t = terms.find((x) => x.term.toLowerCase() === String(body.term ?? '').trim().toLowerCase());
+    if (!t) throw new HttpError(400, 'bad_term', 'Такого термина в уроке нет.');
+    term = t.term;
+  } else {
+    if (typeof body.attempt_id !== 'string' || !UUID.test(body.attempt_id)) throw new HttpError(404, 'attempt_not_found', 'Сначала ответьте на шаг.');
+    const [a] = await sql<{ answer: Obj; is_correct: boolean | null }[]>`
+      select answer, is_correct from attempts
+       where id = ${body.attempt_id} and user_id = ${userId} and lesson_id = ${row.id} and step_id = ${step.id}`;
+    if (!a) throw new HttpError(404, 'attempt_not_found', 'Сначала ответьте на шаг.');
+    attempt = { answer: a.answer, correct: a.is_correct };
+  }
+
+  const base = {
+    userId,
+    lessonId: row.id,
+    stepId: step.id,
+    mode,
+    requestId,
+    language,
+    materialRef: `${row.subject_id}/${row.slug}:${step.id}`,
+  };
+
+  // Фильтр личных данных (#65): блок — не отправляем; возраст и группа — заменяем
+  let hidden = false;
+  if (question) {
+    const r = redactPii(question, await loadPiiDict());
+    if (r.block.length) {
+      const reply = PII_BLOCK_MESSAGE[language];
+      await logMessage(sql, { ...base, question: piiReason(r.block), answer: reply, status: 'blocked' });
+      return json(200, { reply, kind: 'redirect', source: 'blocked', hidden: false });
+    }
+    hidden = r.replaced.length > 0;
+    question = r.text;
+  }
+  const logQuestion = questionForLog({ mode, question, term, attempt, step });
+
+  // Разговор по шагу — не больше EXCHANGES_MAX обменов за сутки
+  const since = kzDayStart(new Date());
+  const history = await sql<{ question: string; answer: string }[]>`
+    select question, answer from ai_messages
+     where user_id = ${userId} and lesson_id = ${row.id} and step_id = ${step.id}
+       and status = 'ok' and answer is not null and run_id is null and created_at >= ${since}
+     order by created_at`;
+  if (history.length >= EXCHANGES_MAX) {
+    const reply = enoughText(language);
+    await logMessage(sql, { ...base, question: logQuestion, answer: reply, status: 'fallback' });
+    await maybeStuck(sql, userId, row.id, step.id, since);
+    return json(200, { reply, kind: 'redirect', source: 'fallback', hidden, exchanges_left: 0 });
+  }
+
+  // Лимиты (#58) — после согласий и фильтра
+  const limit = await hitLimits(userId, TUTOR_LIMITS);
+  if (!limit.ok) {
+    const reply = `${limitText(language, limit.retryAfter)} ${fallbackReply(step, hintsUsed, language)}`;
+    await logMessage(sql, { ...base, question: logQuestion, answer: null, status: 'limit' });
+    return json(429, { error: 'rate_limited', retry_after: limit.retryAfter, reply, source: 'fallback' }, { 'retry-after': String(limit.retryAfter) });
+  }
+
+  // ИИ
+  const messages = buildMessages({ lang: language, subject: row.subject_id, lesson: content, step, mode, question, term, attempt, history });
+  const started = Date.now();
+  let ai: AiResult | undefined;
+  let parsed: Reply | null = null;
+  let status: Status = 'ok';
+  for (let i = 0; i < 2 && !parsed; i++) {
+    if (i > 0 && Date.now() - started >= RETRY_BEFORE_MS) break;
+    try {
+      ai = await chat(messages, { timeoutMs: AI_TIMEOUT_MS });
+      parsed = parseReply(ai.text, terms);
+    } catch (e) {
+      if (!(e instanceof AiUnavailable)) throw e;
+      console.error('tutor ai', e.message);
+      break; // сеть / таймаут / ошибка провайдера — сразу запасной ответ
+    }
+  }
+
+  let reply = '';
+  let kind: Reply['kind'] = 'explain';
+  if (!parsed) {
+    status = ai ? 'fallback' : 'error';
+  } else if (leaksAnswer(parsed.reply, content, step)) {
+    status = 'fallback'; // ответ ИИ сохраняем для проверки педагогом
+  } else {
+    const out = redactPii(parsed.reply, await loadPiiDict());
+    if (out.block.length) status = 'fallback';
+    else {
+      reply = out.text;
+      kind = parsed.kind;
+    }
+  }
+  const source: Source = status === 'ok' ? 'ai' : 'fallback';
+  if (status !== 'ok') reply = fallbackReply(step, hintsUsed, language);
+  if (status === 'ok' && kind === 'crisis') reply = `${reply} ${crisisText(language)}`;
+
+  const messageId = await logMessage(sql, {
+    ...base,
+    question: logQuestion,
+    answer: status === 'ok' ? reply : parsed?.reply ?? null,
+    status,
+    ai,
+  });
+
+  // Журнал для отчёта педагогу
+  if (status === 'ok' && parsed?.term && parsed.stumble === true && (parsed.confidence ?? 0) >= STUMBLE_MIN_CONFIDENCE) {
+    await sql`
+      insert into learning_events (user_id, topic_id, lesson_id, step_id, term_id, kind, confidence, source, ai_message_id)
+      select ${userId}, p.id, ${row.id}, ${step.id}, t.id, 'term_stumble', ${parsed.confidence}, 'ai', ${messageId}
+        from topics p join topic_terms t on t.topic_id = p.id
+       where p.source = 'file' and p.subject_id = ${row.subject_id} and p.slug = ${row.slug} and p.version = 1
+         and lower(t.term) = lower(${parsed.term})`;
+  }
+  await maybeStuck(sql, userId, row.id, step.id, since);
+
+  return json(200, { reply, kind: status === 'ok' ? kind : 'explain', source, hidden, exchanges_left: Math.max(0, EXCHANGES_MAX - history.length - (status === 'ok' ? 1 : 0)), ...(hidden ? { hidden_note: PII_HIDDEN_MESSAGE[language] } : {}) });
+}
+
+interface LogRow {
+  userId: string;
+  lessonId: string;
+  stepId: string;
+  mode: Mode;
+  requestId: string;
+  language: Lang;
+  materialRef: string;
+  question: string;
+  answer: string | null;
+  status: Status;
+  ai?: AiResult;
+}
+
+async function logMessage(sql: postgres.Sql, r: LogRow): Promise<string> {
+  const [{ id }] = await sql<{ id: string }[]>`
+    insert into ai_messages (user_id, lesson_id, step_id, mode, question, answer, material_ref, status,
+                             provider, model, input_tokens, output_tokens, cost_usd, latency_ms,
+                             language, request_id, prompt_version)
+    values (${r.userId}, ${r.lessonId}, ${r.stepId}, ${r.mode}, ${r.question}, ${r.answer}, ${r.materialRef}, ${r.status},
+            ${r.ai?.provider ?? null}, ${r.ai?.model ?? null}, ${r.ai?.inputTokens ?? null}, ${r.ai?.outputTokens ?? null},
+            ${r.ai?.costUsd ?? null}, ${r.ai?.latencyMs ?? null}, ${r.language}, ${r.requestId}, ${PROMPT_VERSION})
+    returning id`;
+  return id;
+}
+
+/**
+ * step_stuck: 3 неверных ответа подряд на шаге или 4+ обмена с тьютором без верного ответа —
+ * не чаще одной записи на студента и шаг в сутки по времени РК (ревью #67, п. 4).
+ */
+export async function maybeStuck(sql: postgres.Sql, userId: string, lessonId: string, stepId: string, since: Date): Promise<boolean> {
+  const [s] = await sql<{ solved: boolean; wrong_tail: number; talks: number; already: boolean }[]>`
+    select
+      exists (select 1 from attempts where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${stepId} and is_correct) as solved,
+      (select count(*)::int from (
+         select is_correct from attempts where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${stepId}
+          order by created_at desc limit 3) t where t.is_correct = false) as wrong_tail,
+      (select count(*)::int from ai_messages where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${stepId}
+          and status in ('ok','fallback') and run_id is null and created_at >= ${since}) as talks,
+      exists (select 1 from learning_events where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${stepId}
+          and kind = 'step_stuck' and created_at >= ${since}) as already`;
+  if (s.solved || s.already || (s.wrong_tail < 3 && s.talks < 4)) return false;
+  await sql`insert into learning_events (user_id, lesson_id, step_id, kind, source)
+            values (${userId}, ${lessonId}, ${stepId}, 'step_stuck', 'script')`;
+  return true;
+}

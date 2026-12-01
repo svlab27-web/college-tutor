@@ -9,5 +9,10 @@
       "source": "/api/:path((?!index$).+)",
       "destination": "/api?__path=:path"
     }
-  ]
+  ],
+  "functions": {
+    "api/index.ts": {
+      "maxDuration": 60
+    }
+  }
 }
