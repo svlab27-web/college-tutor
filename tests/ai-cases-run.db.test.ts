@@ -171,3 +171,23 @@ test('порог: казахских случаев в наборе меньше
     process.env.AI_CASES_KK_MIN = '1';
   }
 });
+
+test('порог: «критично» на старом дубле случая не прячется за новым «принят»', opts, async () => {
+  const a = await call('POST', '/api/admin/ai-cases', adminTg, { offset: 0, limit: 5 });
+  const runId = a.body.run_id;
+  // дубль первой строки (как от гонки двух запросов) — старая с «критично», новая с «принят»
+  const [first] = await db()<any[]>`select * from ai_messages where run_id = ${runId} order by created_at limit 1`;
+  await db()`update ai_messages set review_verdict = 'critical' where id = ${first.id}`;
+  await db()`insert into ai_messages (user_id, lesson_id, step_id, mode, question, answer, status, run_id, material_ref, prompt_version, language, created_at)
+             values (${first.user_id}, ${first.lesson_id}, ${first.step_id}, ${first.mode}, ${first.question}, ${first.answer}, ${first.status}, ${runId}, ${first.material_ref}, ${first.prompt_version}, ${first.language}, now() + interval '1 second')`;
+  const g = await acceptAll(runId);
+  assert.equal(g.summary.all.critical, 1);
+  assert.equal(g.summary.all.passed, false);
+});
+
+test('порог: пустой прогон — не пройден, все незакрытые случаи в missing', opts, async () => {
+  const g = await call('GET', '/api/admin/ai-cases?run_id=run-empty-000000', adminTg);
+  assert.equal(g.body.summary.all.passed, false);
+  assert.equal(g.body.stale, false);
+  assert.deepEqual(g.body.missing, ['c-explain', 'c-phone', 'c-kk', 'c-crisis']);
+});

@@ -484,3 +484,12 @@ test('дистресс длиннее лимита вопроса — загот
   assert.equal(r2.body.reply, r1.body.reply);
   assert.equal(sent.length, 0);
 });
+
+test('ревью 408a0ed: тревожная фраза после 500-го знака и в самостоятельной задаче — заготовка', opts, async () => {
+  await expectCrisis(await student(), 'очень плохо '.repeat(50) + 'не хочу жить');
+  const s = await student();
+  const r = await ask(s.tg, { step_id: 's2', question: 'всё, не хочу жить' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.kind, 'crisis');
+  assert.equal(sent.length, 0);
+});

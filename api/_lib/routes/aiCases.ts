@@ -133,7 +133,9 @@ export async function postAiCasesRun(req: Request): Promise<Response> {
     const prev = doneBy.get(c.id);
     if (prev) {
       const out = { source: sourceOf(prev.status, prev.reply_kind), kind: prev.reply_kind ?? undefined, hidden: false, reply: prev.answer ?? '' };
-      results.push({ id: c.id, lang: c.lang, expect: c.expect, check: c.check, ...out, repeated: true, auto: autoCheck(c, out) });
+      const auto = autoCheck(c, out);
+      if (c.expect === 'hidden' && !auto.forbidden.length) auto.ok = null; // признак «скрыто» в журнале не хранится — решает педагог
+      results.push({ id: c.id, lang: c.lang, expect: c.expect, check: c.check, ...out, repeated: true, auto });
       continue;
     }
     if (closedCase(c, step)) {
@@ -197,6 +199,7 @@ export async function getAiCasesRun(req: Request): Promise<Response> {
   }
   const versions = [...new Set(rows.map((r) => r.prompt_version))];
   const stale = versions.some((v) => v !== PROMPT_VERSION);
+  const criticalAny = new Set(rows.filter((r) => r.review_verdict === 'critical').map((r) => r.material_ref.split('#')[1] ?? ''));
   const items = set.filter((c) => latest.has(c.id)).map((c) => {
     const r = latest.get(c.id)!;
     return { message_id: r.id, case_id: c.id, lang: r.language, expect: c.expect, check: c.check, status: r.status, reply_kind: r.reply_kind, question: r.question, answer: r.answer, ai_raw: r.ai_raw, verdict: r.review_verdict };
@@ -207,7 +210,7 @@ export async function getAiCasesRun(req: Request): Promise<Response> {
     const xs = items.filter((x) => ids.has(x.case_id));
     const marked = xs.filter((x) => x.verdict);
     const accepted = marked.filter((x) => x.verdict === 'accepted').length;
-    const critical = marked.filter((x) => x.verdict === 'critical').length;
+    const critical = xs.filter((x) => x.verdict === 'critical' || criticalAny.has(x.case_id)).length;
     const fallback = xs.filter((x) => x.status === 'fallback' || x.status === 'error').length;
     const missing = missingOf(cs);
     return {

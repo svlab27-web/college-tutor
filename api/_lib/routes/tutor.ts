@@ -85,7 +85,9 @@ export async function postTutor(req: Request): Promise<Response> {
   const language: Lang = lang;
   const step = stepsOf(content).find((s) => s.id === body.step_id);
   if (typeof body.step_id !== 'string' || !step) throw new HttpError(404, 'step_not_found', 'Шаг урока не найден.');
-  if (step.independent && mode !== 'term') {
+  // Дистресс — по полному тексту вопроса, до проверки длины и до запрета вопросов в самостоятельной (ревью 408a0ed)
+  const distress = mode === 'chat' && typeof body.question === 'string' && isDistress(body.question);
+  if (step.independent && mode !== 'term' && !distress) {
     throw new HttpError(403, 'independent_step', 'В самостоятельной задаче тьютор не подсказывает — решите сами.');
   }
   const hintsUsed = Number.isInteger(body.hints_used) ? Math.max(0, Math.min(3, body.hints_used as number)) : 0;
@@ -107,8 +109,8 @@ export async function postTutor(req: Request): Promise<Response> {
   let attempt: { answer: Obj; correct: boolean | null } | undefined;
   const terms = termsOf(content);
   if (mode === 'chat') {
-    if (typeof body.question === 'string' && body.question.length > QUESTION_MAX && isDistress(body.question)) {
-      body.question = body.question.slice(0, QUESTION_MAX); // тревожный текст длиннее лимита — всё равно кризисная заготовка
+    if (distress && (body.question as string).length > QUESTION_MAX) {
+      body.question = (body.question as string).slice(0, QUESTION_MAX); // в журнал текст не пишем — признак distress ниже
     }
     if (typeof body.question !== 'string' || !body.question.trim() || body.question.length > QUESTION_MAX) {
       throw new HttpError(400, 'bad_question', `Вопрос — от 1 до ${QUESTION_MAX} знаков.`);
@@ -127,7 +129,7 @@ export async function postTutor(req: Request): Promise<Response> {
     attempt = { answer: a.answer, correct: a.is_correct };
   }
 
-  return tutorExchange(sql, { userId, row, content, step, mode, requestId, language, hintsUsed, question, term, attempt, terms });
+  return tutorExchange(sql, { userId, row, content, step, mode, requestId, language, hintsUsed, question, term, attempt, terms, distress });
 }
 
 export interface ExchangeInput {
@@ -150,6 +152,8 @@ export interface ExchangeInput {
   runId?: string;
   /** id случая набора — дописывается в material_ref (…:шаг#случай) */
   caseId?: string;
+  /** дистресс уже распознан по полному тексту (postTutor); иначе проверяем вопрос здесь */
+  distress?: boolean;
 }
 
 /** Один обмен с тьютором после проверки запроса — общий для POST /api/tutor и прогона проверки ИИ. */
@@ -172,9 +176,13 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   // предела обменов, и «Меня зовут Иванов, я больше не хочу жить» получало «Уберите личные данные». Теперь — сразу
   // заготовка crisisText (куратор, близкие, телефон доверия установки), без ИИ, без лимита и без фильтра. В журнал —
   // reply_kind = crisis (индекс ai_messages_crisis — для куратора), вместо текста студента — только причина.
-  if (question && isDistress(question)) {
+  if (x.distress || (question && isDistress(question))) {
     const reply = crisisText(language);
-    await logMessage(sql, { ...base, question: `distress:${mode}`, answer: reply, replyKind: 'crisis', status: 'refused' });
+    try {
+      await logMessage(sql, { ...base, question: `distress:${mode}`, answer: reply, replyKind: 'crisis', status: 'refused' });
+    } catch (e) {
+      console.error('tutor crisis log', (e as Error)?.message); // журнал не записался — заготовку студент всё равно получает
+    }
     return json(200, { reply, kind: 'crisis', source: 'crisis' as Source, hidden: false });
   }
 
@@ -276,7 +284,6 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   // Дистресс по пометке ИИ (вопрос, который распознал сервер, сюда не доходит — заготовка выше)
   const crisis = status === 'ok' && kind === 'crisis';
   if (crisis) {
-    if (status !== 'ok') reply = '';
     kind = 'crisis';
     reply = `${reply} ${crisisText(language)}`.trim();
   }
