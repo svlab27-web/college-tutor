@@ -129,7 +129,7 @@ test('вопрос: ответ ИИ, журнал, «споткнулся на �
   assert.ok(payload.includes('[возраст]'));
   const [m] = await db()<any[]>`select question, status, prompt_version, input_tokens from ai_messages where user_id = ${s.id}`;
   assert.equal(m.status, 'ok');
-  assert.equal(m.prompt_version, 'tutor-2026-12-01');
+  assert.equal(m.prompt_version, 'tutor-2026-12-02-ty');
   assert.ok(m.question.startsWith('[возраст]'));
   const ev = await db()<any[]>`select kind, source, term_id from learning_events where user_id = ${s.id}`;
   assert.equal(ev.length, 1);

@@ -90,7 +90,7 @@ test('запасной ответ: следующая подсказка → «�
   assert.equal(fallbackReply(choice, 1, 'ru'), 'Включается ли граница?');
   assert.equal(fallbackReply({ ...choice, simple: 'Граница входит?' }, 2, 'ru'), 'Граница входит?');
   assert.match(fallbackReply(choice, 2, 'kk'), /Шартты/);
-  assert.match(fallbackReply(indep, 0, 'ru'), /Перечитайте/);
+  assert.match(fallbackReply(indep, 0, 'ru'), /Перечитай условие/);
 });
 
 test('угроза жизни: номер — из настроек установки заказчика, без номера — только куратор и близкие', () => {
@@ -355,4 +355,12 @@ test('ревью 8995433: набранный в поле числа текст �
   const phone = ask('+7 701 555 12 34');
   assert.ok(!/555/.test(phone) && phone.includes('скрыты'), phone);
   assert.ok(ask('1 200').includes('ввёл число 1200'));
+});
+
+test('тьютор на «ты»: «выбери / ставь / таңда второй» — утечка; «ответ за тобой / твой / өзіңде» — нет', () => {
+  const s: Step = { id: 's1', title: 'т', prompt: 'Что делает строка balance = 500?', answer_type: 'choice', options: ['Проверяет', 'Записывает 500 в переменную balance'], expected: 1, hints: [] };
+  for (const p of ['Выбери второй вариант.', 'Выбирай вариант 2', 'Ставь второй вариант', 'Екінші нұсқаны таңда.'])
+    assert.equal(leaksAnswer(p, {}, s), 'choice', p);
+  for (const p of ['Ответ — за тобой: подумай.', 'Ответ — твой выбор, что делает =?', 'Жауап — өзіңде, ойлан.', 'Ответ: подумай сам, что делает ='])
+    assert.equal(leaksAnswer(p, {}, s), null, p);
 });
