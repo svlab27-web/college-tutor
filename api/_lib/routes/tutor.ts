@@ -109,9 +109,8 @@ export async function postTutor(req: Request): Promise<Response> {
   let attempt: { answer: Obj; correct: boolean | null } | undefined;
   const terms = termsOf(content);
   if (mode === 'chat') {
-    if (distress && (body.question as string).length > QUESTION_MAX) {
-      body.question = (body.question as string).slice(0, QUESTION_MAX); // в журнал текст не пишем — признак distress ниже
-    }
+    // тревожный текст — без проверки длины и пустоты (в журнал он не пишется, ИИ не вызывается — признак distress ниже)
+    if (distress) body.question = (body.question as string).trim().slice(0, QUESTION_MAX) || 'distress';
     if (typeof body.question !== 'string' || !body.question.trim() || body.question.length > QUESTION_MAX) {
       throw new HttpError(400, 'bad_question', `Вопрос — от 1 до ${QUESTION_MAX} знаков.`);
     }
