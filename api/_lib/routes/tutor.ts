@@ -115,6 +115,15 @@ export async function postTutor(req: Request): Promise<Response> {
       throw new HttpError(400, 'bad_question', `Вопрос — от 1 до ${QUESTION_MAX} знаков.`);
     }
     question = body.question.trim();
+    // Студенты просят «объясни мой ответ» словами — тьютор видит последнюю попытку на этом шаге, как в explain
+    // (ревью Эльвиры 02.12). Только своя, только этот шаг, не самостоятельная.
+    if (!step.independent) {
+      const [a] = await sql<{ answer: Obj; is_correct: boolean | null }[]>`
+        select answer, is_correct from attempts
+         where user_id = ${userId} and lesson_id = ${row.id} and step_id = ${step.id} and not is_independent
+         order by created_at desc limit 1`;
+      if (a) attempt = { answer: a.answer, correct: a.is_correct };
+    }
   } else if (mode === 'term') {
     const t = terms.find((x) => x.term.toLowerCase() === String(body.term ?? '').trim().toLowerCase());
     if (!t) throw new HttpError(400, 'bad_term', 'Такого термина в уроке нет.');

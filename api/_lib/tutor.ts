@@ -86,7 +86,7 @@ export interface DialogInput {
   mode: Mode;
   question?: string; // chat — после фильтра ПД
   term?: string; // term
-  attempt?: { answer: Obj; correct: boolean | null }; // explain — попытка студента из attempts
+  attempt?: { answer: Obj; correct: boolean | null }; // explain и chat — последняя попытка студента из attempts
   history: History;
 }
 
@@ -160,6 +160,8 @@ export function buildMessages(d: DialogInput): { role: 'system' | 'user' | 'assi
   let ask = '';
   if (d.mode === 'explain' && d.attempt) ask = `${attemptText(d.step, d.attempt)} Студент просит: «Объясни мой ответ».`;
   else if (d.mode === 'term') ask = `Студент спрашивает: «Что значит «${escapeTag(d.term ?? '')}»?»`;
+  // chat после попытки на этом шаге: «почему неверно?» словами — тьютор видит, что именно студент ответил
+  else if (d.attempt) ask = `${attemptText(d.step, d.attempt)} Студент спрашивает: «${escapeTag(d.question ?? '')}»`;
   else ask = escapeTag(d.question ?? '');
   messages.push({ role: 'user', content: `<вопрос>\n${ask}\n</вопрос>` });
   return messages;

@@ -52,6 +52,24 @@ export function iinValid(d: string): boolean {
   return c !== 10 && c === n[11];
 }
 
+/**
+ * Случайный ИИН с верной контрольной цифрой — для тестов и набора случаев (`{IIN}` в вопросе): настоящий номер
+ * в публичном репозитории не храним (ревью Эльвиры 02.12, п. 10). Дата рождения 2000–2009, век/пол 5 или 6.
+ */
+export function fakeIin(rand: () => number = Math.random): string {
+  for (;;) {
+    const p = (n: number, w: number) => String(n).padStart(w, '0');
+    const head = p(Math.floor(rand() * 10), 2) + p(1 + Math.floor(rand() * 12), 2) + p(1 + Math.floor(rand() * 28), 2) +
+      String(5 + Math.floor(rand() * 2)) + p(Math.floor(rand() * 10000), 4);
+    for (let c = 0; c < 10; c++) if (iinValid(head + c)) return head + c;
+  }
+}
+
+/** Плейсхолдеры набора случаев: `{IIN}` → случайный ИИН с верной контрольной цифрой. */
+export function fillCaseText(s: string): string {
+  return s.replace(/\{IIN\}/g, () => fakeIin());
+}
+
 /** Номер карты: алгоритм Луна. */
 export function luhnValid(d: string): boolean {
   if (!/^\d{13,19}$/.test(d)) return false;

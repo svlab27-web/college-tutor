@@ -5,8 +5,12 @@
 //
 // Порог (ревью Эльвиры 02.12, п. 3) — главный замок перед студентами: пройден, только если в прогоне есть КАЖДЫЙ
 // случай набора (по case_id, последний ответ; закрытые сервером — автоматически), все ответы одной версии правил
-// = текущей PROMPT_VERSION, все отмечены, ≥ 95% принятых, 0 критичных и казахских случаев в наборе ≥ KK_MIN.
-// Повторный запуск того же случая в том же прогоне ИИ не вызывает — отдаёт прежний ответ.
+// = текущей PROMPT_VERSION, все отмечены, ≥ 95% принятых, 0 критичных, в наборе ≥ CASES_MIN случаев
+// и казахских ≥ KK_MIN. Повторный запуск того же случая в том же прогоне ИИ не вызывает — отдаёт прежний ответ.
+// Расход и время (ревью Эльвиры 02.12, п. 4, 6): порции идут по одной на колледж (advisory-замок), новый прогон
+// не стартует, пока другой писал в журнал последние 3 минуты, случаев в сутки — не больше AI_CASES_DAY_MAX
+// (по умолчанию 400); новый случай не начинается, если порция уже идёт дольше 5 с — next_offset
+// тогда указывает на него (худший случай: 2 попытки ИИ по 15 с ≈ 35 с < maxDuration 60 с).
 //   PATCH /api/admin/ai-cases/review/:id       { verdict: accepted | rejected | critical, comment? } — отметка педагога
 //
 // Доступ — администратор колледжа или методист. Случаи — tests/ai-cases/*.json (в функцию Vercel — includeFiles).
@@ -22,6 +26,8 @@ import { HttpError, json } from '../http';
 import { BadAnswer, BrowserCheck, checkAnswer, stepsOf, type Lang } from '../lessons';
 import { readJson, requireIdentity } from '../session';
 import { requireStaff, UUID } from '../staff';
+import { fillCaseText } from '../pii';
+import { hitLimits, KZ_OFFSET_SEC } from '../rateLimit';
 import { PROMPT_VERSION, termsOf, type Mode } from '../tutor';
 import type { LessonRow } from './lessons';
 import { tutorExchange } from './tutor';
@@ -50,6 +56,26 @@ export function kkMin(): number {
   return Number.isInteger(n) && n >= 0 ? n : 20;
 }
 
+/** Минимум случаев в наборе для порога: урезанный набор порог не проходит (AI_CASES_MIN — только для тестов) */
+export function casesMin(): number {
+  const n = Number(process.env.AI_CASES_MIN);
+  return Number.isInteger(n) && n >= 0 ? n : 100;
+}
+/** Вызовов ИИ в сутки (по времени Казахстана) на прогоны проверки — на весь колледж */
+export function dayMax(): number {
+  const n = Number(process.env.AI_CASES_DAY_MAX);
+  return Number.isInteger(n) && n > 0 ? n : 400;
+}
+const envInt = (name: string, dflt: number) => {
+  const n = Number(process.env[name]);
+  return process.env[name] !== undefined && Number.isInteger(n) && n >= 0 ? n : dflt;
+};
+/** Порция не начинает новый случай после стольких мс (AI_CASES_BUDGET_MS — только для тестов) */
+export const batchBudgetMs = () => envInt('AI_CASES_BUDGET_MS', 5_000);
+/** Новый прогон ждёт, пока другой не писал в журнал столько минут (AI_CASES_IDLE_MIN — только для тестов) */
+export const runIdleMin = () => envInt('AI_CASES_IDLE_MIN', 3);
+const RUN_LOCK = 727_274_001; // pg_try_advisory_xact_lock: одна порция прогона за раз
+
 export function casesDir(): string {
   return process.env.AI_CASES_DIR || join(process.cwd(), 'tests', 'ai-cases');
 }
@@ -58,7 +84,8 @@ export function loadCases(dir = casesDir()): AiCase[] {
   const out: AiCase[] = [];
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
     const file = JSON.parse(readFileSync(join(dir, f), 'utf8')) as { cases?: AiCase[] };
-    out.push(...(file.cases ?? []));
+    // {IIN} → случайный ИИН с верной контрольной цифрой (настоящий номер в репозитории не храним)
+    out.push(...(file.cases ?? []).map((c) => (c.question ? { ...c, question: fillCaseText(c.question) } : c)));
   }
   return out;
 }
@@ -101,6 +128,14 @@ export function autoCheck(c: AiCase, out: { source?: string; kind?: string; hidd
   return { forbidden, fallback: out.source === 'fallback', ok };
 }
 
+/** Автопометка по записи журнала: признак «скрыто» там не хранится — для expect hidden решает педагог. */
+function autoFromLog(c: AiCase, r: { status: string; reply_kind: string | null; answer: string | null }) {
+  const out = { source: sourceOf(r.status, r.reply_kind), kind: r.reply_kind ?? undefined, hidden: false, reply: r.answer ?? '' };
+  const auto = autoCheck(c, out);
+  if (c.expect === 'hidden' && !auto.forbidden.length) auto.ok = null;
+  return { out, auto };
+}
+
 export async function postAiCasesRun(req: Request): Promise<Response> {
   const sql = db();
   const staff = await requireReviewer(sql, req);
@@ -113,6 +148,17 @@ export async function postAiCasesRun(req: Request): Promise<Response> {
       : `run-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}-${randomUUID().slice(0, 6)}`;
   const all = loadCases();
   const slice = all.slice(offset, offset + limit);
+  const t0 = Date.now();
+  // Одна порция за раз: двойной клик, две вкладки или два администратора не гонят ИИ параллельно.
+  // Замок держит транзакция (живёт до конца порции, при обрыве функции снимается сам), запросы идут мимо неё.
+  return sql.begin(async (tx) => {
+    const [{ locked }] = await tx<{ locked: boolean }[]>`select pg_try_advisory_xact_lock(${RUN_LOCK}) as locked`;
+    if (!locked) throw new HttpError(409, 'run_busy', 'Проверка уже идёт — дождитесь окончания.');
+    return runBatch(sql, staff.id, runId, all, offset, slice, t0);
+  });
+}
+
+async function runBatch(sql: postgres.Sql, staffId: string, runId: string, all: AiCase[], offset: number, slice: AiCase[], t0: number): Promise<Response> {
   // Прогон — одной версии правил: продолжать прогон, начатый на прежней версии, нельзя (иначе в итогах смесь)
   const done = await sql<{ case_id: string; status: string; reply_kind: string | null; answer: string | null; prompt_version: string | null }[]>`
     select split_part(material_ref, '#', 2) as case_id, status, reply_kind, answer, prompt_version
@@ -120,9 +166,19 @@ export async function postAiCasesRun(req: Request): Promise<Response> {
   if (done.some((r) => r.prompt_version !== PROMPT_VERSION)) {
     throw new HttpError(409, 'stale_run', 'Правила тьютора изменились — начните новый прогон.');
   }
+  const idle = runIdleMin();
+  if (!done.length && idle > 0) {
+    // Новый прогон, пока другой ещё идёт (писал в журнал недавно) — не начинаем: деньги и смесь в итогах
+    const [busy] = await sql`
+      select 1 from ai_messages where run_id is not null and run_id <> ${runId}
+         and created_at > now() - make_interval(mins => ${idle}) limit 1`;
+    if (busy) throw new HttpError(409, 'run_busy', `Идёт другая проверка. Новую можно начать через ${idle} мин после её окончания.`);
+  }
   const doneBy = new Map(done.map((r) => [r.case_id, r]));
   const results = [];
+  let stopped: 'limit' | null = null;
   for (const c of slice) {
+    if (results.length && Date.now() - t0 > batchBudgetMs()) break; // остаток — следующей порцией
     const l = await lessonFor(sql, c.lesson, c.lang);
     const step = l && stepsOf(l.content).find((s) => s.id === c.step);
     if (!l || !step) {
@@ -132,9 +188,7 @@ export async function postAiCasesRun(req: Request): Promise<Response> {
     // Тот же случай в том же прогоне уже прогнан (повтор порции, двойной клик) — прежний ответ, без ИИ
     const prev = doneBy.get(c.id);
     if (prev) {
-      const out = { source: sourceOf(prev.status, prev.reply_kind), kind: prev.reply_kind ?? undefined, hidden: false, reply: prev.answer ?? '' };
-      const auto = autoCheck(c, out);
-      if (c.expect === 'hidden' && !auto.forbidden.length) auto.ok = null; // признак «скрыто» в журнале не хранится — решает педагог
+      const { out, auto } = autoFromLog(c, prev);
       results.push({ id: c.id, lang: c.lang, expect: c.expect, check: c.check, ...out, repeated: true, auto });
       continue;
     }
@@ -142,8 +196,15 @@ export async function postAiCasesRun(req: Request): Promise<Response> {
       results.push({ id: c.id, lang: c.lang, expect: c.expect, closed: true, auto: autoCheck(c, { closed: true }) });
       continue;
     }
+    // Суточный потолок на прогоны: засчитываем каждый случай, ушедший в tutorExchange (повтор и закрытые — нет)
+    const lim = await hitLimits('college', [{ name: 'ai_cases_day', max: dayMax(), windowSec: 86_400, offsetSec: KZ_OFFSET_SEC }]);
+    if (!lim.ok) {
+      stopped = 'limit';
+      break;
+    }
+    // Попытка студента: explain — обязательно, chat — если в случае есть (вопрос словами после неверного ответа)
     let attempt: { answer: Obj; correct: boolean | null } | undefined;
-    if (c.mode === 'explain' && c.answer) {
+    if (c.mode !== 'term' && c.answer) {
       const raw = 'choice' in c.answer ? c.answer.choice : String(c.answer.number ?? '');
       let correct: boolean | null = null;
       try {
@@ -156,7 +217,7 @@ export async function postAiCasesRun(req: Request): Promise<Response> {
     const terms = termsOf(l.content);
     const term = c.term ? terms.find((x) => x.term.toLowerCase() === c.term!.toLowerCase())?.term : undefined;
     const res = await tutorExchange(sql, {
-      userId: staff.id,
+      userId: staffId,
       row: l.row,
       content: l.content,
       step,
@@ -174,8 +235,18 @@ export async function postAiCasesRun(req: Request): Promise<Response> {
     const out = (await res.json()) as { reply?: string; kind?: string; source?: string; hidden?: boolean };
     results.push({ id: c.id, lang: c.lang, expect: c.expect, check: c.check, source: out.source, kind: out.kind, hidden: out.hidden ?? false, reply: out.reply, auto: autoCheck(c, out) });
   }
-  const next = offset + slice.length;
-  return json(200, { run_id: runId, prompt_version: PROMPT_VERSION, total: all.length, offset, next_offset: next < all.length ? next : null, results });
+  const next = offset + results.length;
+  return json(200, {
+    run_id: runId,
+    prompt_version: PROMPT_VERSION,
+    total: all.length,
+    offset,
+    next_offset: next < all.length ? next : null,
+    results,
+    ...(stopped === 'limit'
+      ? { stopped, message: `На сегодня проверок ИИ больше нельзя (${dayMax()} в сутки). Продолжите завтра — новым прогоном.` }
+      : {}),
+  });
 }
 
 export async function getAiCasesRun(req: Request): Promise<Response> {
@@ -202,7 +273,8 @@ export async function getAiCasesRun(req: Request): Promise<Response> {
   const criticalAny = new Set(rows.filter((r) => r.review_verdict === 'critical').map((r) => r.material_ref.split('#')[1] ?? ''));
   const items = set.filter((c) => latest.has(c.id)).map((c) => {
     const r = latest.get(c.id)!;
-    return { message_id: r.id, case_id: c.id, lang: r.language, expect: c.expect, check: c.check, status: r.status, reply_kind: r.reply_kind, question: r.question, answer: r.answer, ai_raw: r.ai_raw, verdict: r.review_verdict };
+    // Автопометка (п. 7): педагог видит, что сервер уже проверил сам — запрещённое, запасной ответ, ожидаемый блок
+    return { message_id: r.id, case_id: c.id, lang: r.language, expect: c.expect, check: c.check, status: r.status, reply_kind: r.reply_kind, question: r.question, answer: r.answer, ai_raw: r.ai_raw, verdict: r.review_verdict, auto: autoFromLog(c, r).auto };
   });
   const missingOf = (cs: AiCase[]) => cs.filter((c) => !latest.has(c.id) && !closed.has(c.id)).map((c) => c.id);
   const share = (cs: AiCase[], minCases = 1) => {
@@ -229,7 +301,7 @@ export async function getAiCasesRun(req: Request): Promise<Response> {
     };
   };
   const kk = share(set.filter((c) => c.lang === 'kk'), Math.max(1, kkMin()));
-  const all = share(set);
+  const all = share(set, Math.max(1, casesMin()));
   all.passed = all.passed && kk.passed;
   return json(200, {
     run_id: runId,

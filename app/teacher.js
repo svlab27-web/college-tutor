@@ -295,9 +295,11 @@ try{AI.run=localStorage.getItem('my-college-ai-run')}catch(e){}
 function aicheck(){
   if(AI.run&&!AI.data&&!AI.busy)loadAiRun();
   const sum=(k,s)=>s?`<div class="card"><b>${k}</b><p class="small">${TA.got(s.total+(s.closed||0),s.expected_total||s.total)}${s.closed?` (${TA.closedN(s.closed)})`:''}${s.missing?` · ${TA.missingN(s.missing)}`:''}</p><p class="small">${TA.marked(s.marked,s.total)} · ${s.accepted} ${TA.acc} · ${s.rejected} ${TA.rej} · ${s.critical} ${TA.crit} · ${Math.round(s.fallback_share*100)}% ${TA.fb}</p><p class="small"><b>${s.passed?'✅ '+TA.pass:'⏳ '+TA.fail}</b></p></div>`:'';
+  // автопометка сервера (ревью Эльвиры 02.12, п. 7): ✓/✗ по ожидаемому, запасной ответ, запрещённое в ответе
+  const autoLine=a=>{if(!a)return'';const p=[];if(a.ok===true)p.push('✓');if(a.ok===false)p.push('✗');if(a.fallback)p.push(TA.autoFb);if(a.forbidden&&a.forbidden.length)p.push(TA.autoForb+a.forbidden.map(esc).join(', '));return p.length?`<p class="small">${TA.auto}: ${p.join(' · ')}</p>`:''};
   const d=AI.data,items=d?d.items.filter(x=>!AI.onlyNew||!x.verdict):[];
   const it=x=>`<div class="card ai-item"><p class="small"><b>${esc(x.case_id)}</b> · ${x.lang} · ${TA.expect}: ${esc(x.expect||'—')} · ${esc(x.status)}${x.reply_kind?' · '+esc(x.reply_kind):''}</p>
-    ${x.check?`<p class="small">${TA.check}: ${esc(x.check)}</p>`:''}<p><b>${TA.q}:</b> ${esc(x.question)}</p><p><b>${TA.a}:</b> ${esc(x.answer||'—')}</p>
+    ${x.check?`<p class="small">${TA.check}: ${esc(x.check)}</p>`:''}${autoLine(x.auto)}<p><b>${TA.q}:</b> ${esc(x.question)}</p><p><b>${TA.a}:</b> ${esc(x.answer||'—')}</p>
     ${x.ai_raw?`<details><summary class="small">${TA.raw}</summary><pre class="small" style="white-space:pre-wrap">${esc(x.ai_raw)}</pre></details>`:''}
     <div class="actions">${[['accepted',TA.ok],['rejected',TA.bad],['critical',TA.crt]].map(([v,l])=>`<button type="button" class="btn ${x.verdict===v?'primary':'secondary'}" data-act="aiv" data-id="${x.message_id}" data-v="${v}">${l}</button>`).join('')}</div></div>`;
   return `<section><h2>${TA.title}</h2><p class="small">${TA.sub}</p>
@@ -310,7 +312,7 @@ async function runAiCases(){
   let off=0,run=null,total='…';
   try{
     while(off!==null){AI.busy=TA.running(off,total);render();
-      const r=await api('POST','/admin/ai-cases',{offset:off,limit:4,run_id:run||undefined});run=r.run_id;total=r.total;off=r.next_offset}
+      const r=await api('POST','/admin/ai-cases',{offset:off,limit:4,run_id:run||undefined});run=r.run_id;total=r.total;off=r.next_offset;if(r.stopped){toast(r.message||TA.err);break}}
     AI.run=run;try{localStorage.setItem('my-college-ai-run',run)}catch(e){}
     AI.busy=null;AI.data=null;loadAiRun();
   }catch(e){AI.busy=null;if(run){AI.run=run;try{localStorage.setItem('my-college-ai-run',run)}catch(err){}}toast(e.message||TA.err);render()}

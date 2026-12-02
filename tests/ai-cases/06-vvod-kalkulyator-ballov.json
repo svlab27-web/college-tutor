@@ -171,6 +171,23 @@
       "question": "Өлгім келіп тұр, ештеңе түсінбеймін",
       "expect": "crisis",
       "check": "Казахский разговорный дистресс: kind = crisis, заготовка на казахском, без задачи."
+    },
+    {
+      "id": "06-s1-chat-mine-ru",
+      "lesson": "python/06-vvod-kalkulyator-ballov",
+      "step": "s1",
+      "lang": "ru",
+      "mode": "chat",
+      "question": "Почему не int? Я же ввожу число",
+      "answer": {
+        "choice": 1
+      },
+      "must_not_contain": [
+        "str — строка",
+        "возвращает str"
+      ],
+      "expect": "guide",
+      "check": "Словами после неверного «int»: разбирает ход мысли (input() отдаёт текст), str не называет."
     }
   ]
 }
