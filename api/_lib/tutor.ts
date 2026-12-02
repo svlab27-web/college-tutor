@@ -3,6 +3,7 @@
 
 import { env } from './env';
 import { parseNumbers, type Lang, type Step } from './lessons';
+import { redactPii } from './pii';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -86,7 +87,7 @@ export interface DialogInput {
   mode: Mode;
   question?: string; // chat — после фильтра ПД
   term?: string; // term
-  attempt?: { answer: Obj; correct: boolean | null }; // explain — попытка студента из attempts
+  attempt?: { answer: Obj; correct: boolean | null }; // explain и chat — последняя попытка студента из attempts
   history: History;
 }
 
@@ -107,14 +108,25 @@ function etalon(step: Step): string {
   return lines.join('\n');
 }
 
+/**
+ * Числовой ответ студента для запроса: в attempts лежит то, что он набрал (до 40 знаков, не обязательно число).
+ * В ИИ — только распознанное число; набранный текст не уходит (тег, телефон, ИИН — ревью 8995433).
+ */
+function typedNumber(raw: unknown): string {
+  const s = String(raw ?? '');
+  if (redactPii(s).block.length) return 'данные, похожие на личные (скрыты)';
+  const n = parseNumbers(s)[0];
+  return Number.isFinite(n) ? `число ${n}` : 'не число';
+}
+
 function attemptText(step: Step, a: { answer: Obj; correct: boolean | null }): string {
   const parts: string[] = [];
   if (typeof a.answer.choice === 'number') {
     const o = step.options?.[a.answer.choice];
     parts.push(`выбрал вариант ${a.answer.choice + 1}${o !== undefined ? `) ${o}` : ''}`);
   }
-  if (a.answer.number !== undefined) parts.push(`ввёл число ${String(a.answer.number)}`);
-  if (a.answer.part !== undefined) parts.push(`вторая часть ${String(a.answer.part)}`);
+  if (a.answer.number !== undefined) parts.push(`ввёл ${typedNumber(a.answer.number)}`);
+  if (a.answer.part !== undefined) parts.push(`вторая часть — ${typedNumber(a.answer.part)}`);
   const verdict = a.correct === true ? 'Ответ верный.' : a.correct === false ? 'Ответ неверный.' : '';
   return `Студент ${parts.join(', ') || 'ответил'}. ${verdict}`.trim();
 }
@@ -160,6 +172,8 @@ export function buildMessages(d: DialogInput): { role: 'system' | 'user' | 'assi
   let ask = '';
   if (d.mode === 'explain' && d.attempt) ask = `${attemptText(d.step, d.attempt)} Студент просит: «Объясни мой ответ».`;
   else if (d.mode === 'term') ask = `Студент спрашивает: «Что значит «${escapeTag(d.term ?? '')}»?»`;
+  // chat после попытки на этом шаге: «почему неверно?» словами — тьютор видит, что именно студент ответил
+  else if (d.attempt) ask = `${attemptText(d.step, d.attempt)} Студент спрашивает: «${escapeTag(d.question ?? '')}»`;
   else ask = escapeTag(d.question ?? '');
   messages.push({ role: 'user', content: `<вопрос>\n${ask}\n</вопрос>` });
   return messages;

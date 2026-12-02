@@ -201,6 +201,25 @@ test('explain: только своя попытка на этом шаге', opt
   assert.ok(JSON.stringify(sent[0].body).includes('выбрал вариант 1'));
 });
 
+test('ревью Эльвиры 02.12: chat «почему неверно?» после неверной попытки — ИИ видит свою последнюю попытку, чужую — нет', opts, async () => {
+  const s = await student();
+  const other = await student();
+  // без попытки — только вопрос
+  await ask(s.tg, { question: 'Почему неверно?' });
+  assert.ok(!JSON.stringify(sent[0].body).includes('Студент выбрал'));
+  sent = [];
+  await db()`insert into attempts (user_id, lesson_id, step_id, answer, is_correct, request_id) values (${s.id}, ${lessonId}, 's1', '{"choice":0}', false, ${'r' + run + 'c1'})`;
+  await db()`insert into attempts (user_id, lesson_id, step_id, answer, is_correct, request_id) values (${other.id}, ${lessonId}, 's1', '{"choice":1}', true, ${'r' + run + 'c2'})`;
+  const r = await ask(s.tg, { question: 'Почему неверно?' });
+  assert.equal(r.status, 200);
+  const user = sent[0].body.messages.at(-1).content as string;
+  assert.ok(user.includes('Студент выбрал вариант 1) >. Ответ неверный.'), user);
+  assert.ok(user.includes('Студент спрашивает: «Почему неверно?»'), user);
+  // в журнале — вопрос студента, без подмешанной попытки
+  const [log] = await db()<{ question: string }[]>`select question from ai_messages where user_id = ${s.id} order by created_at desc limit 1`;
+  assert.equal(log.question, 'Почему неверно?');
+});
+
 test('повтор request_id — прежний ответ без второго вызова ИИ', opts, async () => {
   const s = await student();
   const rid = randomUUID();
