@@ -261,7 +261,8 @@ function mistakeFeedback(step: Step | undefined, part: AnswerPart): string | nul
   const m = (step?.common_mistakes ?? []).find((x) => x && x.pattern === part.value && typeof x.feedback === 'string');
   if (!m) return null;
   const f = m.feedback.trim();
-  return f.length > 60 ? `${f.slice(0, 59).trimEnd()}…` : f;
+  const chars = Array.from(f); // по символам, не по UTF-16: эмодзи не режем пополам
+  return chars.length > 60 ? `${chars.slice(0, 59).join('').trimEnd()}…` : f;
 }
 
 export async function buildReport(
