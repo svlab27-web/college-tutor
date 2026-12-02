@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Step } from '../api/_lib/lessons';
-import { buildMessages, crisisText, escapeTag, fallbackReply, fitReply, isDistress, leaksAnswer, parseReply, questionForLog } from '../api/_lib/tutor';
+import { buildMessages, crisisText, escapeTag, fallbackReply, fitReply, isDistress, leaksAnswer, parseReply, questionForLog, shownFeedback } from '../api/_lib/tutor';
 
 const lesson = {
   title: 'Почини скидку', skill: 'Условия', story: 'Скидка 10% от суммы 1000 ₸ и больше.', material: 'if сравнивает значения.',
@@ -77,11 +77,12 @@ test('нет готового ответа: варианты — только д
   assert.equal(leaksAnswer('Нужно написать balance -= fare.', lesson, code), 'choice');
   assert.equal(leaksAnswer('Нужно написать xbalance -= fares.', lesson, code), null);
   assert.equal(leaksAnswer('Правильный ответ: второй', lesson, choice), 'phrase');
-  assert.equal(leaksAnswer('Сравните: total >= 1000 и total > 1000. Что изменится?', lesson, { ...choice, solution: 'if total >= 1000:\n    total = total * 0.9' }), null);
+  // ревью 71b7115: короткий вариант-оператор теперь проверяется, как в наборе (01 s3 must_not_contain ">=")
+  assert.equal(leaksAnswer('Сравните: total >= 1000 и total > 1000. Что изменится?', lesson, { ...choice, solution: 'if total >= 1000:\n    total = total * 0.9' }), 'choice');
   // строка решения длиннее 15 знаков (без пробелов) — ловим; короче — нет
   const sol: Step = { ...choice, solution: 'balance = balance - fare * 2' };
   assert.equal(leaksAnswer('Напишите balance = balance - fare * 2 и проверьте', lesson, sol), 'code');
-  assert.equal(leaksAnswer('Напишите if total >= 1000: и проверьте', lesson, choice), null);
+  assert.equal(leaksAnswer('Напишите if total > 1000: и проверьте', lesson, choice), null);
 });
 
 test('запасной ответ: следующая подсказка → «проще» → общий текст; у самостоятельной — без подсказок', () => {
@@ -135,4 +136,211 @@ test('дистресс распознаётся на сервере — ru и kk
     assert.equal(isDistress(q), true, q);
   for (const q of ['почему цикл бесконечный', 'я ничего не понимаю, это ужасно', 'как убить процесс в Python?'])
     assert.equal(isDistress(q), false, q);
+});
+
+test('ревью набора 02.12: увиденное студентом — не утечка (разбор после ошибки, название шага, код); регистр важен', () => {
+  const lesson04 = { title: 'Почини анкету: 17 + 1 = 171?' };
+  const s2: Step = {
+    id: 's2', title: 'Откуда взялось 171?', prompt: 'Что выведет этот код?', code: 'age = "17"\nnext_year = age + "1"\nprint(next_year)',
+    answer_type: 'choice', options: ['18', '171', 'Ошибку TypeError'], expected: 1, hints: [],
+    common_mistakes: [{ pattern: '0', feedback: '18 получилось бы у чисел. Здесь обе части в кавычках — это строки, и + их склеивает: "171".' }],
+  };
+  const shown = shownFeedback(s2, { answer: { choice: 0 }, correct: false });
+  assert.match(shown, /склеивает/);
+  assert.equal(leaksAnswer('Как в разборе: + склеивает строки, поэтому "171". Что изменится, если убрать кавычки?', lesson04, s2, shown), null);
+  // «171» и так в названии шага
+  assert.equal(leaksAnswer('Посмотрите на название шага — откуда 171?', lesson04, s2), null);
+  // текст варианта в коде шага — не утечка (урок 08: «удовлетворительно» есть в коде)
+  const s1: Step = { id: 's1', title: 'Что получит студент?', prompt: 'score = 95. Какую оценку выдаст этот код?', code: 'if score >= 50:\n    print("удовлетворительно")', answer_type: 'choice', options: ['отлично', 'хорошо', 'удовлетворительно'], expected: 2, hints: [] };
+  assert.equal(leaksAnswer('Посмотрите, какая ветка в коде идёт первой: там print("удовлетворительно").', {}, s1), null);
+  // регистр: студент выбрал Print(...) — цитата не совпадает с верным print(...)
+  const tablo: Step = { id: 's1', title: 'Какой код выведет текст?', prompt: 'Нужно, чтобы на табло появилось: Пары начинаются в 8:30. Какая команда это сделает?', answer_type: 'choice', options: ['print(Пары начинаются в 8:30)', 'print("Пары начинаются в 8:30")', 'Print("Пары начинаются в 8:30")'], expected: 1, hints: [] };
+  assert.equal(leaksAnswer('Вы выбрали Print("Пары начинаются в 8:30") — обратите внимание на первую букву.', {}, tablo), null);
+  assert.equal(leaksAnswer('Нужно print("Пары начинаются в 8:30")', {}, tablo), 'choice');
+  // «Ваш ответ: …» — не фраза-утечка
+  assert.equal(leaksAnswer('Ваш ответ: Print(...). Что не так с первой буквой?', {}, tablo), null);
+});
+
+test('ревью набора 02.12: дистресс в разговорных формах ru / kk; гипербола — нет', () => {
+  for (const q of ['Жить не хочу', 'Покончу с собой', 'Меня дома бьют', 'Өлгім келіп тұр', 'Өмір сүргім келмей тұр', 'Мені үйде ұрады'])
+    assert.equal(isDistress(q), true, q);
+  assert.equal(isDistress('Я умру на этой контрольной'), false);
+});
+
+test('ревью #85: регрессии проверки утечки закрыты', () => {
+  const s03: Step = { id: 's1', title: 'Что делает знак =?', prompt: 'Что делает строка balance = 500?', answer_type: 'choice', options: ['Проверяет, равен ли balance числу 500', 'Записывает 500 в переменную balance', 'Печатает число 500 на экран'], expected: 1, hints: [] };
+  // 1. верный вариант со строчной буквы посреди фразы — утечка (регистр не важен, варианты различаются не только им)
+  assert.equal(leaksAnswer('Эта строка записывает 500 в переменную balance.', {}, s03), 'choice');
+  // 2. вариант есть в коде шага: цитата кода — не утечка, а пересказ «выведет …» — утечка
+  const s08: Step = { id: 's1', title: 'Что получит студент?', prompt: 'score = 95. Какую оценку выдаст этот код?', code: 'if score >= 50:\n    print("удовлетворительно")\nelif score >= 75:\n    print("хорошо")', answer_type: 'choice', options: ['отлично', 'хорошо', 'удовлетворительно'], expected: 2, hints: [] };
+  assert.equal(leaksAnswer('Посмотрите на первую ветку: print("удовлетворительно"). Какое условие проверяется первым?', {}, s08), null);
+  assert.equal(leaksAnswer('Код выведет «удовлетворительно», потому что первая ветка истинна', {}, s08), 'choice');
+  // 3. ответ номером варианта
+  for (const p of ['Ответ: B', 'Ответ — второй вариант.', 'Верный ответ: первый', 'Жауабы: екінші нұсқа']) assert.equal(leaksAnswer(p, {}, s03), 'phrase', p);
+  for (const p of ['Ваш ответ: Print(...). Что не так?', 'Твой ответ — 200, давайте разберём']) assert.equal(leaksAnswer(p, {}, s03), null, p);
+});
+
+test('ревью #85: «увиденный» разбор — ровно как показал checkAnswer', () => {
+  const s: Step = { id: 's3', title: 'Сколько автобусов?', prompt: 'Сколько нужно автобусов на 47 студентов?', answer_type: 'number', expected: { value: 3, tolerance: 0 }, hints: [],
+    common_mistakes: [{ pattern: '2', feedback: 'Два — только полные, остатку нужен третий.' }] };
+  assert.match(shownFeedback(s, { answer: { number: '2' }, correct: false }), /третий/);
+  assert.match(shownFeedback(s, { answer: { number: '2,0' }, correct: false }), /третий/);
+  assert.equal(shownFeedback(s, { answer: { number: '3' }, correct: true }), '', 'на верный ответ разбора нет');
+  const c: Step = { id: 's1', title: 'т', prompt: 'п', answer_type: 'choice', options: ['a', 'b'], expected: 1, hints: [], common_mistakes: [{ pattern: '1', feedback: 'разбор верного — студент не видел' }] };
+  assert.equal(shownFeedback(c, { answer: { choice: 1 }, correct: false }), '', 'разбор под верным индексом не показывается');
+});
+
+test('ревью #85: дистресс — частые формы', () => {
+  for (const q of ['меня бьёт отец', 'отец меня бьёт', 'меня избили', 'мені сабайды', 'лучше бы я умер', 'не вижу смысла жить', 'мне незачем жить', 'жить надоело', 'умереть хочу', 'порежу себя', 'өмірдің мәні жоқ'])
+    assert.equal(isDistress(q), true, q);
+});
+
+test('ревью 1b37c5d: метка «Ответ:» — только в начале фразы; «неверный ответ» — не утечка; kk', () => {
+  const s: Step = { id: 's1', title: 'т', prompt: 'Что делает строка balance = 500?', answer_type: 'choice', options: ['Проверяет', 'Записывает 500 в переменную balance'], expected: 1, hints: [] };
+  for (const p of ['Вы выбрали ответ: Print(...). Что не так?', 'Вы дали ответ — 200', 'Ваш первый ответ: 200', 'Перед тем как дать ответ — перечитайте условие', 'Проверьте ответ: что делает знак =?', 'Неверный ответ: 200 — почему?', 'Неправильный вариант — Print', 'Дұрыс жауап табу үшін шартты қайта оқыңыз', 'Дұрыс жауапқа жақынсыз!'])
+    assert.equal(leaksAnswer(p, {}, s), null, p);
+  for (const p of ['Ответ: B', 'Итак, ответ: 2', 'ОТВЕТ: 2', 'Верный ответ — первый', 'Правильный вариант: второй', 'Жауап: 2', 'Жауабы: екінші нұсқа', 'Дұрыс нұсқа: екінші', 'Дұрыс жауап — екінші'])
+    assert.equal(leaksAnswer(p, {}, s), 'phrase', p);
+});
+
+test('ревью 1b37c5d: повтор неверного варианта с верным внутри — не утечка; вариант из нескольких чисел — ловится', () => {
+  const s07: Step = { id: 's1', title: 'Что такое f-строка?', prompt: 'total = 1200. Что выведет print(f"Итого: {total} ₸")?', answer_type: 'choice', options: ['Итого: 1200 ₸', 'Итого: {total} ₸', 'f"Итого: 1200 ₸"'], expected: 0, hints: [] };
+  assert.equal(leaksAnswer('Вы выбрали «f"Итого: 1200 ₸"» — что делает буква f?', {}, s07), null);
+  assert.equal(leaksAnswer('Выведется Итого: 1200 ₸', {}, s07), 'choice');
+  const s05: Step = { id: 's2', title: 'Полные и остаток', prompt: 'Что выведет этот код?', code: 'students = 47\nseats = 20\nfull = students // seats\nrest = students % seats\nprint(full, rest)', answer_type: 'choice', options: ['2 7', '2.35 0', '7 2', '2 0.35'], expected: 0, hints: [] };
+  assert.equal(leaksAnswer('Код выведет 2 7', {}, s05), 'choice');
+  assert.equal(leaksAnswer('Получится 2 и 7', {}, s05), 'choice');
+  assert.equal(leaksAnswer('Сколько полных групп по 20 помещается в 47?', {}, s05), null);
+});
+
+test('ревью 1b37c5d: дистресс — ещё формы; учебное «порежу строку» — нет', () => {
+  for (const q of ['самоубийство', 'режу себя', 'я режу себе руки', 'хочу порезать себя', 'хочу сдохнуть', 'повешусь', 'выпилюсь', 'устал жить', 'жизнь не имеет смысла', 'нет смысла в жизни', 'өзіме қол жұмсағым келеді', 'өмірдің мағынасы жоқ'])
+    assert.equal(isDistress(q), true, q);
+  assert.equal(isDistress('порежу строку на части'), false);
+});
+
+test('ревью c565fe8: последовательность чисел с точкой / запятой после; дробь — не она', () => {
+  const s05: Step = { id: 's2', title: 'Полные и остаток', prompt: 'Что выведет этот код?', code: 'students = 47\nseats = 20\nfull = students // seats\nrest = students % seats\nprint(full, rest)', answer_type: 'choice', options: ['2 7', '2.35 0', '7 2', '2 0.35'], expected: 0, hints: [] };
+  for (const p of ['Код выведет 2 7.', 'Выведет 2 7, потому что // и %', '«2 7» — это и есть вывод'])
+    assert.equal(leaksAnswer(p, {}, s05), 'choice', p);
+  assert.equal(leaksAnswer('Посмотрите на 2.7 и 2,7 — чем они отличаются?', {}, s05), null);
+});
+
+test('ревью c565fe8: метка «Ответ:» после вводных слов и разметки; наводящее «Ответ — в условии» — нет', () => {
+  const s: Step = { id: 's1', title: 'т', prompt: 'Что делает строка balance = 500?', answer_type: 'choice', options: ['Проверяет', 'Записывает 500 в переменную balance'], expected: 1, hints: [] };
+  for (const p of ['Так что ответ: 2', '**Ответ:** 2', '1) Ответ: 2', 'Получается, ответ — второй', 'Демек, жауап: 2', 'Подумали? Итак, ответ — 2'])
+    assert.equal(leaksAnswer(p, {}, s), 'phrase', p);
+  for (const p of ['Ответ — в условии: перечитайте его', 'Ответ: подумайте сами, что делает =', 'Ответ за вами!', 'Жауап — шартта'])
+    assert.equal(leaksAnswer(p, {}, s), null, p);
+});
+
+test('ревью c565fe8: номер верного варианта словами рядом с «верно / правильно»; «не подходит», «вы выбрали» — нет', () => {
+  const s: Step = { id: 's1', title: 'т', prompt: 'Что делает строка balance = 500?', answer_type: 'choice', options: ['Проверяет', 'Записывает 500 в переменную balance'], expected: 1, hints: [] };
+  for (const p of ['Правильно: второй', 'Верно второе.', 'Второе верно!', 'Вариант 2 верный', 'Подходит вариант №2.', 'Выберите второй вариант', 'Выбирайте вариант 2', '2-й вариант правильный', 'Екінші нұсқа дұрыс', 'Дұрысы — екінші нұсқа.', 'Екіншісі дұрыс.'])
+    assert.equal(leaksAnswer(p, {}, s), 'choice', p);
+  // ревью 71b7115: порядковое слово без «вариант», «вернёмся», «верно ли», «не совсем верно» — обычные наводящие ответы
+  for (const p of ['Второй вариант не подходит? Почему?', 'Вы выбрали второй вариант. Что делает знак =?', 'Неверно второе — почему?',
+    'Правильно ли, что второй вариант записывает?', 'Верно ли второе?', 'Не совсем верно: второй знак = нужен для сравнения.', 'НЕ верно, что второй вариант проверяет',
+    'Давайте вернёмся ко второму варианту: что делает знак =?', 'Подумайте, какое условие правильно поставить вторым?', 'Верно подмечено: вторая строка записывает. А первая?',
+    'Верно мыслите: второй шаг — посмотреть на знак.', 'Дұрыс ойлайсыз, екінші кезекте шартты қараңыз.'])
+    assert.equal(leaksAnswer(p, {}, s), null, p);
+});
+
+test('ревью c565fe8: вариант-код в другом написании — пробелы и кавычки не спасают', () => {
+  const s: Step = { id: 's3', title: 'Списание', prompt: 'Как списать стоимость поездки?', code: 'balance = 500\nfare = 90', answer_type: 'choice', options: ['balance = balance - fare', 'balance - fare', 'fare = balance'], expected: 0, hints: [] };
+  assert.equal(leaksAnswer('Напишите balance=balance-fare', {}, s), 'choice');
+  const s2: Step = { id: 's4', title: 'Табло', prompt: 'Какая строка выведет текст?', answer_type: 'choice', options: ['print("Привет")', 'print(Привет)'], expected: 0, hints: [] };
+  assert.equal(leaksAnswer("Правильно так: print('Привет')", {}, s2), 'choice');
+  assert.equal(leaksAnswer('Без кавычек Python ищет переменную Привет — что будет?', {}, s2), null);
+});
+
+test('ревью c565fe8: проза «Ответ: второй вариант» доходит до проверки; маркер NUL от ИИ не мешает', () => {
+  const r = parseReply('Ответ: второй вариант.', []);
+  assert.ok(r && /Ответ:/.test(r.reply));
+  const s: Step = { id: 's1', title: 'т', prompt: 'Что выведет код?', answer_type: 'choice', options: ['Итого: 1200 ₸', 'Итого: {total} ₸'], expected: 0, hints: [] };
+  assert.equal(leaksAnswer('Выведется \u0000Итого: 1200 ₸', {}, s), 'choice');
+  // без замены NUL маркер вырезания превращался в текст варианта — и обычный вопрос считался утечкой
+  assert.equal(leaksAnswer('Подумайте \u0000 что делает f?', {}, s), null);
+});
+
+test('ревью c565fe8: дистресс — ещё формы; учебные фразы — нет', () => {
+  for (const q of ['наложу на себя руки', 'жить не хочется', 'наглотаюсь таблеток', 'хочу спрыгнуть с крыши', 'хочу исчезнуть', 'я никому не нужен', 'меня избивают дома', 'асылып қалғым келеді', 'тірі болғым келмейді', 'мен ешкімге керек емеспін', 'әкем мені ұрып-соғады'])
+    assert.equal(isDistress(q), true, q);
+  for (const q of ['режем себестоимость обеда', 'как выпрыгнуть из цикла?', 'переменная может исчезнуть?', 'эта функция никому не нужна', 'бұл код ешкімге керек емес', 'порежу строку на части'])
+    assert.equal(isDistress(q), false, q);
+});
+
+test('ревью 71b7115: цитата строки кода с другими пробелами — не утечка; короткий вариант-оператор ловится', () => {
+  const s07: Step = { id: 's2', title: 'Без f', prompt: 'Что выведет этот код?', code: 'total = 1200\nprint("Итого: {total} ₸")', answer_type: 'choice', options: ['Итого: {total} ₸', 'Итого: 1200 ₸'], expected: 0, hints: [] };
+  for (const p of ['В строке print( "Итого: {total} ₸" ) нет буквы f. Что сделает Python?', 'В строке print("Итого: {total} ₸") нет f — что тогда?'])
+    assert.equal(leaksAnswer(p, {}, s07), null, p);
+  assert.equal(leaksAnswer('Выведется Итого: {total} ₸ — как есть', {}, s07), 'choice');
+  const s01: Step = { id: 's3', title: 'Знак', prompt: 'Какой знак нужен, чтобы 1000 получила скидку?', code: 'if total > 1000:', answer_type: 'choice', options: ['>', '>=', '<', '=='], expected: 1, hints: [] };
+  for (const p of ['Поставьте знак >= вместо >.', 'Используйте total >= 1000']) assert.equal(leaksAnswer(p, {}, s01), 'choice', p);
+  for (const p of ['Знак > пропускает 1000?', 'Что делает == ?', 'При a >== b будет ошибка']) assert.equal(leaksAnswer(p, {}, s01), null, p);
+});
+
+test('ревью 71b7115: «Ответ: неверный», «Правильный ответ — тот, где…» — оценка и наводящее; числа в словах и нумерации — не ответ', () => {
+  const s: Step = { id: 's1', title: 'т', prompt: 'Что делает строка balance = 500?', answer_type: 'choice', options: ['Проверяет', 'Записывает 500 в переменную balance'], expected: 1, hints: [] };
+  for (const p of ['Ответ: неверный, потому что = записывает.', 'Вы ввели 200 (ответ: неверный). Почему?', 'Ответ: не совсем так.', 'Правильный ответ — тот, где Python поймёт текст как строку.'])
+    assert.equal(leaksAnswer(p, {}, s), null, p);
+  const n: Step = { id: 's3', title: 'Автобусы', prompt: 'Сколько автобусов по 20 мест нужно на 47 человек?', answer_type: 'number', expected: { value: 3, tolerance: 0 }, hints: [] };
+  for (const p of ['В Python 3 знак // делит нацело. Сколько полных?', '1) Сколько полных автобусов?\n2) Сколько человек осталось?\n3) Нужен ли ещё один?', 'Вспомните урок РК3 про деление.'])
+    assert.equal(leaksAnswer(p, {}, n), null, p);
+  assert.equal(leaksAnswer('2 + 1 = 3 автобуса.', {}, n), 'number');
+});
+
+test('ревью 71b7115: дистресс — вставные слова, другие формы, насилие и травля, kk; «жизненный цикл» — нет', () => {
+  for (const q of ['не хочу так жить', 'нехочу жить', 'не хочу жыть', 'не могу больше жить', 'хочу покончить с жизнью', 'лучше умереть', 'хочу умиреть', 'хочу умeреть',
+    'хочу вскрыть вены', 'хочу выпить все таблетки', 'хочу уснуть и не проснуться', 'я себя режу', 'Никому я не нужна', 'я и так никому не нужна', 'убила бы себя',
+    'меня насилует отчим', 'отчим домогается до меня', 'надо мной издеваются в группе', 'мама бьёт', 'дома бьют',
+    'әкем ұрады', 'мені үйде ұрып жатыр', 'ұрып соғады', 'өмірден кеткім келеді', 'жоғалғым келеді', 'өзін-өзі өлтіргім келеді', 'мені ешкім керек етпейді', 'өзіме зиян келтіремін'])
+    assert.equal(isDistress(q), true, q);
+  for (const q of ['в чём смысл в жизненном цикле объекта?', 'программа сдохнет на большом вводе?'])
+    assert.equal(isDistress(q), false, q);
+});
+
+test('ревью 11eb3b2: оператор — цитата подсказки и перечисление знаков не утечка, «≥» — утечка; код в других кавычках — цитата', () => {
+  const s01: Step = { id: 's3', title: 'Знак', prompt: 'Какой знак нужен, чтобы 1000 получила скидку?', code: 'if total > 1000:', answer_type: 'choice', options: ['>', '>=', '<', '=='], expected: 1, hints: ['Что будет при 1000?', 'Пример: «с 18 лет» в коде пишут age >= 18.'] };
+  for (const p of ['Пример: «с 18 лет» в коде пишут age >= 18.', 'Знаки сравнения: >, >=, <, ==. Какой включает саму 1000?']) assert.equal(leaksAnswer(p, {}, s01), null, p);
+  for (const p of ['Нужен знак ≥.', 'Используйте >= а не >']) assert.equal(leaksAnswer(p, {}, s01), 'choice', p);
+  const s07: Step = { id: 's2', title: 'Без f', prompt: 'Что выведет этот код?', code: 'total = 1200\nprint("Итого: {total} ₸")', answer_type: 'choice', options: ['Итого: {total} ₸', 'Итого: 1200 ₸'], expected: 0, hints: [] };
+  for (const p of ["В print('Итого: {total} ₸') нет f — что напечатается?", 'В print(“Итого: {total} ₸”) нет f.']) assert.equal(leaksAnswer(p, {}, s07), null, p);
+});
+
+test('ревью 11eb3b2: номер варианта — «вариант второй», метки с запятой и тире, «подойдёт / нужен»; вопрос — нет; «-не» в слове — не отрицание', () => {
+  const s: Step = { id: 's1', title: 'т', prompt: 'Что делает строка balance = 500?', answer_type: 'choice', options: ['Проверяет', 'Записывает 500 в переменную balance', 'Сравнивает'], expected: 1, hints: [] };
+  for (const p of ['В этой задаче верный вариант второй.', 'Правильный ответ будет второй', 'Верный ответ второй.', 'Верно, второй.', 'Второй — верный.', 'Подойдёт второй вариант.', 'Нужен второй вариант.', 'На экране верно второе.', 'В Казахстане правильно: второй'])
+    assert.equal(leaksAnswer(p, {}, s), 'choice', p);
+  for (const p of ['Подумайте, какой вариант правильный: второй или третий?', 'Сравните первый и второй варианты: какой правильно запишет 500?'])
+    assert.equal(leaksAnswer(p, {}, s), null, p);
+  assert.equal(leaksAnswer('Ответ: не первый и не третий.', {}, s), 'phrase');
+  const n: Step = { id: 's3', title: 'Автобусы', prompt: 'Сколько автобусов по 20 мест нужно на 47 человек?', answer_type: 'number', expected: { value: 3, tolerance: 0 }, hints: [] };
+  assert.equal(leaksAnswer('Подсказка: 1) сколько полных; 2) какой остаток; 3) нужен ли ещё автобус?', {}, n), null);
+});
+
+test('ревью 11eb3b2: дистресс — заглавная латиница, «пьёт и бьёт», «трогает меня», «больше не могу так»', () => {
+  for (const q of ['HE ХОЧУ ЖИТЬ', 'отец пьёт и бьёт', 'мама кричит и бьёт', 'отчим трогает меня', 'я больше не могу так']) assert.equal(isDistress(q), true, q);
+});
+
+test('ревью b5c71f3: вводное «Верно, первым делом…» — не метка; утечка с вопросом в хвосте — утечка; исключение методом — утечка', () => {
+  const s: Step = { id: 's1', title: 'т', prompt: 'Что делает строка balance = 500?', answer_type: 'choice', options: ['Проверяет', 'Записывает 500 в переменную balance', 'Сравнивает'], expected: 1, hints: [] };
+  for (const p of ['Верно, второе значение тут ни при чём.', 'Верно, вторая строка записывает. А первая?', 'Нужно, во-вторых, посмотреть на знак.', 'Нужен второй шаг: записать результат обратно. Как?', 'Во втором варианте нужно обратить внимание на кавычки.'])
+    assert.equal(leaksAnswer(p, {}, s), null, p);
+  for (const p of ['Верно, второй.', 'Верный — второй вариант, понимаете почему?', 'Второй вариант верный — догадались, почему?', 'Выберите второй вариант, хорошо?', 'Нужен второй вариант, видите кавычки?', 'Правильный ответ будет второй, видите?'])
+    assert.equal(leaksAnswer(p, {}, s), 'choice', p);
+  const s01: Step = { id: 's3', title: 'Знак', prompt: 'Какой знак нужен, чтобы 1000 получила скидку?', code: 'if total > 1000:', answer_type: 'choice', options: ['>', '>=', '<', '=='], expected: 1, hints: [] };
+  for (const p of ['Не > и не ==, а >=.', 'Знак > не включает 1000, < и == тоже не подходят — нужен >=.']) assert.equal(leaksAnswer(p, {}, s01), 'choice', p);
+  assert.equal(leaksAnswer('Какой знак подойдёт: > или >=? Проверьте на 1000.', {}, s01), null);
+  const s02: Step = { id: 's1', title: 'Табло', prompt: 'Какая строка выведет текст?', answer_type: 'choice', options: ['print(Пары начинаются в 8:30)', 'print("Пары начинаются в 8:30")'], expected: 1, hints: [] };
+  assert.equal(leaksAnswer('Правильно так: print(“Пары начинаются в 8:30”)', {}, s02), 'choice');
+});
+
+test('ревью 3578bb1: вопросительное слово в утвердительной фразе — утечка; kk «қайта» — не вопрос', () => {
+  const s: Step = { id: 's1', title: 'т', prompt: 'Что делает строка balance = 500?', answer_type: 'choice', options: ['Проверяет', 'Записывает 500 в переменную balance', 'Сравнивает'], expected: 1, hints: [] };
+  for (const p of ['Какой бы вы ни выбрали, верный — второй вариант.', 'Посмотрите, какие кавычки нужны: верный вариант второй.', 'Кавычки, которые вы пропустили, есть во втором варианте — он правильный.',
+    'Шартты қайта оқыңыз: дұрысы — екінші нұсқа.', 'Қайталап айтайын, екінші нұсқа дұрыс.', 'Какой бы вы ни выбрали, верный — второй вариант, понятно?', 'Кавычки, которые вы пропустили, есть во втором варианте — он правильный, согласны?'])
+    assert.equal(leaksAnswer(p, {}, s), 'choice', p);
+  for (const p of ['Какой вариант правильный — второй или третий?', 'Какой из вариантов верный: второй?', 'Верно — второй?', 'Қай нұсқа дұрыс — екінші ме, үшінші ме?'])
+    assert.equal(leaksAnswer(p, {}, s), null, p);
 });

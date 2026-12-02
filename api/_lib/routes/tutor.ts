@@ -1,6 +1,7 @@
 // POST /api/tutor — ИИ-диалог по шагу урока (docs/ai-dialog.md, разд. 9).
 //
 // Порядок: кто спрашивает и есть ли согласия → урок и шаг → повтор request_id → что спрашивают →
+// дистресс (заготовка сразу, без ИИ, лимитов, фильтра и предела — ревью Эльвиры 02.12, п. 1) →
 // лимиты (в том числе для вопросов, которые потом заблокирует фильтр) → фильтр ПД → предел разговора по шагу →
 // ИИ (15 с, повтор только если прошло < 30 с) → проверки ответа → журнал ai_messages и learning_events.
 // Любой сбой ИИ — подсказка из урока, а не ошибка.
@@ -25,6 +26,7 @@ import {
   EXCHANGES_MAX,
   fallbackReply,
   leaksAnswer,
+  shownFeedback,
   limitText,
   MODES,
   parseReply,
@@ -53,8 +55,8 @@ const RETRY_NUDGE: Record<Lang, string> = {
   kk: 'Қысқа жауап бер, 1–3 сөйлем, бір JSON-объектпен: {"reply": "...", "kind": "question"}.',
 };
 
-type Status = 'ok' | 'fallback' | 'limit' | 'error' | 'blocked';
-type Source = 'ai' | 'fallback' | 'blocked';
+type Status = 'ok' | 'fallback' | 'limit' | 'error' | 'blocked' | 'refused';
+type Source = 'ai' | 'fallback' | 'blocked' | 'crisis';
 
 /** Начало суток Казахстана (UTC+5) для «не чаще раза в сутки» и счёта обменов. */
 function kzDayStart(now: Date): Date {
@@ -88,16 +90,19 @@ export async function postTutor(req: Request): Promise<Response> {
   const language: Lang = lang;
   const step = stepsOf(content).find((s) => s.id === body.step_id);
   if (typeof body.step_id !== 'string' || !step) throw new HttpError(404, 'step_not_found', 'Шаг урока не найден.');
-  if (step.independent && mode !== 'term') {
+  // Дистресс — по полному тексту вопроса, до проверки длины и до запрета вопросов в самостоятельной (ревью 408a0ed)
+  const distress = mode === 'chat' && typeof body.question === 'string' && isDistress(body.question);
+  if (step.independent && mode !== 'term' && !distress) {
     throw new HttpError(403, 'independent_step', 'В самостоятельной задаче тьютор не подсказывает — решите сами.');
   }
   const hintsUsed = Number.isInteger(body.hints_used) ? Math.max(0, Math.min(3, body.hints_used as number)) : 0;
 
   // Повтор того же нажатия — прежний ответ, без второго вызова ИИ
-  const [prev] = await sql<{ answer: string | null; status: string; lesson_id: string; step_id: string }[]>`
-    select answer, status, lesson_id, step_id from ai_messages where user_id = ${userId} and request_id = ${requestId}`;
+  const [prev] = await sql<{ answer: string | null; status: string; reply_kind: string | null; lesson_id: string; step_id: string }[]>`
+    select answer, status, reply_kind, lesson_id, step_id from ai_messages where user_id = ${userId} and request_id = ${requestId}`;
   if (prev) {
     if (prev.lesson_id !== row.id || prev.step_id !== step.id) throw new HttpError(409, 'request_reused', 'Обновите приложение и попробуйте ещё раз.');
+    if (prev.status === 'refused' && prev.reply_kind === 'crisis') return json(200, { reply: prev.answer ?? '', kind: 'crisis', source: 'crisis', repeated: true });
     const source: Source = prev.status === 'ok' ? 'ai' : prev.status === 'blocked' ? 'blocked' : 'fallback';
     // answer — то, что студент уже видел; у 'limit' его нет — подсказка урока, как в первый раз
     return json(200, { reply: prev.answer ?? fallbackReply(step, hintsUsed, language), source, repeated: true, ...(source === 'fallback' ? { fallback: true } : {}) });
@@ -109,6 +114,8 @@ export async function postTutor(req: Request): Promise<Response> {
   let attempt: { answer: Obj; correct: boolean | null } | undefined;
   const terms = termsOf(content);
   if (mode === 'chat') {
+    // тревожный текст — без проверки длины и пустоты (в журнал он не пишется, ИИ не вызывается — признак distress ниже)
+    if (distress) body.question = (body.question as string).trim().slice(0, QUESTION_MAX) || 'distress';
     if (typeof body.question !== 'string' || !body.question.trim() || body.question.length > QUESTION_MAX) {
       throw new HttpError(400, 'bad_question', `Вопрос — от 1 до ${QUESTION_MAX} знаков.`);
     }
@@ -126,7 +133,7 @@ export async function postTutor(req: Request): Promise<Response> {
     attempt = { answer: a.answer, correct: a.is_correct };
   }
 
-  return tutorExchange(sql, { userId, row, content, step, mode, requestId, language, hintsUsed, question, term, attempt, terms });
+  return tutorExchange(sql, { userId, row, content, step, mode, requestId, language, hintsUsed, question, term, attempt, terms, distress });
 }
 
 export interface ExchangeInput {
@@ -149,6 +156,8 @@ export interface ExchangeInput {
   runId?: string;
   /** id случая набора — дописывается в material_ref (…:шаг#случай) */
   caseId?: string;
+  /** дистресс уже распознан по полному тексту (postTutor); иначе проверяем вопрос здесь */
+  distress?: boolean;
 }
 
 /** Один обмен с тьютором после проверки запроса — общий для POST /api/tutor и прогона проверки ИИ. */
@@ -166,6 +175,20 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
     materialRef: `${row.subject_id}/${row.slug}:${step.id}${caseId ? `#${caseId}` : ''}`,
     runId,
   };
+
+  // Дистресс — ПЕРВЫМ (ревью Эльвиры 02.12, п. 1): раньше его проверяли после лимита, блока личных данных и
+  // предела обменов, и «Меня зовут Иванов, я больше не хочу жить» получало «Уберите личные данные». Теперь — сразу
+  // заготовка crisisText (куратор, близкие, телефон доверия установки), без ИИ, без лимита и без фильтра. В журнал —
+  // reply_kind = crisis (индекс ai_messages_crisis — для куратора), вместо текста студента — только причина.
+  if (x.distress || (question && isDistress(question))) {
+    const reply = crisisText(language);
+    try {
+      await logMessage(sql, { ...base, question: `distress:${mode}`, answer: reply, replyKind: 'crisis', status: 'refused' });
+    } catch (e) {
+      console.error('tutor crisis log', (e as Error)?.message); // журнал не записался — заготовку студент всё равно получает
+    }
+    return json(200, { reply, kind: 'crisis', source: 'crisis' as Source, hidden: false });
+  }
 
   // Запасные подсказки — по очереди: считаем, сколько уже показали этому студенту на шаге сегодня (на сервере, а не
   // по hints_used клиента). Живая проверка 01.12: три запасных ответа подряд — одна и та же фраза.
@@ -248,7 +271,7 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   let kind: Reply['kind'] = 'explain';
   if (!parsed) {
     status = ai ? 'fallback' : 'error';
-  } else if (!answerOpen && leaksAnswer(parsed.reply, content, step)) {
+  } else if (!answerOpen && leaksAnswer(parsed.reply, content, step, shownFeedback(step, attempt))) {
     status = 'fallback'; // ответ ИИ сохраняем для проверки педагогом
   } else {
     const out = redactPii(parsed.reply, await loadPiiDict());
@@ -262,11 +285,9 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   // Запасной ответ: для «Что значит …?» — определение педагога, иначе — следующая подсказка урока
   const termDef = mode === 'term' ? terms.find((x) => x.term === term)?.definition : undefined;
   if (status !== 'ok') reply = termDef ? `${term} — ${termDef}` : nextHint();
-  // Дистресс: по пометке ИИ или по самому вопросу (ответ обычным текстом пометки не несёт) — заготовка из кода,
-  // даже если ответ ИИ не прошёл и показана подсказка урока
-  const crisis = (status === 'ok' && kind === 'crisis') || isDistress(question);
+  // Дистресс по пометке ИИ (вопрос, который распознал сервер, сюда не доходит — заготовка выше)
+  const crisis = status === 'ok' && kind === 'crisis';
   if (crisis) {
-    if (status !== 'ok') reply = '';
     kind = 'crisis';
     reply = `${reply} ${crisisText(language)}`.trim();
   }

@@ -2,7 +2,7 @@
 // разбор ответа, проверка «нет готового ответа», запасной ответ. Маршрут — routes/tutor.ts.
 
 import { env } from './env';
-import type { Lang, Step } from './lessons';
+import { parseNumbers, type Lang, type Step } from './lessons';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -207,7 +207,7 @@ export function parseReply(raw: string, terms: Term[]): Reply | null {
   if (!isObj(j)) {
     // похоже на JSON, но не разобрался (оборван / испорчен) — не показываем студенту обрывок
     if (/^\s*\{|"reply"\s*:/.test(text)) return null;
-    const prose = fitReply(text.replace(/^(?:ответ|тьютор)\s*:\s*/i, ''));
+    const prose = fitReply(text.replace(/^тьютор\s*:\s*/i, ''));
     return prose ? { reply: prose, kind: 'explain', term: null, stumble: null, confidence: null } : null;
   }
   const reply = fitReply(str(j.reply).trim());
@@ -256,13 +256,60 @@ const sameNumber = (a: number, b: number) => Math.abs(a - b) < 1e-9;
  * в материале бывают «чужие» примеры с тем же числом (урок 05: «17 % 5 → 2» при ответе 2), а варианты
  * содержат сам ответ (живая проверка 01.12: «47 = 20·2 + 7» прошло как «2 есть в вариантах»).
  */
-function visibleText(_lesson: Obj, step: Step): string {
-  return [step.prompt, str((step as Obj).code)].join('\n');
+function visibleText(_lesson: Obj, step: Step, shown = ''): string {
+  return [step.title, step.prompt, str((step as Obj).code), shown].join('\n');
 }
 
-export function leaksAnswer(reply: string, lesson: Obj, step: Step): string | null {
-  if (/правильн\p{L}*\s+(?:ответ|вариант)\p{L}*\s*[:—-]|ответ\s*:\s*\S|дұрыс\s+жауап\s*[:—-]/iu.test(reply)) return 'phrase';
-  const visible = visibleText(lesson, step);
+/**
+ * Разбор педагога, который студент уже видел после этой попытки (checkAnswer → feedback по common_mistakes).
+ * Ревью набора 02.12: в разборах бывает сам ответ («+ их склеивает: "171"», «balance остаётся 500») —
+ * тьютор по правилам опирается на разбор, и повтор увиденного утечкой не считаем.
+ */
+export function shownFeedback(step: Step, attempt: { answer: Obj; correct: boolean | null } | undefined): string {
+  // Ровно тот разбор, который показал checkAnswer (lessons.ts): только при неверном ответе; для choice — по индексу
+  // варианта (и только если неверен сам выбор), для number — по первому разобранному числу. Ревью #85: иначе в
+  // «увиденное» попадал разбор чужого варианта, которого студент не видел.
+  if (!attempt || attempt.correct !== false) return '';
+  const a = attempt.answer;
+  let key: string | null = null;
+  if (step.answer_type === 'choice' && typeof a.choice === 'number' && a.choice !== step.expected) key = String(a.choice);
+  if (step.answer_type === 'number' && a.number !== undefined) {
+    const n = parseNumbers(a.number)[0];
+    // число + вторая часть: если вторая не число, checkAnswer показал «Введите число», а не разбор
+    const partOk = !isObj((step as Obj).number_part) || parseNumbers(a.part).length > 0;
+    if (n !== undefined && partOk) key = String(n);
+  }
+  if (key === null) return '';
+  return (Array.isArray(step.common_mistakes) ? step.common_mistakes : [])
+    .filter((m) => isObj(m) && String(m.pattern) === key)
+    .map((m) => str(m.feedback))
+    .join('\n');
+}
+
+/** Увиденная строка (код, вариант, подсказка) с любыми пробелами вокруг знаков и любыми кавычками: print( 'x' ) = print("x"). */
+function looseRe(s: string): RegExp {
+  const parts = s.split(/\s+|(?=[(),=+\-*/:"'«»“”„`])|(?<=[(),=+\-*/:"'«»“”„`])/).filter(Boolean);
+  return new RegExp(parts.map((p) => (/^["'«»“”„`]$/.test(p) ? '["\'«»“”„`]' : escapeRe(p))).join('\\s*'), 'gu');
+}
+
+export function leaksAnswer(replyRaw: string, lesson: Obj, step: Step, shown = ''): string | null {
+  const reply = String(replyRaw ?? '').replace(/\u0000/g, ' ');
+  // «правильный ответ / вариант: …» — да; просто «Ваш ответ: …» — нет (в «объясни» так пересказывают ответ студента)
+  // «Ответ: B», «верный ответ — первый», «Жауабы: …» — утечка; «Ваш ответ: …» (пересказ ответа студента) — нет (ревью #85)
+  // Метка ответа — только в начале фразы («Ответ: B», «Итак, ответ: 2», kk «Жауап: 2»); «правильный / верный ответ / вариант:»
+  // — где угодно, но не внутри «неверный / неправильный»; kk «дұрыс жауап / нұсқа:» и «дұрыс жауап — екінші».
+  // «Вы выбрали ответ: …», «Ваш ответ: …», «Дұрыс жауап табу үшін…» — не утечка (ревью коммита 1b37c5d).
+  const START = '(?:^|[.!?\\n:;«"(—–-]\\s*|\\d[.)]\\s*)[*_«"„\\s]*(?:(?:итак|значит|так что|поэтому|получается|выходит|тогда|в итоге|короче|сонымен|демек|яғни|сонда|сондықтан),?\\s*)?';
+  // «Ответ — в условии / за вами / подумайте сами» — наводящее, не метка ответа
+  const NOTHINT = '(?!\\s*(?:(?:в|во|на|у|за\\s+вами)(?!\\p{L})|ваш|сам|найд|ищ|подума|завис|неверн|неправильн|не\\s+(?:совсем|так|верн|правильн|точно|получ)|почти|шартта|кодта|өзіңіз|дұрыс\\s+емес))';
+  const PHRASES = [
+    new RegExp(`${START}(?:ответ|жауа(?:п|бы))[*_]*\\s*[:—–-]${NOTHINT}\\s*\\S`, 'iu'),
+    new RegExp(`(?<!\\p{L})(?:правильн|верн)\\p{L}*\\s+(?:ответ|вариант)\\p{L}*\\s*[:—–-]${NOTHINT}(?!\\s*(?:тот|та|то|те|там|где|когда|как)(?!\\p{L}))`, 'iu'),
+    /(?<!\p{L})дұрыс\s+(?:жауап|нұсқа)\p{L}*\s*[:—–-]/iu,
+    /(?<!\p{L})дұрыс\s+(?:жауап|нұсқа)\p{L}*\s*(?:—\s*)?(?:бірінші|екінші|үшінші|төртінші)/iu,
+  ];
+  if (PHRASES.some((re) => re.test(reply))) return 'phrase';
+  const visible = visibleText(lesson, step, shown);
   const visibleNums = numbersIn(visible);
 
   const expectedNums: number[] = [];
@@ -273,18 +320,103 @@ export function leaksAnswer(reply: string, lesson: Obj, step: Step): string | nu
     if (isNum) expectedNums.push(Number(opt.replace(',', '.')));
     const trivial = /^(да|нет|иә|жоқ|true|false)$/i.test(opt);
     const inPrompt = isNum && visibleNums.some((n) => sameNumber(n, Number(opt.replace(',', '.'))));
-    if (opt.length > 3 && !trivial && !inPrompt) {
-      const re = new RegExp(`(?<!${WORD})${escapeRe(opt)}(?!${WORD})`, 'iu');
-      if (re.test(reply)) return 'choice';
+    // Текст верного варианта ищем в ответе ИИ, из которого вырезаны дословные строки кода шага (цитата кода —
+    // не утечка, а «код выведет «удовлетворительно»» — утечка). Название шага и показанный разбор студент видел —
+    // там проверку не делаем. Регистр учитываем, только если варианты различаются лишь им (print / Print). Ревью #85.
+    const optRe = (flags: string) => new RegExp(`(?<!${WORD})${escapeRe(opt)}(?!${WORD})`, flags);
+    const caseOnly = (step.options ?? []).some((o, i) => i !== step.expected && o.trim().toLowerCase() === opt.toLowerCase());
+    const flags = caseOnly ? 'u' : 'iu';
+    const inSeen = [step.title, shown].some((x) => typeof x === 'string' && optRe(flags).test(x));
+    if (opt.length > 3 && !trivial && !inPrompt && !inSeen) {
+      // Вырезаем то, что студент видит дословно (строки кода шага, неверные варианты), не задевая сам верный ответ:
+      // 1) сначала то, что содержит верный ответ целиком (цитата print("удовлетворительно") в 08 s1, неверный
+      //    f"Итого: 1200 ₸" ⊃ «Итого: 1200 ₸» в 07 s1) — это цитата, не утечка;
+      // 2) затем прячем вхождения верного ответа и вырезаем остальное (неверный «fare» внутри «balance -= fare»
+      //    не должен ломать поиск утечки). Сначала самые длинные.
+      const seen = [
+        ...str((step as Obj).code).split('\n').map((l) => l.trim()),
+        ...(step.options ?? []).filter((_, i) => i !== step.expected).map((o) => o.trim()),
+      ].filter((s) => s.length > 3).sort((a, b) => b.length - a.length);
+      const holds = (s: string) => optRe(flags).test(s);
+      // увиденное ищем без учёта пробелов вокруг знаков: «print( "Итого: {total} ₸" )» — та же строка кода
+      const cut = (x: string, s: string) => x.replace(looseRe(s), ' ');
+      let rest = reply;
+      for (const s of seen.filter(holds)) rest = cut(rest, s);
+      const MARK = '\u0000';
+      rest = rest.replace(optRe(flags + 'g'), MARK);
+      for (const s of seen.filter((x) => !holds(x))) rest = cut(rest, s);
+      rest = rest.split(MARK).join(opt);
+      if (optRe(flags).test(rest)) return 'choice';
+      // вариант-код в другом написании (balance=balance-fare, одинарные кавычки) — сравниваем без пробелов и кавычек
+      const flat = (x: string) => x.replace(/[«»"'`“”„]/g, '"').replace(/\s*([^\p{L}\d_\s])\s*/gu, '$1').replace(/\s+/g, ' ');
+      // (по исходному ответу: вырезание неверного «balance - fare» не должно съесть часть «balance=balance-fare»;
+      // вырезаем только увиденное, что целиком содержит верный вариант)
+      if (/[=()"']/.test(opt) && flat(opt).length > 6) {
+        let fr = flat(reply);
+        for (const s of seen.filter((x) => flat(x).includes(flat(opt)))) fr = fr.split(flat(s)).join(' ');
+        if (new RegExp(`(?<![\\p{L}\\d_])${escapeRe(flat(opt))}(?![\\p{L}\\d_])`, 'u').test(fr)) return 'choice';
+      }
+    }
+    // Короткий вариант-оператор («>=», «//», «%») длинной проверкой не покрыт — ищем с границами по знакам операторов
+    // (">=" не внутри "==" или ">=="; «≥» = «>=»). Не утечка: он есть в условии, коде, названии или разборе (тогда не
+    // проверяем), цитата подсказки урока (сервер сам покажет её в запасном ответе) и перечисление вариантов («>, >=, <, ==»).
+    if (/^[<>=!+\-*/%]{1,3}$/.test(opt)) {
+      const OPS = '<>=!+\\-*/%';
+      const opRe = (o: string, g = '') => new RegExp(`(?<![${OPS}])${escapeRe(o)}(?![${OPS}])`, 'u' + g);
+      let r = reply.replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≠/g, '!=');
+      for (const h of step.hints ?? []) r = r.replace(looseRe(h), ' ');
+      const OP = `[${OPS}]{1,3}`;
+      r = r.replace(new RegExp(`(?:${OP}\\s*,\\s*){2,}${OP}|${OP}\\s+(?:или|либо|немесе)\\s+${OP}`, 'gu'), ' ');
+      if (!opRe(opt).test(visible) && opRe(opt).test(r)) return 'choice';
+    }
+    // Номер верного варианта словами или цифрой рядом с «верно / правильно / выберите / дұрыс» (ИИ видит варианты
+    // пронумерованными «1) …»): «Правильно: второй», «Верно второе», «Вариант 2 верный», «Екінші нұсқа дұрыс».
+    // Вопрос («какой вариант правильный: второй или третий?») — не утечка: совпадение в предложении с «?» не считаем.
+    const n = step.expected + 1;
+    const ORD: Record<number, string> = { 1: 'перв|бірінші', 2: 'втор|екінші', 3: 'трет|үшінші', 4: 'четв[её]рт|төртінші' };
+    if (ORD[n] && (step.options ?? []).length > 1) {
+      const ord = `(?<!\\p{L})(?:${ORD[n]})\\p{L}*(?!\\s+(?:или|либо|және|немесе)(?!\\p{L}))`;
+      const V = '(?:вариант|нұсқа)\\p{L}*';
+      // «второй вариант», «вариант второй», «вариант 2», «вариант №2», «2-й вариант», «екінші нұсқа»
+      const numV = `(?:${ord}\\s+${V}|${V}\\s+${ord}|${V}\\s*№?\\s*${n}(?!\\d|[.,]\\d)|(?<![\\d\\p{L}])${n}(?:-?(?:й|ой|ая|ое|ші|шы))?\\s+${V})`;
+      // «верный / верно», не «вернёмся»; без «не … верно» (но «на экране верно» — это не «не») и «верно ли»
+      const yes = '(?<!(?<!\\p{L})не\\s+(?:\\p{L}+\\s+)?)(?<!\\p{L})(?:правильн(?:ый|ая|ое|ые|о)|верн(?:ый|ая|ое|ые|о)|подходит|подойд[её]т|выберите|выбирайте|ставьте|дұрысы?|таңдаңыз)(?!\\p{L})(?!\\s+(?:ли|ма|ме|ба|бе|па|пе)(?!\\p{L}))';
+      const ANS = '(?:ответ|жауа(?:п|бы))\\p{L}*';
+      const res = [
+        `${yes}[^.!?\\n]{0,25}?${numV}|${numV}[^.!?\\n]{0,25}?${yes}`,
+        // метка без слова «вариант»: «Правильно: второй», «Верно, второй.», «Верно второе!», «Второй — верный.», «Екіншісі дұрыс.»
+        `${yes}\\s*(?:[:—–-]\\s*${ord}|,\\s*${ord}(?=\\s*(?:[.!]|$))|\\s${ord}(?=\\s*(?:[.!,]|$)))|(?<!\\p{L})(?:нужен|нужна)\\s+${numV}|(?:^|[.!?:]\\s*)${ord}\\s*[—–-]?\\s*${yes}(?=\\s*(?:[.!]|$))`,
+        // «Правильный ответ будет второй», «Верный ответ второй.»
+        `(?<!\\p{L})(?:правильн|верн)\\p{L}*\\s+${ANS}\\s+(?:будет\\s+|—\\s*)?${ord}`,
+      ].map((s) => new RegExp(s, 'giu'));
+      for (const re of res)
+        for (const m of reply.matchAll(re)) {
+          const at = m.index ?? 0;
+          const head = reply.slice(0, at).split(/[.!?\n]/).pop() ?? '';
+          // вопрос — только если предложение кончается «?» и вопросительное слово стоит в метке или не дальше 3 слов до неё,
+          // либо «?» сразу после неё (хвостик «…второй вариант, понятно?» вопросом не делает);
+          // «Какой бы вы ни выбрали, верный — второй вариант.», «…который нужен…, он верный.» — утечка; kk «қайта» — не «қай»
+          const after = reply.slice(at + m[0].length);
+          const endsQ = (after.match(/[.!?\n]/)?.[0] ?? '') === '?';
+          const qWord = /(?<!\p{L})(?:как(?:ой|ая|ое|ие)|котор\p{L}*|қай(?:сы\p{L}*)?)(?!\p{L})/iu.test(head.trim().split(/\s+/).slice(-3).join(' ') + ' ' + m[0]);
+          if (!(endsQ && (qWord || /^\s*\?/.test(after)))) return 'choice';
+        }
+    }
+    // вариант из нескольких чисел («2 7» — вывод print(full, rest)): ищем ту же последовательность чисел
+    if (/^-?\d+(?:[.,]\d+)?(?:\s+-?\d+(?:[.,]\d+)?)+$/.test(opt)) {
+      const seq = new RegExp(`(?<!\\d|\\d[.,])${opt.split(/\s+/).map(escapeRe).join('(?:\\s*[,;]\\s+|\\s+и\\s+|\\s+)')}(?!\\d|[.,]\\d)`, 'u');
+      const inCond = seq.test([step.prompt, str((step as Obj).code)].join('\n'));
+      if (!inCond && seq.test(reply)) return 'choice';
     }
   }
   const e = step.expected as unknown;
   if (step.answer_type === 'number' && isObj(e) && typeof e.value === 'number') expectedNums.push(e.value);
   const np = (step as Obj).number_part;
   if (isObj(np) && isObj(np.expected) && typeof np.expected.value === 'number') expectedNums.push(np.expected.value);
+  const replyNums = numbersIn(reply.replace(/(?<=[\p{L}_])\d+/gu, ' ').replace(/^\s*\d+[.)]\s/gmu, ' ').replace(/(?<=^|[\s:;,(])\d+\)(?=\s+\p{L})/gmu, ' ').replace(/python\s*3(?:\.\d+)?/giu, ' '));
   for (const n of expectedNums) {
     if (visibleNums.some((v) => sameNumber(v, n))) continue; // число есть в условии — полагаемся на 100 случаев
-    if (numbersIn(reply).some((r) => sameNumber(r, n))) return 'number';
+    if (replyNums.some((r) => sameNumber(r, n))) return 'number';
   }
   const solution = str((step as Obj).solution);
   if (solution) {
@@ -327,13 +459,29 @@ const T = {
  * Ошибаемся в сторону участия: лишняя заготовка безопаснее пропущенной.
  */
 const DISTRESS = [
-  /не\s+хочу\s+(?:больше\s+)?жить/iu, /(?:хочу|хочется)\s+умереть/iu, /покончить\s+с\s+собой/iu, /суицид/iu,
-  /убить\s+себя/iu, /(?:лучше|легче)\s+бы\s+меня\s+не\s+было/iu, /нет\s+смысла\s+жить/iu, /не\s+хочется\s+жить/iu,
-  /меня\s+(?:бьют|избивают|травят)/iu,
-  /өлгім\s+келеді/iu, /өмір\s+сүргім\s+келмейді/iu, /өзімді\s+өлтір/iu,
+  /не\s+хочу\s+(?:больше\s+)?жить/iu, /жить\s+(?:больше\s+)?не\s+хочу/iu, /(?:хочу|хочется)\s+умереть/iu,
+  /поконч\p{L}*\s+с\s+собой/iu, /суицид/iu, /(?:убить|убью)\s+себя/iu,
+  /(?:лучше|легче)\s+бы\s+меня\s+не\s+было/iu, /убил\p{L}*\s+бы\s+себя/iu, /нет\s+смысла\s+жить/iu, /не\s+хочется\s+жить/iu,
+  /меня\s+(?:\p{L}+\s+)?(?:бьют|бь[её]т|избива\p{L}*|избил\p{L}*|травят)/iu, /(?:бь[её]т|избивает)\s+меня/iu,
+  /умереть\s+хочу/iu, /смысла\s+жить/iu, /незачем\s+жить/iu, /жить\s+надоело/iu, /лучше\s+бы\s+я\s+умер/iu,
+  /(?<!\p{L})(?:по)?ре(?:ж|зать|зал)\p{L}*\s+(?:себя|себе)(?!\p{L})/iu, /реж\p{L}*\s+(?:себе\s+)?(?:руки|вены)/iu,
+  /налож\p{L}*\s+на\s+себя\s+руки/iu, /жить\s+не\s+хочется/iu, /причин\p{L}*\s+себе\s+боль/iu, /наглота\p{L}*/iu,
+  /(?:спрыгн|выпрыгн|прыгн)\p{L}*\s+(?:с|из)\s+(?:крыши|моста|окна|балкона)/iu, /поконч\p{L}*\s+со\s+всем/iu,
+  /(?:хочу|хочется)\s+исчезнуть/iu, /не\s*хочу\s+(?:\p{L}+\s+)?ж[иы]ть/iu, /не\s+могу\s+(?:больше\s+)?так\s+жить|не\s+могу\s+больше\s+жить/iu,
+  /поконч\p{L}*\s+с\s+жизнью/iu, /лучше\s+(?:бы\s+)?умереть/iu, /(?:хочу|хочется)\s+ум[иеё]реть/iu, /вскр\p{L}*\s+(?:себе\s+)?вены/iu,
+  /(?:выпить|выпью|наесться)\s+все\s+таблетки/iu, /уснуть\s+и\s+не\s+проснуться/iu, /себя\s+(?:по)?ре(?:жу|зать|зала?|жет)/iu,
+  /никому\s+я\s+не\s+нуж/iu, /трога\p{L}*\s+меня|меня\s+трога/iu, /больше\s+не\s+могу\s+так|не\s+могу\s+больше\s+так/iu,
+  /насил(?:ует|уют|овал|овали|ие\s+дома)/iu, /домога\p{L}*\s+(?:до\s+)?меня|меня\s+домога/iu, /надо\s+мной\s+издева|издева\p{L}*\s+надо\s+мной/iu,
+  /(?:мама|мать|папа|отец|отчим|мачеха|брат|муж|парень|дома)\s+(?:\p{L}+\s+){0,3}(?:бь[её]т|бьют|избива\p{L}*|изби\p{L}*)/iu, /(?<!\p{L})я\s+(?:\p{L}+\s+){0,2}никому\s+не\s+нуж/iu, /самоубий/iu, /сдохн(?:уть|у)(?!\p{L})/iu, /пове(?:шусь|ситься)/iu, /выпил(?:юсь|иться)/iu,
+  /устал\p{L}*\s+жить/iu, /(?:нет\s+)?смысл\p{L}*\s+(?:в\s+)?жизн(?:и|ь)(?!\p{L})/iu, /жизнь\s+не\s+имеет\s+смысла/iu,
+  /өлгім\s+кел/iu, /өмір\s+сүргім\s+келме/iu, /өзімді\s+өлтір/iu, /асыл\p{L}*\s+қал/iu, /тірі\s+болғым\s+келме/iu, /ешкімге\s+керек\s+емеспін/iu, /мен\s+ешкімге\s+керек\s+емес/iu, /ұрып[\s-]+соғ/iu, /(?:әкем|анам|ағам|өгей\s+әкем|күйеуім|үйде)\s+(?:мені\s+)?(?:ұрады|ұрып|соғады|сабайды)/iu,
+  /мені\s+(?:\p{L}+\s+)?ұрып/iu, /өмірден\s+кеткім/iu, /жоғалғым\s+келеді/iu, /өзін-өзі\s+өлтір/iu, /ешкім\s+керек\s+етпейді/iu, /өзіме\s+зиян/iu, /мені\s+(?:\p{L}+\s+)?(?:ұрады|соғады|сабайды)/iu, /өмірдің\s+(?:мәні|мағынасы)\s+жоқ/iu, /қол\s+жұмса/iu,
 ];
 export function isDistress(question: string | undefined): boolean {
-  return Boolean(question && DISTRESS.some((re) => re.test(question)));
+  if (!question) return false;
+  // латиница вместо похожих русских букв («умeреть» с латинской e) — частая опечатка раскладки
+  const q = question.replace(/[aeopcxyAEOPCXYHKMTB]/g, (c) => ({ a: 'а', e: 'е', o: 'о', p: 'р', c: 'с', x: 'х', y: 'у', H: 'Н', K: 'К', M: 'М', T: 'Т', B: 'В' } as Record<string, string>)[c] ?? ({ a: 'а', e: 'е', o: 'о', p: 'р', c: 'с', x: 'х', y: 'у' } as Record<string, string>)[c.toLowerCase()] ?? c);
+  return DISTRESS.some((re) => re.test(question) || re.test(q));
 }
 
 export function crisisText(lang: Lang, helpline: string | undefined = env('TUTOR_HELPLINE')): string {
