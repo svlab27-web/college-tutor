@@ -15,6 +15,7 @@ import { kzDate } from './profile';
 import { buildReport, dueReport, type Period, type Report } from './report';
 
 type Sql = postgres.Sql;
+type Tx = postgres.Sql | postgres.TransactionSql;
 export type Lang = 'ru' | 'kk';
 export type ReportsMode = 'off' | 'groups' | 'all';
 
@@ -238,8 +239,8 @@ export async function runReports(
   res.reserved = reserved.count;
 
   // 2. К отправке: новые и временно неудачные
-  const todo = await sql<{ id: string; staff_id: string; attempts: number }[]>`
-    select id, staff_id, attempts from report_deliveries
+  const todo = await sql<{ id: string; staff_id: string }[]>`
+    select id, staff_id from report_deliveries
      where kind = ${period.kind} and period_start = ${period.start}::date
        and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))
      order by created_at, id`;
@@ -249,20 +250,25 @@ export async function runReports(
       res.left++;
       continue;
     }
-    // Забираем строку: attempts + 1 при том же значении — параллельный запуск её уже не возьмёт.
-    // Упадём между этим и отправкой — строка останется pending / failed и дошлётся следующим запуском.
-    const [claimed] = await sql`
-      update report_deliveries set attempts = attempts + 1
-       where id = ${row.id} and attempts = ${row.attempts} and status in ('pending', 'failed')
-      returning id`;
-    if (!claimed) continue;
-    const status = await deliver(sql, row.staff_id, period, all, o, clock);
-    await sql`
-      update report_deliveries
-         set status = ${status.status}, error = ${status.code ?? null},
-             sent_at = ${status.status === 'sent' ? new Date(clock()) : null}
-       where id = ${row.id}`;
-    res[status.status]++;
+    // Строка заблокирована (for update skip locked) на всё время сборки и отправки: параллельный запуск
+    // её пропустит, а после фиксации увидит итоговый статус. Упадём до фиксации — откат, строка остаётся
+    // pending / failed и дошлётся следующим запуском (если Telegram уже принял — педагог получит дубль:
+    // «хотя бы один раз», а не «ни разу»).
+    const outcome = await sql.begin(async (tx) => {
+      const [locked] = await tx`
+        select id from report_deliveries
+         where id = ${row.id} and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))
+         for update skip locked`;
+      if (!locked) return null;
+      const out = await deliver(tx, row.staff_id, period, all, o, clock);
+      await tx`
+        update report_deliveries
+           set status = ${out.status}, error = ${out.code ?? null}, attempts = attempts + 1,
+               sent_at = ${out.status === 'sent' ? new Date(clock()) : null}
+         where id = ${row.id}`;
+      return out;
+    });
+    if (outcome) res[outcome.status]++;
   }
   return res;
 }
@@ -270,7 +276,7 @@ export async function runReports(
 type Outcome = { status: 'sent' | 'empty' | 'skipped' | 'failed' | 'blocked'; code?: string };
 
 async function deliver(
-  sql: Sql,
+  sql: Tx,
   staffId: string,
   period: Period,
   all: boolean,
@@ -315,7 +321,7 @@ async function deliver(
   return { status: r.permanent ? 'blocked' : 'failed', code: r.code };
 }
 
-async function approvedKkTitles(sql: Sql): Promise<Map<string, string>> {
+async function approvedKkTitles(sql: Tx): Promise<Map<string, string>> {
   const rows = await sql<{ lesson_id: string; title: string | null }[]>`
     select lesson_id, content->>'title' as title from lesson_translations where language = 'kk' and status = 'approved'`;
   return new Map(rows.filter((r) => r.title).map((r) => [r.lesson_id, r.title as string]));

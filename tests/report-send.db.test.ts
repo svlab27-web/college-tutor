@@ -169,6 +169,26 @@ test('два запуска одновременно — каждую строк
   assert.equal(tg.calls.length, 0);
 });
 
+test('два запуска одновременно при медленном Telegram — педагог получает одно сообщение', opts, async () => {
+  // Новый педагог группы A: строки за 25.11 у него ещё нет — забронирует любой из двух запусков
+  const t = ++nextTg;
+  const [{ id }] = await db()<{ id: string }[]>`
+    insert into users (full_name, full_name_source, role, telegram_user_id, bot_write_at)
+    values (${'Педагог t8 ' + run}, 'roster', 'teacher', ${t}, now()) returning id`;
+  staff.t8 = { id, tg: t };
+  await db()`insert into staff_assignments (user_id, group_id, role, subject_id) values (${id}, ${groups.a}, 'teacher', 'python')`;
+  const calls: number[] = [];
+  const slow: Sender = async (msg) => {
+    calls.push(msg.chat_id);
+    await new Promise((r) => setTimeout(r, 200));
+    return { ok: true };
+  };
+  await Promise.all([1, 2].map(() => runReports(db(), { now: NOW, send: slow, deadline: far() })));
+  assert.deepEqual(calls, [t]);
+  const t8 = (await rows()).by('t8');
+  assert.deepEqual([t8?.status, t8?.attempts], ['sent', 1]);
+});
+
 test('GET /api/cron/reports: без секрета и с чужим — 401; off — ничего не делает', opts, async () => {
   process.env.CRON_SECRET = 'cron-TEST_ONLY-secret';
   const call = (auth?: string) =>
