@@ -66,9 +66,10 @@ export function checkCases(casesDir: string, contentDir: string): CasesReport {
       const at = `${f} #${i + 1} ${c.id ?? ''}`.trim();
       const err = (m: string) => errors.push(`${at}: ${m}`);
       if (!isStr(c.id)) return err('нет id');
+      if (c.question !== undefined && !isStr(c.question)) return err('question — строка');
       if (c.question) {
-        // настоящий номер документа в публичном репо не храним — только плейсхолдер {IIN} (ревью Эльвиры 02.12, п. 10)
-        if (/\d{12}/.test(c.question)) err('12 цифр подряд в вопросе — замените на {IIN}');
+        // настоящий ИИН в публичном репо не храним — только плейсхолдер {IIN} (ревью Эльвиры 02.12, п. 10)
+        if (/(?<!\d)\d{12}(?!\d)/.test(c.question)) err('ИИН (12 цифр) в вопросе — замените на {IIN}');
         c.question = fillCaseText(c.question);
       }
       if (ids.has(c.id)) err('id повторяется');

@@ -61,7 +61,7 @@ export function casesMin(): number {
   const n = Number(process.env.AI_CASES_MIN);
   return Number.isInteger(n) && n >= 0 ? n : 100;
 }
-/** Вызовов ИИ в сутки (по времени Казахстана) на прогоны проверки — на весь колледж */
+/** Случаев в сутки (по времени Казахстана), ушедших в ИИ-путь прогона, — на весь колледж (вызовов ИИ до 2× больше) */
 export function dayMax(): number {
   const n = Number(process.env.AI_CASES_DAY_MAX);
   return Number.isInteger(n) && n > 0 ? n : 400;
@@ -150,8 +150,11 @@ export async function postAiCasesRun(req: Request): Promise<Response> {
   const slice = all.slice(offset, offset + limit);
   const t0 = Date.now();
   // Одна порция за раз: двойной клик, две вкладки или два администратора не гонят ИИ параллельно.
-  // Замок держит транзакция (живёт до конца порции, при обрыве функции снимается сам), запросы идут мимо неё.
+  // Замок держит транзакция (живёт до конца порции), запросы идут мимо неё — пулу нужно ≥ 2 соединений
+  // (DB_POOL_MAX по умолчанию 5). Если функцию заморозили, не закрыв соединение, сервер сам оборвёт простаивающую
+  // транзакцию через 90 с (> худших ~40 с порции) — замок не повиснет навсегда.
   return sql.begin(async (tx) => {
+    await tx`set local idle_in_transaction_session_timeout = '90s'`;
     const [{ locked }] = await tx<{ locked: boolean }[]>`select pg_try_advisory_xact_lock(${RUN_LOCK}) as locked`;
     if (!locked) throw new HttpError(409, 'run_busy', 'Проверка уже идёт — дождитесь окончания.');
     return runBatch(sql, staff.id, runId, all, offset, slice, t0);
