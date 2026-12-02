@@ -8,4 +8,4 @@
 -- Отметку ставит администратор колледжа (позже — в кабинете), пока — SQL:
 --   update groups set tutor_enabled = true where title = 'Тест ИС-00';
 
-alter table groups add column tutor_enabled boolean not null default false;
+alter table groups add column if not exists tutor_enabled boolean not null default false;

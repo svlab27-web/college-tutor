@@ -21,7 +21,8 @@ export function tutorMode(): TutorMode {
   if (v === 'off' || v === 'all' || v === 'groups') return v;
   if (warned !== raw) {
     warned = raw;
-    console.warn(`TUTOR_ACCESS: неизвестное значение «${raw.slice(0, 20)}» — тьютор выключен (ожидается off | groups | all)`);
+    // само значение не пишем: если по ошибке вставили ключ, он не попадёт в лог
+    console.warn(`TUTOR_ACCESS: неизвестное значение (${raw.length} симв.) — тьютор выключен (ожидается off | groups | all)`);
   }
   return 'off';
 }
