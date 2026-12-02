@@ -90,7 +90,7 @@ test('запасной ответ: следующая подсказка → «�
   assert.equal(fallbackReply(choice, 1, 'ru'), 'Включается ли граница?');
   assert.equal(fallbackReply({ ...choice, simple: 'Граница входит?' }, 2, 'ru'), 'Граница входит?');
   assert.match(fallbackReply(choice, 2, 'kk'), /Шартты/);
-  assert.match(fallbackReply(indep, 0, 'ru'), /Перечитайте/);
+  assert.match(fallbackReply(indep, 0, 'ru'), /Перечитай условие/);
 });
 
 test('угроза жизни: номер — из настроек установки заказчика, без номера — только куратор и близкие', () => {

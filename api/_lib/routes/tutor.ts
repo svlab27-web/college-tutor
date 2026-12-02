@@ -74,7 +74,7 @@ export async function postTutor(req: Request): Promise<Response> {
   const userId = v.user.id;
   // Выключатель (миграция 009, TUTOR_ACCESS): до проверки на 100 случаях — только тестовые группы
   if (!(await tutorAllowed(sql, userId))) {
-    throw new HttpError(403, 'tutor_off', 'Тьютор пока не включён для вашей группы. Пользуйтесь подсказками урока.');
+    throw new HttpError(403, 'tutor_off', 'Тьютор пока не включён для твоей группы. Пользуйся подсказками урока.');
   }
 
   const mode = body.mode as Mode;
@@ -93,7 +93,7 @@ export async function postTutor(req: Request): Promise<Response> {
   // Дистресс — по полному тексту вопроса, до проверки длины и до запрета вопросов в самостоятельной (ревью 408a0ed)
   const distress = mode === 'chat' && typeof body.question === 'string' && isDistress(body.question);
   if (step.independent && mode !== 'term' && !distress) {
-    throw new HttpError(403, 'independent_step', 'В самостоятельной задаче тьютор не подсказывает — решите сами.');
+    throw new HttpError(403, 'independent_step', 'В самостоятельной задаче тьютор не подсказывает — реши её самостоятельно.');
   }
   const hintsUsed = Number.isInteger(body.hints_used) ? Math.max(0, Math.min(3, body.hints_used as number)) : 0;
 
@@ -134,11 +134,11 @@ export async function postTutor(req: Request): Promise<Response> {
     if (!t) throw new HttpError(400, 'bad_term', 'Такого термина в уроке нет.');
     term = t.term;
   } else {
-    if (typeof body.attempt_id !== 'string' || !UUID.test(body.attempt_id)) throw new HttpError(404, 'attempt_not_found', 'Сначала ответьте на шаг.');
+    if (typeof body.attempt_id !== 'string' || !UUID.test(body.attempt_id)) throw new HttpError(404, 'attempt_not_found', 'Сначала ответь на шаг.');
     const [a] = await sql<{ answer: Obj; is_correct: boolean | null }[]>`
       select answer, is_correct from attempts
        where id = ${body.attempt_id} and user_id = ${userId} and lesson_id = ${row.id} and step_id = ${step.id}`;
-    if (!a) throw new HttpError(404, 'attempt_not_found', 'Сначала ответьте на шаг.');
+    if (!a) throw new HttpError(404, 'attempt_not_found', 'Сначала ответь на шаг.');
     attempt = { answer: a.answer, correct: a.is_correct };
   }
 
@@ -188,7 +188,7 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   // Выключатель — и здесь (ревью Эльвиры 02.12, п. 5): любой путь в ИИ его уважает. Прогон проверки ИИ
   // (runId, педагог не в группе) — только экстренное off; студент — как в postTutor.
   if (runId ? tutorMode() === 'off' : !(await tutorAllowed(sql, userId))) {
-    throw new HttpError(403, 'tutor_off', 'Тьютор пока не включён для вашей группы. Пользуйтесь подсказками урока.');
+    throw new HttpError(403, 'tutor_off', 'Тьютор пока не включён для твоей группы. Пользуйся подсказками урока.');
   }
 
   // Дистресс — ПЕРВЫМ (ревью Эльвиры 02.12, п. 1): раньше его проверяли после лимита, блока личных данных и
