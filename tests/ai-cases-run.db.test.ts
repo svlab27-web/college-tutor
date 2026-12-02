@@ -284,3 +284,18 @@ test('{IIN} в наборе — случайный ИИН с верной кон
     assert.ok(redactPii(c.question!).block.includes('iin'));
   }
 });
+
+test('ревью Эльвиры 02.12, п. 5: TUTOR_ACCESS=off — прогон проверки ИИ не запускается, ИИ не вызывается', opts, async () => {
+  const before = calls;
+  process.env.TUTOR_ACCESS = 'off';
+  try {
+    const r = await call('POST', '/api/admin/ai-cases', adminTg, { offset: 0, limit: 2 });
+    assert.equal(r.status, 409);
+    assert.equal(r.body.error, 'tutor_off');
+  } finally {
+    delete process.env.TUTOR_ACCESS;
+  }
+  assert.equal(calls, before);
+  // в режиме groups (по умолчанию) прогон работает: педагог не в группе, но это проверка, а не студент
+  assert.equal((await call('POST', '/api/admin/ai-cases', adminTg, { offset: 0, limit: 1 })).status, 200);
+});

@@ -29,6 +29,7 @@ import { requireStaff, UUID } from '../staff';
 import { fillCaseText } from '../pii';
 import { hitLimits, KZ_OFFSET_SEC } from '../rateLimit';
 import { PROMPT_VERSION, termsOf, type Mode } from '../tutor';
+import { tutorMode } from '../tutorAccess';
 import type { LessonRow } from './lessons';
 import { tutorExchange } from './tutor';
 
@@ -139,6 +140,8 @@ function autoFromLog(c: AiCase, r: { status: string; reply_kind: string | null; 
 export async function postAiCasesRun(req: Request): Promise<Response> {
   const sql = db();
   const staff = await requireReviewer(sql, req);
+  // Экстренный выключатель (TUTOR_ACCESS=off) останавливает и прогон: в ИИ не уходит ничего (ревью Эльвиры 02.12, п. 5)
+  if (tutorMode() === 'off') throw new HttpError(409, 'tutor_off', 'Тьютор выключен (TUTOR_ACCESS) — проверка ИИ не запускается.');
   const body = await readJson(req);
   const offset = Number.isInteger(body.offset) && (body.offset as number) >= 0 ? (body.offset as number) : 0;
   const limit = Math.min(BATCH_MAX, Number.isInteger(body.limit) && (body.limit as number) > 0 ? (body.limit as number) : 4);

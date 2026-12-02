@@ -9,6 +9,7 @@ import { closeDb, db } from '../api/_lib/db';
 import { resetPiiDict } from '../api/_lib/piiDict';
 import { CONSENT_DOC_VERSION } from '../api/_lib/profile';
 import { route } from '../api/_lib/router';
+import { tutorExchange } from '../api/_lib/routes/tutor';
 
 const url = process.env.TEST_DATABASE_URL;
 const BOT_TOKEN = '123456789:TEST_ONLY_not_a_real_token';
@@ -17,6 +18,7 @@ const run = Date.now().toString(36);
 // свой диапазон Telegram ID — не пересекается с другими тестами (те берут секунды × 1000 + сдвиг)
 let nextTg = 6_000_000_000_000 + Math.floor(Math.random() * 1e9) * 1000;
 let lessonId = '';
+let groupId = '';
 const slug = `01-tutor-t${run}`;
 
 const content = {
@@ -51,7 +53,8 @@ before(async () => {
   const [{ id: topicId }] = await sql<{ id: string }[]>`
     insert into topics (subject_id, slug, version, title, source) values ('python', ${slug}, 1, 'Почини скидку', 'file') returning id`;
   await sql`insert into topic_terms (topic_id, term, definition) values (${topicId}, 'граничное значение', 'Значение ровно на границе условия')`;
-  await sql`insert into groups (title) values (${'ТТ-' + run.slice(-3)})`;
+  // тестовая группа с включённым тьютором (миграция 009; TUTOR_ACCESS по умолчанию — groups)
+  [{ id: groupId }] = await sql<{ id: string }[]>`insert into groups (title, tutor_enabled) values (${'ТТ-' + run.slice(-3)}, true) returning id`;
   globalThis.fetch = (async (u: string | URL | Request, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body));
     sent.push({ url: String(u), body });
@@ -72,7 +75,7 @@ after(async () => {
   if (url) await closeDb();
 });
 
-async function student(o: { consent?: boolean; name?: string } = {}) {
+async function student(o: { consent?: boolean; name?: string; group?: boolean } = {}) {
   const sql = db();
   const tg = ++nextTg;
   const [{ id }] = await sql<{ id: string }[]>`
@@ -82,6 +85,7 @@ async function student(o: { consent?: boolean; name?: string } = {}) {
     await sql`insert into consents (user_id, telegram_user_id, kind, doc_version, granted_via)
               values (${id}, ${tg}, 'personal_data', ${CONSENT_DOC_VERSION}, 'telegram')`;
   }
+  if (o.group !== false) await sql`insert into group_members (group_id, user_id, role) values (${groupId}, ${id}, 'student')`;
   resetPiiDict();
   return { id, tg };
 }
@@ -338,6 +342,74 @@ test('/api/answer отдаёт attempt_id — по нему «Объясни м�
   const r = await ask(s.tg, { mode: 'explain', attempt_id: a.attempt_id });
   assert.equal(r.status, 200);
   assert.equal(r.body.source, 'ai');
+});
+
+test('выключатель: группа без tutor_enabled — 403 tutor_off, ИИ не зовём', opts, async () => {
+  const s = await student({ group: false });
+  const r = await ask(s.tg, { question: 'почему?' });
+  assert.equal(r.status, 403);
+  assert.equal(r.body.error, 'tutor_off');
+  assert.equal(sent.length, 0);
+});
+
+test('выключатель: TUTOR_ACCESS=off — никому; =all — всем со согласиями', opts, async () => {
+  const inGroup = await student();
+  const outside = await student({ group: false });
+  try {
+    process.env.TUTOR_ACCESS = 'off';
+    assert.equal((await ask(inGroup.tg, { question: 'почему?' })).body.error, 'tutor_off');
+    process.env.TUTOR_ACCESS = 'all';
+    assert.equal((await ask(outside.tg, { question: 'почему?' })).status, 200);
+  } finally {
+    delete process.env.TUTOR_ACCESS;
+  }
+});
+
+test('ревью Эльвиры 02.12, п. 8: опечатка в TUTOR_ACCESS — тьютор выключен, а не «группы»', opts, async () => {
+  const inGroup = await student();
+  try {
+    for (const v of ['grups', 'on', 'true', '1']) {
+      process.env.TUTOR_ACCESS = v;
+      const r = await ask(inGroup.tg, { question: 'почему?' });
+      assert.equal(r.body.error, 'tutor_off', v);
+    }
+    process.env.TUTOR_ACCESS = ' Groups ';
+    assert.equal((await ask(inGroup.tg, { question: 'почему?' })).status, 200, 'регистр и пробелы — не опечатка');
+  } finally {
+    delete process.env.TUTOR_ACCESS;
+  }
+  assert.equal(sent.length, 1);
+});
+
+test('ревью Эльвиры 02.12, п. 9: педагог в группе с тьютором (role = teacher) тьютор не получает', opts, async () => {
+  const t = await student({ group: false });
+  await db()`insert into group_members (group_id, user_id, role) values (${groupId}, ${t.id}, 'teacher')`;
+  const r = await ask(t.tg, { question: 'почему?' });
+  assert.equal(r.status, 403);
+  assert.equal(r.body.error, 'tutor_off');
+  assert.equal(sent.length, 0);
+});
+
+test('ревью Эльвиры 02.12, п. 5: tutorExchange сам проверяет выключатель (не только postTutor)', opts, async () => {
+  const s = await student({ group: false });
+  const [row] = await db()<any[]>`select id, subject_id, slug, title, is_published, content from lessons where id = ${lessonId}`;
+  await assert.rejects(
+    tutorExchange(db(), { userId: s.id, row, content: row.content, step: row.content.steps[0], mode: 'chat', requestId: randomUUID(), language: 'ru', hintsUsed: 0, question: 'почему?', terms: [] }),
+    (e: any) => e?.status === 403 && e?.code === 'tutor_off',
+  );
+  assert.equal(sent.length, 0);
+});
+
+test('урок отдаёт tutor: true только когда тьютор включён студенту', opts, async () => {
+  const on = await student();
+  const off = await student({ group: false });
+  const noConsent = await student({ consent: false });
+  const get = async (tg: number) => (await (await route(new Request(`http://localhost/api/lessons/${lessonId}`, {
+    headers: { 'x-telegram-init-data': initData(tg) },
+  }))).json()) as any;
+  assert.equal((await get(on.tg)).tutor, true);
+  assert.equal((await get(off.tg)).tutor, false);
+  assert.equal((await get(noConsent.tg)).tutor, false);
 });
 
 test('живая проверка 01.12: «Что значит …?» при пустом / обрезанном ответе ИИ — определение педагога, помечено как запасное', opts, async () => {
