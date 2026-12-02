@@ -21,6 +21,13 @@ export type ReportsMode = 'off' | 'groups' | 'all';
 
 /** После стольких неудачных попыток строку больше не трогаем (остаётся failed) */
 export const MAX_ATTEMPTS = 5;
+/** Таймаут одной отправки в Telegram — не сжимаем: короткий таймаут = «Telegram принял, ответ не дошёл» = дубль */
+export const SEND_TIMEOUT_MS = 10_000;
+/** Строку начинаем, только если до конца бюджета не меньше этого: сборка отчёта + полный таймаут отправки */
+export const MIN_ROW_MS = 12_000;
+
+/** Не хватило времени перед отправкой — строку не трогаем (откат), дошлёт следующий запуск */
+class OutOfTime extends Error {}
 /** Telegram: предел длины текста сообщения */
 export const TG_LIMIT = 4096;
 /** Сколько пунктов каждого вида показывать в разделе группы; остальное — «и ещё N» */
@@ -168,13 +175,19 @@ export type SendResult = { ok: true } | { ok: false; permanent: boolean; code: s
 export type Sender = (msg: { chat_id: number; text: string; button?: ReturnType<typeof reportButton> }, timeoutMs: number) => Promise<SendResult>;
 
 /**
- * Разбор ответа Telegram: 403 (бот заблокирован / чат не открыт) и 400 (чат не найден) — навсегда;
- * 429, 5xx, сеть — временно, повторим. В error пишем только код — без токена и текста.
+ * Разбор ответа Telegram: 403 (бот заблокирован / чат не открыт) и 400 «chat not found» — навсегда (blocked);
+ * другой 400 — ошибка в нашем запросе (например, разметка): failed с кодом 400_request, повторим до MAX_ATTEMPTS
+ * и увидим в error; 429, 5xx, сеть — временно, повторим. В error пишем только код — без токена и текста.
  */
-export function classify(status: number | 'network'): SendResult {
+export function classify(status: number | 'network', description = ''): SendResult {
   if (status === 200) return { ok: true };
   if (status === 'network') return { ok: false, permanent: false, code: 'network' };
-  return { ok: false, permanent: status === 403 || status === 400, code: String(status) };
+  if (status === 400) {
+    return /chat not found|user not found|peer_id_invalid/i.test(description)
+      ? { ok: false, permanent: true, code: '400' }
+      : { ok: false, permanent: false, code: '400_request' };
+  }
+  return { ok: false, permanent: status === 403, code: String(status) };
 }
 
 export function telegramSender(token: string, fetchImpl: typeof fetch = fetch): Sender {
@@ -190,8 +203,12 @@ export function telegramSender(token: string, fetchImpl: typeof fetch = fetch): 
           link_preview_options: { is_disabled: true },
           ...(msg.button ? { reply_markup: { inline_keyboard: [[msg.button]] } } : {}),
         }),
-        signal: AbortSignal.timeout(Math.max(1000, timeoutMs)),
+        signal: AbortSignal.timeout(timeoutMs),
       });
+      if (res.status === 400) {
+        const body = (await res.json().catch(() => ({}))) as { description?: unknown };
+        return classify(400, typeof body.description === 'string' ? body.description : '');
+      }
       await res.body?.cancel().catch(() => undefined);
       return classify(res.status);
     } catch {
@@ -246,28 +263,46 @@ export async function runReports(
      order by created_at, id`;
 
   for (const row of todo) {
-    if (clock() >= o.deadline) {
+    if (o.deadline - clock() < MIN_ROW_MS) {
       res.left++;
       continue;
     }
     // Строка заблокирована (for update skip locked) на всё время сборки и отправки: параллельный запуск
     // её пропустит, а после фиксации увидит итоговый статус. Упадём до фиксации — откат, строка остаётся
-    // pending / failed и дошлётся следующим запуском (если Telegram уже принял — педагог получит дубль:
-    // «хотя бы один раз», а не «ни разу»).
-    const outcome = await sql.begin(async (tx) => {
-      const [locked] = await tx`
-        select id from report_deliveries
-         where id = ${row.id} and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))
-         for update skip locked`;
-      if (!locked) return null;
-      const out = await deliver(tx, row.staff_id, period, all, o, clock);
-      await tx`
-        update report_deliveries
-           set status = ${out.status}, error = ${out.code ?? null}, attempts = attempts + 1,
-               sent_at = ${out.status === 'sent' ? new Date(clock()) : null}
-         where id = ${row.id}`;
-      return out;
-    });
+    // pending / failed; ошибку записываем ниже отдельным запросом (если Telegram уже принял — педагог может
+    // получить дубль: «хотя бы один раз», а не «ни разу»).
+    let outcome: Outcome | null;
+    try {
+      outcome = await sql.begin(async (tx) => {
+        // Функцию убили посреди транзакции — Postgres сам снимет блокировку строки
+        await tx`set local idle_in_transaction_session_timeout = '60s'`;
+        const [locked] = await tx`
+          select id from report_deliveries
+           where id = ${row.id} and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))
+           for update skip locked`;
+        if (!locked) return null;
+        const out = await deliver(tx, row.staff_id, period, all, o, clock);
+        await tx`
+          update report_deliveries
+             set status = ${out.status}, error = ${out.code ?? null}, attempts = attempts + 1,
+                 sent_at = ${out.status === 'sent' ? new Date(clock()) : null}
+           where id = ${row.id}`;
+        return out;
+      });
+    } catch (e) {
+      if (e instanceof OutOfTime) {
+        res.left++;
+        continue;
+      }
+      // Сбой на одной строке (база, сборка отчёта, кривой APP_URL) не должен останавливать остальных педагогов:
+      // отдельным запросом — failed / internal / attempts + 1, после MAX_ATTEMPTS строка выходит из очереди
+      console.error('report delivery failed', row.id, e instanceof Error ? e.name : 'error');
+      await sql`
+        update report_deliveries set status = 'failed', error = 'internal', attempts = attempts + 1
+         where id = ${row.id} and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))`;
+      res.failed++;
+      continue;
+    }
     if (outcome) res[outcome.status]++;
   }
   return res;
@@ -313,10 +348,10 @@ async function deliver(
   const text = formatReport(sections, period, lang);
   if (!text) return { status: 'empty' };
 
-  const r = await o.send(
-    { chat_id: Number(u.telegram_user_id), text, button: o.appUrl ? reportButton(o.appUrl, period, lang) : undefined },
-    Math.min(10_000, o.deadline - clock()),
-  );
+  const button = o.appUrl ? reportButton(o.appUrl, period, lang) : undefined;
+  // Сборка затянулась — не шлём с урезанным таймаутом (дубль), отдаём строку следующему запуску
+  if (o.deadline - clock() < SEND_TIMEOUT_MS) throw new OutOfTime();
+  const r = await o.send({ chat_id: Number(u.telegram_user_id), text, button }, SEND_TIMEOUT_MS);
   if (r.ok) return { status: 'sent' };
   return { status: r.permanent ? 'blocked' : 'failed', code: r.code };
 }

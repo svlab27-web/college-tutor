@@ -100,13 +100,15 @@ test('кнопка — web_app с параметрами отчёта, без st
   assert.ok(!b.web_app.url.includes('startapp'));
 });
 
-test('ответы Telegram: 200 — да; 429, 5xx, сеть — повтор; 403, 400 — навсегда', () => {
+test('ответы Telegram: 200 — да; 429, 5xx, сеть, наш 400 — повтор; 403 и 400 «chat not found» — навсегда', () => {
   assert.deepEqual(classify(200), { ok: true });
   assert.deepEqual(classify(429), { ok: false, permanent: false, code: '429' });
   assert.deepEqual(classify(502), { ok: false, permanent: false, code: '502' });
   assert.deepEqual(classify('network'), { ok: false, permanent: false, code: 'network' });
   assert.deepEqual(classify(403), { ok: false, permanent: true, code: '403' });
-  assert.deepEqual(classify(400), { ok: false, permanent: true, code: '400' });
+  assert.deepEqual(classify(400, 'Bad Request: chat not found'), { ok: false, permanent: true, code: '400' });
+  assert.deepEqual(classify(400, "Bad Request: can't parse entities"), { ok: false, permanent: false, code: '400_request' });
+  assert.deepEqual(classify(400), { ok: false, permanent: false, code: '400_request' });
 });
 
 test('telegramSender: HTML, кнопка, токен только в адресе; сбой сети — временный', async () => {

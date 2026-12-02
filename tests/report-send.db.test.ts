@@ -189,6 +189,45 @@ test('два запуска одновременно при медленном T
   assert.deepEqual([t8?.status, t8?.attempts], ['sent', 1]);
 });
 
+async function newTeacher(k: string) {
+  const t = ++nextTg;
+  const [{ id }] = await db()<{ id: string }[]>`
+    insert into users (full_name, full_name_source, role, telegram_user_id, bot_write_at)
+    values (${`Педагог ${k} ${run}`}, 'roster', 'teacher', ${t}, now()) returning id`;
+  staff[k] = { id, tg: t };
+  await db()`insert into staff_assignments (user_id, group_id, role, subject_id) values (${id}, ${groups.a}, 'teacher', 'python')`;
+}
+
+test('сбой на одной строке не останавливает остальных: failed / internal / attempts 1', opts, async () => {
+  await newTeacher('t9');
+  await newTeacher('t10');
+  const calls: number[] = [];
+  const send: Sender = async (msg) => {
+    calls.push(msg.chat_id);
+    if (msg.chat_id === staff.t9.tg) throw new Error('boom');
+    return { ok: true };
+  };
+  const r = await runReports(db(), { now: NOW, send, deadline: far() });
+  assert.ok(calls.includes(staff.t10.tg));
+  const { by } = await rows();
+  assert.deepEqual([by('t9')?.status, by('t9')?.error, by('t9')?.attempts], ['failed', 'internal', 1]);
+  assert.equal(by('t10')?.status, 'sent');
+  assert.ok(r.failed >= 1);
+});
+
+test('до конца бюджета меньше таймаута отправки — не шлём с урезанным таймаутом, строка ждёт', opts, async () => {
+  // t9 после прошлого теста — failed, attempts 1. Первый вызов часов (проверка в цикле) — 0, дальше — 15 с:
+  // до дедлайна 20 с остаётся 5 с < SEND_TIMEOUT_MS
+  let n = 0;
+  const clock = () => (n++ === 0 ? 0 : 15_000);
+  const tg = fakeTelegram();
+  const r = await runReports(db(), { now: NOW, send: tg.send, deadline: 20_000, clock });
+  assert.equal(tg.calls.length, 0);
+  assert.ok(r.left >= 1);
+  const t9 = (await rows()).by('t9');
+  assert.deepEqual([t9?.status, t9?.attempts], ['failed', 1]);
+});
+
 test('GET /api/cron/reports: без секрета и с чужим — 401; off — ничего не делает', opts, async () => {
   process.env.CRON_SECRET = 'cron-TEST_ONLY-secret';
   const call = (auth?: string) =>

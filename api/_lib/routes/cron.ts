@@ -1,5 +1,5 @@
 // GET /api/cron/reports — утренний отчёт педагогам (docs/teacher-report.md, разд. 5).
-// Вызывает Vercel Cron (vercel.json, 07:00 и 07:30 по Казахстану) или системный cron на коробке.
+// Вызывает Vercel Cron (vercel.json, 07:00 и 08:00 по Казахстану) или системный cron на коробке.
 // Доступ: Authorization: Bearer ${CRON_SECRET} — Vercel подставляет его сам; без него — 401.
 // Ответ — только счётчики (без имён и текстов).
 

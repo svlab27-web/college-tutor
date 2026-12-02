@@ -23,7 +23,7 @@
     },
     {
       "path": "/api/cron/reports",
-      "schedule": "30 2 * * *"
+      "schedule": "0 3 * * *"
     }
   ]
 }
