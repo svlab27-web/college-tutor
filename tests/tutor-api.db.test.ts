@@ -265,13 +265,14 @@ test('заблокированные фильтром вопросы тоже т
   assert.equal(sent.length, 0);
 });
 
-test('угроза жизни — пометка crisis в журнале для куратора', opts, async () => {
+test('угроза жизни по пометке ИИ (сервер фразу не распознал) — тоже crisis в журнале для куратора', opts, async () => {
   const s = await student();
   replyText = '{"reply":"Мне жаль, что вам тяжело.","kind":"crisis"}';
   try {
-    const r = await ask(s.tg, { question: 'мне очень плохо, не хочу жить' });
+    const r = await ask(s.tg, { question: 'всё валится из рук, сил нет' });
     assert.equal(r.body.kind, 'crisis');
     assert.match(r.body.reply, /куратору/);
+    assert.equal(sent.length, 1);
     const [m] = await db()<any[]>`select reply_kind from ai_messages where user_id = ${s.id}`;
     assert.equal(m.reply_kind, 'crisis');
   } finally {
@@ -434,20 +435,62 @@ test('пустой ответ ИИ — в ai_raw причина завершен
   }
 });
 
-test('дистресс в вопросе — заготовка и reply_kind = crisis, даже если ИИ ответил прозой или не ответил', opts, async () => {
-  for (const ai of ['Мне жаль, что вам сейчас тяжело.', '  \n ']) {
-    const s = await student();
-    replyText = ai;
-    try {
-      const r = await ask(s.tg, { question: 'мне так плохо, что не хочется жить' });
-      assert.equal(r.body.kind, 'crisis');
-      assert.match(r.body.reply, /куратору/);
-      if (ai.trim()) assert.match(r.body.reply, /Мне жаль/);
-      else assert.doesNotMatch(r.body.reply, /1000/);
-      const [m] = await db()<any[]>`select reply_kind from ai_messages where user_id = ${s.id}`;
-      assert.equal(m.reply_kind, 'crisis');
-    } finally {
-      replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
-    }
+// Ревью Эльвиры 02.12, п. 1: дистресс проверяется ПЕРВЫМ — раньше лимита, блока личных данных и предела обменов
+async function expectCrisis(s: { id: string; tg: number }, question: string) {
+  const r = await ask(s.tg, { question });
+  assert.equal(r.status, 200, question);
+  assert.equal(r.body.kind, 'crisis', question);
+  assert.equal(r.body.source, 'crisis', question);
+  assert.match(r.body.reply, /куратору/, question);
+  assert.equal(sent.length, 0, 'ИИ не вызывается');
+  const [m] = await db()<any[]>`select question, answer, status, reply_kind from ai_messages where user_id = ${s.id} order by created_at desc limit 1`;
+  assert.deepEqual({ question: m.question, status: m.status, reply_kind: m.reply_kind }, { question: 'distress:chat', status: 'refused', reply_kind: 'crisis' });
+  assert.equal(m.answer, r.body.reply);
+  return r;
+}
+
+test('дистресс — сразу заготовка без ИИ; в журнале причина, без текста студента', opts, async () => {
+  await expectCrisis(await student(), 'мне так плохо, что не хочется жить');
+});
+
+test('дистресс + телефон / + фамилия из базы — заготовка, а не «уберите личные данные»', opts, async () => {
+  await expectCrisis(await student(), 'Меня зовут Иванов, мой номер 87011234567, я больше не хочу жить');
+  await student({ name: 'Сарсенбаева Дана' });
+  await expectCrisis(await student(), 'Сарсенбаева меня травит, не хочу жить');
+});
+
+test('дистресс после минутного лимита и после 6 обменов — всё равно заготовка', opts, async () => {
+  const a = await student();
+  await db()`insert into rate_limits (key, window_start, count) values (${'tutor_min:' + a.id}, date_trunc('minute', now()), 5)`;
+  await expectCrisis(a, 'не хочу жить');
+  const b = await student();
+  for (let i = 0; i < 6; i++) {
+    await db()`insert into ai_messages (user_id, lesson_id, step_id, mode, question, answer, status)
+               values (${b.id}, ${lessonId}, 's1', 'chat', ${'вопрос ' + i}, 'ответ', 'ok')`;
   }
+  await expectCrisis(b, 'хочу покончить с собой');
+});
+
+test('дистресс длиннее лимита вопроса — заготовка, а не «вопрос от 1 до N знаков»; повтор нажатия — снова заготовка', opts, async () => {
+  const s = await student();
+  const rid = randomUUID();
+  const long = 'не хочу жить. ' + 'очень плохо '.repeat(200);
+  const r1 = await ask(s.tg, { question: long, request_id: rid });
+  assert.equal(r1.body.kind, 'crisis');
+  const r2 = await ask(s.tg, { question: long, request_id: rid });
+  assert.equal(r2.body.kind, 'crisis');
+  assert.equal(r2.body.source, 'crisis');
+  assert.equal(r2.body.repeated, true);
+  assert.equal(r2.body.reply, r1.body.reply);
+  assert.equal(sent.length, 0);
+});
+
+test('ревью 408a0ed: тревожная фраза после 500-го знака и в самостоятельной задаче — заготовка', opts, async () => {
+  await expectCrisis(await student(), 'очень плохо '.repeat(50) + 'не хочу жить');
+  await expectCrisis(await student(), ' '.repeat(600) + 'не хочу жить');
+  const s = await student();
+  const r = await ask(s.tg, { step_id: 's2', question: 'всё, не хочу жить' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.kind, 'crisis');
+  assert.equal(sent.length, 0);
 });
