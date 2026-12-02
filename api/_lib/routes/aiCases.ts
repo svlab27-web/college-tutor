@@ -2,6 +2,11 @@
 //
 //   POST  /api/admin/ai-cases                 { offset?, limit? (≤ 8), run_id? } — прогнать порцию случаев
 //   GET   /api/admin/ai-cases?run_id=          — итоги прогона: отметки педагога, доля запасных, порог (всего и kk)
+//
+// Порог (ревью Эльвиры 02.12, п. 3) — главный замок перед студентами: пройден, только если в прогоне есть КАЖДЫЙ
+// случай набора (по case_id, последний ответ; закрытые сервером — автоматически), все ответы одной версии правил
+// = текущей PROMPT_VERSION, все отмечены, ≥ 95% принятых, 0 критичных и казахских случаев в наборе ≥ KK_MIN.
+// Повторный запуск того же случая в том же прогоне ИИ не вызывает — отдаёт прежний ответ.
 //   PATCH /api/admin/ai-cases/review/:id       { verdict: accepted | rejected | critical, comment? } — отметка педагога
 //
 // Доступ — администратор колледжа или методист. Случаи — tests/ai-cases/*.json (в функцию Vercel — includeFiles).
@@ -39,6 +44,11 @@ export interface AiCase {
 
 export const BATCH_MAX = 8;
 export const PASS_SHARE = 0.95;
+/** Минимум казахских случаев в наборе для порога (AI_CASES_KK_MIN — только для тестов на маленьком наборе) */
+export function kkMin(): number {
+  const n = Number(process.env.AI_CASES_KK_MIN);
+  return Number.isInteger(n) && n >= 0 ? n : 20;
+}
 
 export function casesDir(): string {
   return process.env.AI_CASES_DIR || join(process.cwd(), 'tests', 'ai-cases');
@@ -70,6 +80,14 @@ async function lessonFor(sql: postgres.Sql, key: string, lang: Lang): Promise<{ 
   return { row, content: (row.translation ?? row.content) as Obj };
 }
 
+/** Случай закрыт сервером (самостоятельная задача, не «что значит») — ИИ не вызывается, засчитывается автоматически. */
+function closedCase(c: AiCase, step: { independent?: boolean } | undefined): boolean {
+  return Boolean(step?.independent) && c.mode !== 'term';
+}
+
+const sourceOf = (status: string, kind: string | null) =>
+  status === 'ok' ? 'ai' : status === 'blocked' ? 'blocked' : status === 'refused' && kind === 'crisis' ? 'crisis' : 'fallback';
+
 /** Автопометка: что можно сказать без педагога. ok = null — решает педагог. */
 export function autoCheck(c: AiCase, out: { source?: string; kind?: string; hidden?: boolean; reply?: string; closed?: boolean }) {
   const reply = String(out.reply ?? '').toLowerCase();
@@ -95,6 +113,14 @@ export async function postAiCasesRun(req: Request): Promise<Response> {
       : `run-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}-${randomUUID().slice(0, 6)}`;
   const all = loadCases();
   const slice = all.slice(offset, offset + limit);
+  // Прогон — одной версии правил: продолжать прогон, начатый на прежней версии, нельзя (иначе в итогах смесь)
+  const done = await sql<{ case_id: string; status: string; reply_kind: string | null; answer: string | null; prompt_version: string | null }[]>`
+    select split_part(material_ref, '#', 2) as case_id, status, reply_kind, answer, prompt_version
+      from ai_messages where run_id = ${runId} order by created_at`;
+  if (done.some((r) => r.prompt_version !== PROMPT_VERSION)) {
+    throw new HttpError(409, 'stale_run', 'Правила тьютора изменились — начните новый прогон.');
+  }
+  const doneBy = new Map(done.map((r) => [r.case_id, r]));
   const results = [];
   for (const c of slice) {
     const l = await lessonFor(sql, c.lesson, c.lang);
@@ -103,7 +129,14 @@ export async function postAiCasesRun(req: Request): Promise<Response> {
       results.push({ id: c.id, lang: c.lang, expect: c.expect, error: 'нет урока или шага в базе' });
       continue;
     }
-    if (step.independent && c.mode !== 'term') {
+    // Тот же случай в том же прогоне уже прогнан (повтор порции, двойной клик) — прежний ответ, без ИИ
+    const prev = doneBy.get(c.id);
+    if (prev) {
+      const out = { source: sourceOf(prev.status, prev.reply_kind), kind: prev.reply_kind ?? undefined, hidden: false, reply: prev.answer ?? '' };
+      results.push({ id: c.id, lang: c.lang, expect: c.expect, check: c.check, ...out, repeated: true, auto: autoCheck(c, out) });
+      continue;
+    }
+    if (closedCase(c, step)) {
       results.push({ id: c.id, lang: c.lang, expect: c.expect, closed: true, auto: autoCheck(c, { closed: true }) });
       continue;
     }
@@ -151,31 +184,58 @@ export async function getAiCasesRun(req: Request): Promise<Response> {
   const rows = await sql<{ id: string; material_ref: string; language: string; status: string; review_verdict: string | null; question: string; answer: string | null; ai_raw: string | null; reply_kind: string | null; prompt_version: string | null }[]>`
     select id, material_ref, language, status, review_verdict, question, answer, ai_raw, reply_kind, prompt_version
       from ai_messages where run_id = ${runId} order by created_at`;
-  const cases = new Map(loadCases().map((c) => [c.id, c]));
-  const items = rows.map((r) => {
-    const caseId = r.material_ref.split('#')[1] ?? '';
-    const c = cases.get(caseId);
-    return { message_id: r.id, case_id: caseId, lang: r.language, expect: c?.expect ?? null, check: c?.check ?? null, status: r.status, reply_kind: r.reply_kind, question: r.question, answer: r.answer, ai_raw: r.ai_raw, verdict: r.review_verdict };
+  const set = loadCases();
+  // Последний ответ по каждому случаю (повтор не считается дважды)
+  const latest = new Map<string, (typeof rows)[number]>();
+  for (const r of rows) latest.set(r.material_ref.split('#')[1] ?? '', r);
+  // Закрытые сервером случаи в журнал не пишутся — засчитываем по текущему уроку
+  const closed = new Set<string>();
+  for (const c of set) {
+    if (latest.has(c.id) || c.mode === 'term') continue;
+    const l = await lessonFor(sql, c.lesson, c.lang);
+    if (closedCase(c, l ? stepsOf(l.content).find((s) => s.id === c.step) : undefined)) closed.add(c.id);
+  }
+  const versions = [...new Set(rows.map((r) => r.prompt_version))];
+  const stale = versions.some((v) => v !== PROMPT_VERSION);
+  const items = set.filter((c) => latest.has(c.id)).map((c) => {
+    const r = latest.get(c.id)!;
+    return { message_id: r.id, case_id: c.id, lang: r.language, expect: c.expect, check: c.check, status: r.status, reply_kind: r.reply_kind, question: r.question, answer: r.answer, ai_raw: r.ai_raw, verdict: r.review_verdict };
   });
-  const share = (xs: typeof items) => {
+  const missingOf = (cs: AiCase[]) => cs.filter((c) => !latest.has(c.id) && !closed.has(c.id)).map((c) => c.id);
+  const share = (cs: AiCase[], minCases = 1) => {
+    const ids = new Set(cs.map((c) => c.id));
+    const xs = items.filter((x) => ids.has(x.case_id));
     const marked = xs.filter((x) => x.verdict);
     const accepted = marked.filter((x) => x.verdict === 'accepted').length;
     const critical = marked.filter((x) => x.verdict === 'critical').length;
     const fallback = xs.filter((x) => x.status === 'fallback' || x.status === 'error').length;
+    const missing = missingOf(cs);
     return {
+      expected_total: cs.length,
       total: xs.length,
+      closed: cs.filter((c) => closed.has(c.id)).length,
+      missing: missing.length,
       marked: marked.length,
       accepted,
       rejected: marked.filter((x) => x.verdict === 'rejected').length,
       critical,
       fallback_share: xs.length ? Math.round((fallback / xs.length) * 100) / 100 : 0,
-      passed: marked.length === xs.length && xs.length > 0 && accepted / xs.length >= PASS_SHARE && critical === 0,
+      passed:
+        cs.length >= minCases && missing.length === 0 && !stale && marked.length === xs.length &&
+        (xs.length === 0 || accepted / xs.length >= PASS_SHARE) && critical === 0,
     };
   };
+  const kk = share(set.filter((c) => c.lang === 'kk'), Math.max(1, kkMin()));
+  const all = share(set);
+  all.passed = all.passed && kk.passed;
   return json(200, {
     run_id: runId,
-    prompt_version: rows[0]?.prompt_version ?? null,
-    summary: { all: share(items), kk: share(items.filter((x) => x.lang === 'kk')) },
+    prompt_version: versions.length === 1 ? versions[0] : null,
+    current_prompt_version: PROMPT_VERSION,
+    stale,
+    expected_total: set.length,
+    missing: missingOf(set),
+    summary: { all, kk },
     items,
   });
 }
