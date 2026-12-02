@@ -1,7 +1,8 @@
 // Отчёт педагогу — чистые подсчёты без базы (docs/teacher-report.md).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answerParts, dueReport, massErrorsOf, mondayOf, periodOf, stuckOf, type AttemptRow } from '../api/_lib/report';
+import type { Step } from '../api/_lib/lessons';
+import { answerParts, dueReport, massErrorsOf, mondayOf, NOT_NUMBER, periodOf, stuckOf, wrongPartsOf, type AttemptRow } from '../api/_lib/report';
 
 const L = '11111111-1111-1111-1111-111111111111';
 let t = Date.parse('2026-12-01T05:00:00Z');
@@ -29,6 +30,9 @@ test('период недели — с понедельника по воскр�
 test('неверная дата → RangeError', () => {
   assert.throws(() => periodOf('day', '02.12.2026'), RangeError);
   assert.throws(() => periodOf('day', '2026-13-45'), RangeError);
+  assert.throws(() => periodOf('day', '2026-02-30'), RangeError); // Date.parse увёл бы на 2 марта
+  assert.throws(() => periodOf('day', '2026-02-29'), RangeError); // 2026 — не високосный
+  assert.equal(periodOf('day', '2028-02-29').start, '2028-02-29');
 });
 
 test('утренний отчёт: в понедельник — прошлая неделя, иначе — вчера (граница суток по Казахстану)', () => {
@@ -66,7 +70,7 @@ test('части ответа: вариант, число через parseNumber
   assert.deepEqual(answerParts({ number: '1 700' }), [{ part: 'number', value: '1700' }]);
   assert.deepEqual(answerParts({ choice: 0, number: '1700 ₸' }), [{ part: 'choice', value: '0' }, { part: 'number', value: '1700' }]);
   assert.deepEqual(answerParts({ number: '12', part: '3,5' }), [{ part: 'number', value: '12' }, { part: 'part', value: '3.5' }]);
-  assert.deepEqual(answerParts({ number: 'abc' }), [{ part: 'number', value: 'abc' }]);
+  assert.deepEqual(answerParts({ number: 'abc' }), [{ part: 'number', value: NOT_NUMBER }]); // текст студента не берём
 });
 
 test('массовая ошибка: ≥ 3 студента И ≥ 20 % ответивших', () => {
@@ -98,4 +102,37 @@ test('массовая ошибка — по первой попытке; 1 700 
   assert.deepEqual(m.map((x) => [x.value, x.students, x.answered]), [['1700', 3, 4]]);
   const ind = ['u1', 'u2', 'u3'].map((u) => a(u, 's4', false, { choice: 1 }, true));
   assert.equal(massErrorsOf(ind).length, 0);
+});
+
+// Составные ответы: верность каждой части — по эталону урока (как checkAnswer), не по is_correct всего ответа
+const choiceNumber: Step = {
+  id: 's1', title: 'Знак и сумма', prompt: '?', answer_type: 'choice', options: ['>', '>=', '<'], expected: 1,
+  number_part: { label: 'Сумма', expected: { value: 900, tolerance: 0 } },
+};
+const numberPart: Step = {
+  id: 's2', title: 'Сумма и доля', prompt: '?', answer_type: 'number', expected: { value: 12, tolerance: 0 },
+  number_part: { label: 'Доля', expected: { value: 3.5, tolerance: 0.01 } },
+};
+
+test('неверные части: верный вариант при неверном числе — ошибка только в числе', () => {
+  assert.deepEqual(wrongPartsOf(choiceNumber, { choice: 1, number: '800' }), [{ part: 'number', value: '800' }]);
+  assert.deepEqual(wrongPartsOf(choiceNumber, { choice: 0, number: '900' }), [{ part: 'choice', value: '0' }]);
+  assert.deepEqual(wrongPartsOf(choiceNumber, { choice: 0, number: '800' }).map((p) => p.part), ['choice', 'number']);
+  assert.deepEqual(wrongPartsOf(choiceNumber, { choice: 1, number: '900' }), []);
+  assert.deepEqual(wrongPartsOf(numberPart, { number: '12', part: '4' }), [{ part: 'part', value: '4' }]);
+  assert.deepEqual(wrongPartsOf(numberPart, { number: '1 2', part: '3,5' }), []);
+  // простые шаги; шага нет или ответ не разобрать — молчим
+  const choice: Step = { id: 'c', title: 'c', prompt: '?', answer_type: 'choice', options: ['a', 'b'], expected: 1 };
+  assert.deepEqual(wrongPartsOf(choice, { choice: 0 }), [{ part: 'choice', value: '0' }]);
+  assert.deepEqual(wrongPartsOf(undefined, { choice: 0 }), []);
+  assert.deepEqual(wrongPartsOf(choice, { choice: 7 }), []); // такого варианта в этой версии урока нет
+});
+
+test('массовая ошибка на составном шаге: 5 выбрали верный вариант, 4 ошиблись в числе → только число', () => {
+  const rows = [
+    ...['u1', 'u2', 'u3', 'u4'].map((u) => a(u, 's1', false, { choice: 1, number: '800' })),
+    a('u5', 's1', true, { choice: 1, number: '900' }),
+  ];
+  const m = massErrorsOf(rows, (r) => wrongPartsOf(choiceNumber, r.answer));
+  assert.deepEqual(m.map((x) => [x.part, x.value, x.students, x.answered]), [['number', '800', 4, 5]]);
 });

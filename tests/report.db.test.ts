@@ -18,10 +18,15 @@ const DAY = '2026-11-25';
 const day = periodOf('day', DAY);
 const at = (minutes: number) => new Date(day.from.getTime() + minutes * 60_000); // внутри дня
 const before1 = new Date(day.from.getTime() - 60_000); // за минуту до начала дня
+// Второй день — в следующей неделе (неделя теста 23–29.11 его не видит): составной шаг новой версии урока
+const DAY2 = '2026-12-01';
+const day2 = periodOf('day', DAY2);
 
 let groupId = '';
 let otherGroupId = '';
 let lessonId = '';
+let lessonV2 = '';
+let mathLesson = '';
 let termId = '';
 const s: Record<string, string> = {};
 const tg: Record<string, number> = {};
@@ -35,9 +40,9 @@ async function user(name: string, role: 'student' | 'teacher', birth = '2000-05-
   return { id, tg: t };
 }
 
-async function attempt(userId: string, step: string, correct: boolean, answer: object, when: Date, independent = false) {
+async function attempt(userId: string, step: string, correct: boolean, answer: object, when: Date, independent = false, lesson = lessonId) {
   await db()`insert into attempts (user_id, lesson_id, step_id, answer, is_correct, is_independent, created_at)
-             values (${userId}, ${lessonId}, ${step}, ${db().json(answer as never)}, ${correct}, ${independent}, ${when})`;
+             values (${userId}, ${lesson}, ${step}, ${db().json(answer as never)}, ${correct}, ${independent}, ${when})`;
 }
 
 before(async () => {
@@ -60,6 +65,25 @@ before(async () => {
   [{ id: lessonId }] = await sql<{ id: string }[]>`
     insert into lessons (subject_id, slug, title, version, content, language, is_published)
     values ('python', ${content.slug}, 'Скидка', 1, ${sql.json(content as never)}, 'ru', true) returning id`;
+  // Версия 2 того же урока: s1 — выбор знака + сумма; шаблон «800» — разбор варианта, с числом не сравнивается
+  const v2 = {
+    ...content, slug: content.slug, steps: [
+      { id: 's1', title: 'Знак и сумма', prompt: '?', answer_type: 'choice', options: ['>', '>=', '<'], expected: 1,
+        number_part: { label: 'Сумма', expected: { value: 900, tolerance: 0 } },
+        common_mistakes: [{ pattern: '800', feedback: 'Разбор варианта' }] },
+    ],
+  };
+  [{ id: lessonV2 }] = await sql<{ id: string }[]>`
+    insert into lessons (subject_id, slug, title, version, content, language, is_published)
+    values ('python', ${content.slug}, 'Скидка', 2, ${sql.json(v2 as never)}, 'ru', true) returning id`;
+  // Другой предмет: его попытки и термины в отчёт по python не попадают
+  [{ id: mathLesson }] = await sql<{ id: string }[]>`
+    insert into lessons (subject_id, slug, title, version, content, language, is_published)
+    values ('math', ${'m-' + content.slug}, 'Проценты', 1, ${sql.json({ ...content, subject: 'math', slug: 'm-' + content.slug } as never)}, 'ru', true) returning id`;
+  const [{ id: mathTopic }] = await sql<{ id: string }[]>`
+    insert into topics (subject_id, slug, title, source) values ('math', ${'m-' + content.slug}, 'Проценты', 'file') returning id`;
+  const [{ id: mathTerm }] = await sql<{ id: string }[]>`
+    insert into topic_terms (topic_id, term, definition) values (${mathTopic}, 'процент', 'Сотая часть') returning id`;
   const [{ id: topicId }] = await sql<{ id: string }[]>`
     insert into topics (subject_id, slug, title, source) values ('python', ${content.slug}, 'Скидка', 'file') returning id`;
   [{ id: termId }] = await sql<{ id: string }[]>`
@@ -119,9 +143,34 @@ before(async () => {
   await sql`insert into learning_events (user_id, lesson_id, step_id, term_id, kind, confidence, source, ai_message_id, created_at)
             values (${s.v}, ${lessonId}, 's1', ${termId}, 'term_stumble', 0.9, 'ai', ${crisisMsg}, ${at(54)})`;
 
-  // Обращения: по уроку предмета — считается; без урока («ошибка в ФИО») — нет
+  // Аня снова споткнулась 27.11 — после «прояснила»: к концу недели термин у неё не прояснён
+  await sql`insert into learning_events (user_id, lesson_id, step_id, term_id, kind, confidence, source, created_at)
+            values (${s.a}, ${lessonId}, 's1', ${termId}, 'term_stumble', 0.9, 'ai', ${new Date(day.from.getTime() + 2 * 86_400_000 + 3_600_000)})`;
+
+  // Обращения: по уроку предмета — считаются, и уже закрытое тоже; без урока и «Ошибка в ФИО» (даже с уроком) — нет
   await sql`insert into help_requests (user_id, group_id, lesson_id, text, created_at) values (${s.a}, ${groupId}, ${lessonId}, 'Не понимаю', ${at(60)})`;
-  await sql`insert into help_requests (user_id, group_id, text, created_at) values (${s.b}, ${groupId}, 'Ошибка в ФИО', ${at(61)})`;
+  await sql`insert into help_requests (user_id, group_id, lesson_id, text, status, created_at) values (${s.v}, ${groupId}, ${lessonId}, 'Как?', 'resolved', ${at(62)})`;
+  await sql`insert into help_requests (user_id, group_id, text, created_at) values (${s.b}, ${groupId}, 'Без урока', ${at(61)})`;
+  await sql`insert into help_requests (user_id, group_id, lesson_id, text, created_at) values (${s.b}, ${groupId}, ${lessonId}, 'Ошибка в ФИО: Борис', ${at(63)})`;
+
+  // Другой предмет в тот же день: ответ Дины и Ани по математике, запинка Бориса на термине математики
+  await attempt(s.d, 's1', true, { choice: 1 }, at(70), false, mathLesson);
+  await attempt(s.a, 's1', true, { choice: 1 }, at(71), false, mathLesson);
+  await sql`insert into learning_events (user_id, lesson_id, step_id, term_id, kind, confidence, source, created_at)
+            values (${s.b}, ${mathLesson}, 's1', ${mathTerm}, 'term_stumble', 0.9, 'ai', ${at(72)})`;
+  // Прогон проверки ИИ от имени Дины (run_id) — не ответ: «не отвечала ни разу» остаётся
+  await sql`insert into ai_messages (user_id, lesson_id, step_id, mode, question, status, run_id, created_at)
+            values (${s.d}, ${lessonId}, 's1', 'chat', 'прогон', 'ok', ${'run-' + run}, ${at(73)})`;
+
+  // День 2 (01.12). Составной шаг v2: верный знак у всех, сумма 800 у Ани, Веры, Гоши, 900 у Бориса (в 23:59)
+  const at2 = (minutes: number) => new Date(day2.from.getTime() + minutes * 60_000);
+  for (const [k, m] of [['a', 10], ['v', 11], ['g', 12]] as const) await attempt(s[k], 's1', false, { choice: 1, number: '800' }, at2(m), false, lessonV2);
+  await attempt(s.b, 's1', true, { choice: 1, number: '900' }, new Date(day2.to.getTime() - 60_000), false, lessonV2);
+  // v1, s1: Аня, Борис, Гоша — неверно, но шаг начат 25.11: первая попытка не в этом дне → не массовая
+  for (const [k, m] of [['a', 20], ['b', 21], ['g', 22]] as const) await attempt(s[k], 's1', false, { choice: 0 }, at2(m));
+  // Дина — за минуту до начала дня и ровно в 00:00 следующего: обе вне дня 2
+  await attempt(s.d, 's2', false, { number: '1' }, new Date(day2.from.getTime() - 60_000));
+  await attempt(s.d, 's2', false, { number: '1' }, day2.to);
 });
 
 after(async () => {
@@ -141,9 +190,12 @@ test('отчёт за день: занимались, застряли, терм
   const r = await buildReport(db(), { groupId, subjectId: 'python', period: day, today: DAY });
   assert.equal(r.students_total, 5);
   assert.equal(r.without_consent, 1); // Гоша
-  assert.equal(r.active.count, 4); // Аня, Борис, Вера, Гоша
-  assert.equal(r.active.students.filter((x) => x.name === null).length, 1); // имя Гоши не отдаём
-  assert.equal(r.active.students.find((x) => x.id === s.a)?.steps_done, 1);
+  assert.equal(r.active.count, 4); // Аня, Борис, Вера, Гоша; Дина отвечала только по математике
+  // Гоша без согласия — ни имени, ни id: только числом (иначе id сопоставим с ФИО в /api/curator/progress)
+  assert.equal(r.active.hidden, 1);
+  assert.deepEqual(r.active.students.map((x) => x.id).sort(), [s.a, s.b, s.v].sort());
+  assert.ok(!JSON.stringify(r).includes(s.g));
+  assert.equal(r.active.students.find((x) => x.id === s.a)?.steps_done, 1); // ответ по математике не считается
 
   const s1 = r.stuck.find((x) => x.step_id === 's1');
   assert.deepEqual(s1?.students.map((x) => x.id), [s.a]);
@@ -158,7 +210,7 @@ test('отчёт за день: занимались, застряли, терм
   assert.match(m.feedback ?? '', /^Знак > не включает/);
   assert.ok((m.feedback ?? '').length <= 60);
 
-  assert.equal(r.help_new, 1);
+  assert.equal(r.help_requests, 2); // «Не понимаю» и закрытое «Как?»
   assert.equal(r.empty, false);
   assert.equal(r.inactive, undefined);
 });
@@ -170,7 +222,24 @@ test('неделя: «не отвечали на задания» — с «ни 
   // поэтому неактивна только Дина, которая не отвечала ни разу.
   assert.deepEqual(r.inactive?.students.map((x) => x.id), [s.d]);
   assert.equal(r.inactive?.never, 1);
-  assert.deepEqual(r.terms_unresolved, [{ term: 'граничное значение', students: 1 }]);
+  // Аня прояснила 25.11, но снова споткнулась 27.11 — не прояснена; термин математики сюда не попал
+  assert.deepEqual(r.terms, [{ term: 'граничное значение', stumbled: 2, resolved: 0 }]);
+  assert.deepEqual(r.terms_unresolved, [{ term: 'граничное значение', students: 2 }]);
+  assert.equal(r.inactive?.hidden, 0);
+});
+
+test('составной шаг новой версии: ошибка только в числе; старая версия отдельно; граница суток', opts, async () => {
+  const r = await buildReport(db(), { groupId, subjectId: 'python', period: day2, today: DAY2 });
+  // Борис в 23:59 — внутри дня; Дина в 23:59 накануне и в 00:00 следующего — вне
+  assert.equal(r.active.count, 4);
+  assert.ok(!r.active.students.some((x) => x.id === s.d));
+  // v2: верный знак не помечен ошибкой; число на шаге-выборе с шаблоном варианта не сравнивается
+  assert.deepEqual(
+    r.mass_errors.map((m) => [m.lesson_id, m.part, m.answer, m.students, m.answered, m.feedback]),
+    [[lessonV2, 'number', '800', 3, 4, null]],
+  );
+  // v1: Аня, Борис, Гоша начали шаг 25.11 — их первая попытка не в этом дне
+  assert.ok(!r.mass_errors.some((m) => m.lesson_id === lessonId));
 });
 
 test('пустой день: нечего сообщать', opts, async () => {
@@ -194,4 +263,8 @@ test('права: педагог предмета и методист — да; 
 test('неверные параметры: дата и предмет', opts, async () => {
   assert.equal((await get(`/api/teacher/report?group_id=${groupId}&subject_id=python&date=25.11.2026`, tg.teacher)).status, 400);
   assert.equal((await get(`/api/teacher/report?group_id=${groupId}&subject_id=`, tg.teacher)).status, 400);
+  assert.equal((await get(`/api/teacher/report?group_id=${groupId}&subject_id=python&date=2026-02-30`, tg.teacher)).status, 400);
+  assert.equal((await get(`/api/teacher/report?group_id=${groupId}&subject_id=python&period=month`, tg.teacher)).status, 400);
+  // несуществующий предмет у методиста — 404, а не пустой отчёт
+  assert.equal((await get(`/api/teacher/report?group_id=${groupId}&subject_id=chemistry`, tg.methodist)).status, 404);
 });

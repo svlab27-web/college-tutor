@@ -21,12 +21,17 @@ export async function getTeacherReport(req: Request): Promise<Response> {
 
   const subjectId = q.get('subject_id') ?? '';
   if (!SUBJECT.test(subjectId)) throw new HttpError(400, 'bad_subject', 'Не указан предмет.');
-  if (!staff.admin && !staff.methodist) {
+  if (staff.admin || staff.methodist) {
+    const [known] = await sql`select 1 from subjects where id = ${subjectId}`; // несуществующий предмет — 404, не пустой отчёт
+    if (!known) throw new HttpError(404, 'report_not_found', 'Отчёт не найден.');
+  } else {
     const mine = (await staffGroups(sql, staff)).find((g) => g.id === groupId);
     if (!mine || !mine.subjects.includes(subjectId)) throw new HttpError(404, 'report_not_found', 'Отчёт не найден.');
   }
 
-  const kind: ReportKind = q.get('period') === 'week' ? 'week' : 'day';
+  const p = q.get('period') ?? 'day';
+  if (p !== 'day' && p !== 'week') throw new HttpError(400, 'bad_period', 'Период — day или week.');
+  const kind: ReportKind = p;
   const date = q.get('date');
   let period;
   try {

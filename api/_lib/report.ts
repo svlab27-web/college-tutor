@@ -3,7 +3,7 @@
 // и без кризисных обменов (они — куратору, #88). Имена — только у студентов с действующим согласием.
 
 import type postgres from 'postgres';
-import { parseNumbers, stepsOf, type Step } from './lessons';
+import { checkAnswer, parseNumbers, stepsOf, type Step } from './lessons';
 import { CONSENT_DOC_VERSION, kzDate, profileStatus } from './profile';
 
 type Sql = postgres.Sql | postgres.TransactionSql;
@@ -23,6 +23,8 @@ export const INACTIVE_DAYS = 5;
 const DAY_MS = 86_400_000;
 const KZ_MS = 5 * 3_600_000; // Казахстан — фиксированный UTC+5 (как kzDate)
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** Так help.ts записывает «сообщить об ошибке в ФИО» (curator.ts читает так же) — это куратору */
+const NAME_ERROR_PREFIX = 'Ошибка в ФИО:';
 
 export interface Period {
   kind: ReportKind;
@@ -47,7 +49,11 @@ export function mondayOf(date: string): string {
 
 /** Период отчёта по дате: день — эта дата целиком; неделя — пн–вс недели, куда входит дата. */
 export function periodOf(kind: ReportKind, date: string): Period {
-  if (!DATE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) throw new RangeError('bad date');
+  // 2026-02-30 Date.parse принимает и уводит на 2 марта — дата должна вернуться той же строкой
+  const parsed = Date.parse(`${date}T00:00:00Z`);
+  if (!DATE.test(date) || Number.isNaN(parsed) || new Date(parsed).toISOString().slice(0, 10) !== date) {
+    throw new RangeError('bad date');
+  }
   const start = kind === 'week' ? mondayOf(date) : date;
   const from = kzMidnight(start);
   return { kind, start, from, to: new Date(from.getTime() + (kind === 'week' ? 7 : 1) * DAY_MS) };
@@ -107,9 +113,12 @@ export function stuckOf(rows: AttemptRow[]): Map<string, Set<string>> {
 
 export interface AnswerPart {
   part: 'choice' | 'number' | 'part';
-  /** как в common_mistakes.pattern: номер варианта или число строкой */
+  /** как в common_mistakes.pattern: номер варианта или число строкой; NOT_NUMBER — в поле числа не число */
   value: string;
 }
+
+/** Вместо нечислового текста из поля числа: сам текст студента в отчёт не берём */
+export const NOT_NUMBER = 'не число';
 
 /** Части ответа студента для сравнения: номер варианта, число (через parseNumbers), вторая часть. */
 export function answerParts(answer: Obj | null | undefined): AnswerPart[] {
@@ -119,7 +128,7 @@ export function answerParts(answer: Obj | null | undefined): AnswerPart[] {
   for (const p of ['number', 'part'] as const) {
     if (answer[p] === undefined || answer[p] === null) continue;
     const n = parseNumbers(answer[p])[0];
-    out.push({ part: p, value: n !== undefined ? String(n) : String(answer[p]).trim().slice(0, 40) });
+    out.push({ part: p, value: n !== undefined ? String(n) : NOT_NUMBER });
   }
   return out;
 }
@@ -136,11 +145,35 @@ export interface MassError {
 }
 
 /**
+ * Неверные части ответа — по эталону шага, тем же checkAnswer, что проверял студента (вариант 0:
+ * самостоятельные в массовые не идут). У составного ответа is_correct — на весь ответ и не говорит,
+ * какая часть неверна: верный вариант при неверном числе — не ошибка в варианте.
+ * Шаг не найден или ответ не разобрать — ни одной части (лучше промолчать, чем показать верное ошибкой).
+ */
+export function wrongPartsOf(step: Step | undefined, answer: Obj | null | undefined): AnswerPart[] {
+  const parts = answerParts(answer);
+  if (!step || !answer || !parts.length) return [];
+  const compound = step.number_part !== undefined;
+  const input = compound ? answer : step.answer_type === 'choice' ? answer.choice : answer.number;
+  try {
+    const r = checkAnswer(step, 0, input, 'ru');
+    if (r.correct) return [];
+    return r.parts ? parts.filter((p) => r.parts![p.part] === false) : parts.slice(0, 1);
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Массовые ошибки: по первой попытке каждого студента на шаге; один и тот же неверный ответ —
  * у ≥ MASS_MIN_STUDENTS студентов И у ≥ MASS_MIN_SHARE ответивших. Самостоятельные не считаем:
- * вариант у каждого свой, а в attempts хранится только номер.
+ * вариант у каждого свой, а в attempts хранится только номер. Кто начал шаг раньше периода, отсекает
+ * buildReport (первая попытка — первая вообще). wrongParts — какие части ответа неверны (wrongPartsOf).
  */
-export function massErrorsOf(rows: AttemptRow[]): MassError[] {
+export function massErrorsOf(
+  rows: AttemptRow[],
+  wrongParts: (r: AttemptRow) => AnswerPart[] = (r) => answerParts(r.answer),
+): MassError[] {
   const first = new Map<string, AttemptRow>(); // user|lesson|step → первая попытка
   for (const r of rows) {
     if (r.is_independent) continue;
@@ -154,7 +187,7 @@ export function massErrorsOf(rows: AttemptRow[]): MassError[] {
     const sk = stepKey(r);
     (answered.get(sk) ?? answered.set(sk, new Set()).get(sk)!).add(r.user_id);
     if (r.is_correct !== false) continue;
-    for (const part of answerParts(r.answer)) {
+    for (const part of wrongParts(r)) {
       const wk = `${sk}|${part.part}|${part.value}`;
       const w = wrong.get(wk) ?? wrong.set(wk, { row: r, part, users: new Set() }).get(wk)!;
       w.users.add(r.user_id);
@@ -172,10 +205,10 @@ export function massErrorsOf(rows: AttemptRow[]): MassError[] {
 
 // ── Сбор отчёта из базы ──────────────────────────────────────
 
+/** В поимённых списках — только студенты с действующим согласием; остальные — числом hidden */
 export interface ReportStudent {
   id: string;
-  /** null — у студента нет действующего согласия: в отчёте только числом */
-  name: string | null;
+  name: string;
 }
 
 export interface Report {
@@ -185,13 +218,15 @@ export interface Report {
   students_total: number;
   /** студентов без действующего согласия — их имён в отчёте нет */
   without_consent: number;
-  active: { count: number; students: (ReportStudent & { steps_done: number; lessons_done: number })[] };
-  stuck: { lesson_id: string; lesson: string; step_id: string; step: string; students: ReportStudent[] }[];
+  /** count — все; students — с согласием; hidden — без согласия («без согласия: N») */
+  active: { count: number; hidden: number; students: (ReportStudent & { steps_done: number; lessons_done: number })[] };
+  stuck: { lesson_id: string; lesson: string; step_id: string; step: string; count: number; hidden: number; students: ReportStudent[] }[];
   terms: { term: string; stumbled: number; resolved: number }[];
   mass_errors: (MassError & { lesson: string; step: string; answer: string; feedback: string | null })[];
-  help_new: number;
+  /** обращений «Нужна помощь» за период по урокам предмета — созданных, а не открытых сейчас: прошлый отчёт не меняется */
+  help_requests: number;
   /** только у недельного */
-  inactive?: { days: number; count: number; never: number; students: (ReportStudent & { last_at: string | null })[] };
+  inactive?: { days: number; count: number; never: number; hidden: number; students: (ReportStudent & { last_at: string | null })[] };
   /** только у недельного: споткнулись и к концу недели не прояснили */
   terms_unresolved?: { term: string; students: number }[];
   /** было ли что сообщать (для «пустой день — не шлём») */
@@ -218,8 +253,11 @@ function answerText(step: Step | undefined, part: AnswerPart): string {
   return part.value;
 }
 
+// Шаблоны common_mistakes — как в checkAnswer: у шага-выбора — номер варианта (и при выборе с числом),
+// у числового — число. Число на шаге-выборе с шаблонами вариантов не сравниваем.
 function mistakeFeedback(step: Step | undefined, part: AnswerPart): string | null {
-  if (part.part === 'part') return null;
+  if (!step || part.part === 'part' || part.value === NOT_NUMBER) return null;
+  if (part.part === 'number' && step.answer_type !== 'number') return null;
   const m = (step?.common_mistakes ?? []).find((x) => x && x.pattern === part.value && typeof x.feedback === 'string');
   if (!m) return null;
   const f = m.feedback.trim();
@@ -243,7 +281,7 @@ export async function buildReport(
       from group_members m join users u on u.id = m.user_id and u.role = 'student'
      where m.group_id = ${groupId} and m.role = 'student'
      order by u.full_name nulls last, u.created_at`;
-  const students = new Map<string, ReportStudent>();
+  const students = new Map<string, string | null>(); // id → имя; null — без согласия
   for (const s of studentRows) {
     const ok = profileStatus({
       fullName: s.full_name,
@@ -252,9 +290,17 @@ export async function buildReport(
       hasParentalConsent: s.parental,
       today,
     }).canSaveProgress;
-    students.set(s.id, { id: s.id, name: ok ? s.full_name : null });
+    students.set(s.id, ok ? s.full_name : null);
   }
-  const student = (id: string): ReportStudent => students.get(id) ?? { id, name: null };
+  // Поимённо — только с согласием: id без согласия педагог сопоставил бы с ФИО в /api/curator/progress
+  const named = <T extends { id: string }>(list: T[]) => {
+    const out: (T & { name: string })[] = [];
+    for (const x of list) {
+      const name = students.get(x.id);
+      if (name) out.push({ ...x, name });
+    }
+    return { students: out, hidden: list.length - out.length };
+  };
   const ids = [...students.keys()];
   const noIds = ids.length ? ids : ['00000000-0000-0000-0000-000000000000'];
 
@@ -283,32 +329,45 @@ export async function buildReport(
      group by user_id`;
   const lessonsDoneBy = new Map(lessonsDone.map((r) => [r.user_id, r.n]));
 
+  // Шаги, начатые раньше периода: первая попытка была тогда — в массовые ошибки этого периода не идут
+  const earlier = await sql<{ user_id: string; lesson_id: string; step_id: string }[]>`
+    select distinct user_id, lesson_id, step_id from attempts
+     where user_id in ${sql(noIds)} and lesson_id in ${sql(lessonIds)}
+       and not is_independent and created_at < ${period.from}`;
+  const startedBefore = new Set(earlier.map((r) => `${r.user_id}|${stepKey(r)}`));
+
   // Застряли: по попыткам (работает и без тьютора) + step_stuck от тьютора
   const stuck = stuckOf(attempts);
+  const solved = new Set(attempts.filter((a) => a.is_correct === true).map((a) => `${a.user_id}|${stepKey(a)}`));
   const tutorStuck = await sql<{ user_id: string; lesson_id: string; step_id: string }[]>`
     select distinct user_id, lesson_id, step_id from learning_events
      where kind = 'step_stuck' and user_id in ${sql(noIds)} and lesson_id in ${sql(lessonIds)}
        and created_at >= ${period.from} and created_at < ${period.to}`;
   for (const e of tutorStuck) {
-    if (attempts.some((a) => a.user_id === e.user_id && stepKey(a) === stepKey(e) && a.is_correct === true)) continue;
+    if (solved.has(`${e.user_id}|${stepKey(e)}`)) continue;
     const k = stepKey(e);
     (stuck.get(k) ?? stuck.set(k, new Set()).get(k)!).add(e.user_id);
   }
 
-  // Термины: запинки за период (без связанных с кризисным обменом); «прояснил» — term_resolved после запинки
+  // Термины: запинки за период (без связанных с кризисным обменом); «прояснил» — term_resolved после
+  // ПОСЛЕДНЕЙ запинки студента за период: снова споткнулся после «прояснил» — значит, не прояснил
   const termRows = await sql<{ term: string; user_id: string; resolved: boolean }[]>`
-    select t.term, e.user_id,
+    with s as (
+      select t.term, e.term_id, e.user_id, max(e.created_at) as last_at
+        from learning_events e
+        join topic_terms t on t.id = e.term_id
+        left join ai_messages m on m.id = e.ai_message_id
+       where e.kind = 'term_stumble' and e.user_id in ${sql(noIds)}
+         and (e.lesson_id in ${sql(lessonIds)} or e.lesson_id is null)
+         and e.created_at >= ${period.from} and e.created_at < ${period.to}
+         and (m.reply_kind is distinct from 'crisis')
+         and exists (select 1 from topics p where p.id = t.topic_id and p.subject_id = ${subjectId})
+       group by t.term, e.term_id, e.user_id)
+    select s.term, s.user_id,
            exists (select 1 from learning_events r
-                    where r.user_id = e.user_id and r.term_id = e.term_id and r.kind = 'term_resolved'
-                      and r.created_at >= e.created_at and r.created_at < ${period.to}) as resolved
-      from learning_events e
-      join topic_terms t on t.id = e.term_id
-      left join ai_messages m on m.id = e.ai_message_id
-     where e.kind = 'term_stumble' and e.user_id in ${sql(noIds)}
-       and (e.lesson_id in ${sql(lessonIds)} or e.lesson_id is null)
-       and e.created_at >= ${period.from} and e.created_at < ${period.to}
-       and (m.reply_kind is distinct from 'crisis')
-       and exists (select 1 from topics p where p.id = t.topic_id and p.subject_id = ${subjectId})`;
+                    where r.user_id = s.user_id and r.term_id = s.term_id and r.kind = 'term_resolved'
+                      and r.created_at >= s.last_at and r.created_at < ${period.to}) as resolved
+      from s`;
   const terms = new Map<string, { stumbled: Set<string>; resolved: Set<string> }>();
   for (const r of termRows) {
     const t = terms.get(r.term) ?? terms.set(r.term, { stumbled: new Set(), resolved: new Set() }).get(r.term)!;
@@ -316,10 +375,13 @@ export async function buildReport(
     if (r.resolved) t.resolved.add(r.user_id);
   }
 
-  // Новые обращения — только по урокам этого предмета
-  const [{ help_new }] = await sql<{ help_new: number }[]>`
-    select count(*)::int as help_new from help_requests
-     where status = 'new' and user_id in ${sql(noIds)} and lesson_id in ${sql(lessonIds)}
+  // Обращения за период — только по урокам этого предмета; «Ошибка в ФИО» — куратору, даже с уроком.
+  // Статус не смотрим: прошлый отчёт не должен меняться после ответа, а созданное и закрытое в тот же
+  // день — тоже обращение.
+  const [{ help_requests }] = await sql<{ help_requests: number }[]>`
+    select count(*)::int as help_requests from help_requests
+     where user_id in ${sql(noIds)} and lesson_id in ${sql(lessonIds)}
+       and text not like ${NAME_ERROR_PREFIX + '%'}
        and created_at >= ${period.from} and created_at < ${period.to}`;
 
   const report: Report = {
@@ -327,34 +389,38 @@ export async function buildReport(
     subject_id: subjectId,
     period: { kind: period.kind, start: period.start, from: period.from.toISOString(), to: period.to.toISOString() },
     students_total: students.size,
-    without_consent: [...students.values()].filter((s) => s.name === null).length,
-    active: {
-      count: activeIds.length,
-      students: activeIds
-        .map((id) => ({ ...student(id), steps_done: stepsDone.get(id)?.size ?? 0, lessons_done: lessonsDoneBy.get(id) ?? 0 }))
-        .sort((a, b) => (a.name ?? '￿').localeCompare(b.name ?? '￿')), // без согласия — в конце
-    },
+    without_consent: [...students.values()].filter((n) => n === null).length,
+    active: (() => {
+      const a = named(activeIds.map((id) => ({ id, steps_done: stepsDone.get(id)?.size ?? 0, lessons_done: lessonsDoneBy.get(id) ?? 0 })));
+      return { count: activeIds.length, hidden: a.hidden, students: a.students.sort((x, y) => x.name.localeCompare(y.name)) };
+    })(),
     stuck: [...stuck.entries()]
       .map(([k, users]) => {
         const [lessonId, stepId] = k.split('|');
+        const n = named([...users].map((id) => ({ id })));
         return {
           lesson_id: lessonId,
           lesson: lessons.get(lessonId)?.title ?? '',
           step_id: stepId,
           step: stepOf(lessons, lessonId, stepId)?.title ?? stepId,
-          students: [...users].map(student),
+          count: users.size,
+          hidden: n.hidden,
+          students: n.students,
         };
       })
-      .sort((a, b) => b.students.length - a.students.length),
+      .sort((a, b) => b.count - a.count),
     terms: [...terms.entries()]
       .map(([term, t]) => ({ term, stumbled: t.stumbled.size, resolved: t.resolved.size }))
       .sort((a, b) => b.stumbled - a.stumbled || a.term.localeCompare(b.term)),
-    mass_errors: massErrorsOf(attempts).map((m) => {
+    mass_errors: massErrorsOf(
+      attempts.filter((a) => !startedBefore.has(`${a.user_id}|${stepKey(a)}`)),
+      (r) => wrongPartsOf(stepOf(lessons, r.lesson_id, r.step_id), r.answer),
+    ).map((m) => {
       const step = stepOf(lessons, m.lesson_id, m.step_id);
       const part: AnswerPart = { part: m.part, value: m.value };
       return { ...m, lesson: lessons.get(m.lesson_id)?.title ?? '', step: step?.title ?? m.step_id, answer: answerText(step, part), feedback: mistakeFeedback(step, part) };
     }),
-    help_new,
+    help_requests,
     empty: false,
   };
 
@@ -371,12 +437,14 @@ export async function buildReport(
     const border = period.to.getTime() - INACTIVE_DAYS * DAY_MS;
     const inactive = last
       .filter((r) => students.has(r.user_id) && (!r.last_at || new Date(r.last_at).getTime() < border))
-      .map((r) => ({ ...student(r.user_id), last_at: r.last_at ? new Date(r.last_at).toISOString() : null }));
+      .map((r) => ({ id: r.user_id, last_at: r.last_at ? new Date(r.last_at).toISOString() : null }));
+    const n = named(inactive);
     report.inactive = {
       days: INACTIVE_DAYS,
       count: inactive.length,
-      never: inactive.filter((s) => s.last_at === null).length,
-      students: inactive.sort((a, b) => (a.last_at ?? '').localeCompare(b.last_at ?? '')),
+      never: inactive.filter((x) => x.last_at === null).length,
+      hidden: n.hidden,
+      students: n.students.sort((a, b) => (a.last_at ?? '').localeCompare(b.last_at ?? '')),
     };
     report.terms_unresolved = [...terms.entries()]
       .map(([term, t]) => ({ term, students: [...t.stumbled].filter((u) => !t.resolved.has(u)).length }))
@@ -388,7 +456,7 @@ export async function buildReport(
     report.active.count === 0 &&
     report.stuck.length === 0 &&
     report.terms.length === 0 &&
-    report.help_new === 0 &&
+    report.help_requests === 0 &&
     !(report.inactive && report.inactive.count > 0);
   return report;
 }
