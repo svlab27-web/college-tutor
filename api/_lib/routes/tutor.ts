@@ -17,7 +17,7 @@ import { piiReason, PII_BLOCK_MESSAGE, PII_HIDDEN_MESSAGE, redactPii } from '../
 import { loadPiiDict } from '../piiDict';
 import { hitLimits, TUTOR_LIMITS } from '../rateLimit';
 import { readJson } from '../session';
-import { tutorAllowed } from '../tutorAccess';
+import { tutorAllowed, tutorMode } from '../tutorAccess';
 import {
   buildMessages,
   crisisText,
@@ -175,6 +175,12 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
     materialRef: `${row.subject_id}/${row.slug}:${step.id}${caseId ? `#${caseId}` : ''}`,
     runId,
   };
+
+  // Выключатель — и здесь (ревью Эльвиры 02.12, п. 5): любой путь в ИИ его уважает. Прогон проверки ИИ
+  // (runId, педагог не в группе) — только экстренное off; студент — как в postTutor.
+  if (runId ? tutorMode() === 'off' : !(await tutorAllowed(sql, userId))) {
+    throw new HttpError(403, 'tutor_off', 'Тьютор пока не включён для вашей группы. Пользуйтесь подсказками урока.');
+  }
 
   // Дистресс — ПЕРВЫМ (ревью Эльвиры 02.12, п. 1): раньше его проверяли после лимита, блока личных данных и
   // предела обменов, и «Меня зовут Иванов, я больше не хочу жить» получало «Уберите личные данные». Теперь — сразу

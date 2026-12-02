@@ -9,6 +9,7 @@ import { closeDb, db } from '../api/_lib/db';
 import { resetPiiDict } from '../api/_lib/piiDict';
 import { CONSENT_DOC_VERSION } from '../api/_lib/profile';
 import { route } from '../api/_lib/router';
+import { tutorExchange } from '../api/_lib/routes/tutor';
 
 const url = process.env.TEST_DATABASE_URL;
 const BOT_TOKEN = '123456789:TEST_ONLY_not_a_real_token';
@@ -343,6 +344,41 @@ test('выключатель: TUTOR_ACCESS=off — никому; =all — все
   } finally {
     delete process.env.TUTOR_ACCESS;
   }
+});
+
+test('ревью Эльвиры 02.12, п. 8: опечатка в TUTOR_ACCESS — тьютор выключен, а не «группы»', opts, async () => {
+  const inGroup = await student();
+  try {
+    for (const v of ['grups', 'on', 'true', '1']) {
+      process.env.TUTOR_ACCESS = v;
+      const r = await ask(inGroup.tg, { question: 'почему?' });
+      assert.equal(r.body.error, 'tutor_off', v);
+    }
+    process.env.TUTOR_ACCESS = ' Groups ';
+    assert.equal((await ask(inGroup.tg, { question: 'почему?' })).status, 200, 'регистр и пробелы — не опечатка');
+  } finally {
+    delete process.env.TUTOR_ACCESS;
+  }
+  assert.equal(sent.length, 1);
+});
+
+test('ревью Эльвиры 02.12, п. 9: педагог в группе с тьютором (role = teacher) тьютор не получает', opts, async () => {
+  const t = await student({ group: false });
+  await db()`insert into group_members (group_id, user_id, role) values (${groupId}, ${t.id}, 'teacher')`;
+  const r = await ask(t.tg, { question: 'почему?' });
+  assert.equal(r.status, 403);
+  assert.equal(r.body.error, 'tutor_off');
+  assert.equal(sent.length, 0);
+});
+
+test('ревью Эльвиры 02.12, п. 5: tutorExchange сам проверяет выключатель (не только postTutor)', opts, async () => {
+  const s = await student({ group: false });
+  const [row] = await db()<any[]>`select id, subject_id, slug, title, is_published, content from lessons where id = ${lessonId}`;
+  await assert.rejects(
+    tutorExchange(db(), { userId: s.id, row, content: row.content, step: row.content.steps[0], mode: 'chat', requestId: randomUUID(), language: 'ru', hintsUsed: 0, question: 'почему?', terms: [] }),
+    (e: any) => e?.status === 403 && e?.code === 'tutor_off',
+  );
+  assert.equal(sent.length, 0);
 });
 
 test('урок отдаёт tutor: true только когда тьютор включён студенту', opts, async () => {
