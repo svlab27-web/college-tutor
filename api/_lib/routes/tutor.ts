@@ -78,9 +78,9 @@ export async function postTutor(req: Request): Promise<Response> {
   }
 
   const mode = body.mode as Mode;
-  if (!MODES.includes(mode)) throw new HttpError(400, 'bad_request', 'Обновите приложение и попробуйте ещё раз.');
+  if (!MODES.includes(mode)) throw new HttpError(400, 'bad_request', 'Обнови приложение и попробуй ещё раз.');
   if (typeof body.request_id !== 'string' || !UUID.test(body.request_id)) {
-    throw new HttpError(400, 'bad_request', 'Обновите приложение и попробуйте ещё раз.');
+    throw new HttpError(400, 'bad_request', 'Обнови приложение и попробуй ещё раз.');
   }
   const requestId = body.request_id;
   const row = await requireLesson(sql, v, lang, body.lesson_id);
@@ -101,7 +101,7 @@ export async function postTutor(req: Request): Promise<Response> {
   const [prev] = await sql<{ answer: string | null; status: string; reply_kind: string | null; lesson_id: string; step_id: string }[]>`
     select answer, status, reply_kind, lesson_id, step_id from ai_messages where user_id = ${userId} and request_id = ${requestId}`;
   if (prev) {
-    if (prev.lesson_id !== row.id || prev.step_id !== step.id) throw new HttpError(409, 'request_reused', 'Обновите приложение и попробуйте ещё раз.');
+    if (prev.lesson_id !== row.id || prev.step_id !== step.id) throw new HttpError(409, 'request_reused', 'Обнови приложение и попробуй ещё раз.');
     if (prev.status === 'refused' && prev.reply_kind === 'crisis') return json(200, { reply: prev.answer ?? '', kind: 'crisis', source: 'crisis', repeated: true });
     const source: Source = prev.status === 'ok' ? 'ai' : prev.status === 'blocked' ? 'blocked' : 'fallback';
     // answer — то, что студент уже видел; у 'limit' его нет — подсказка урока, как в первый раз
