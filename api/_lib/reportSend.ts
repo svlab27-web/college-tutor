@@ -287,6 +287,8 @@ export async function runReports(
              set status = ${out.status}, error = ${out.code ?? null}, attempts = attempts + 1,
                  sent_at = ${out.status === 'sent' ? new Date(clock()) : null}
            where id = ${row.id}`;
+        // Telegram ответил «писать нельзя» — права больше нет: кабинет покажет «Подключить» (PR 4)
+        if (out.status === 'blocked') await tx`update users set bot_write_at = null where id = ${row.staff_id}`;
         return out;
       });
     } catch (e) {

@@ -7,6 +7,7 @@ import { db } from '../db';
 import { HttpError, json } from '../http';
 import { kzDate } from '../profile';
 import { buildReport, dueReport, periodOf, type ReportKind } from '../report';
+import { reportsMode } from '../reportSend';
 import { requireIdentity } from '../session';
 import { requireGroup, requireStaff, staffGroups } from '../staff';
 
@@ -52,18 +53,22 @@ function dateDaysAgo(days: number): string {
 }
 
 // GET  /api/teacher/telegram — подключены ли отчёты в Telegram (docs/teacher-report.md, разд. 5, «Бот должен иметь право писать»).
-//   needed    — есть назначение педагогом (методисту и куратору сводку в Telegram не шлём);
-//   connected — бот получил право писать (users.bot_write_at) и после этого Telegram не ответил 403.
+//   needed    — отчёт этому сотруднику сейчас положен: то же условие, что бронь в runReports (REPORTS_ACCESS не off,
+//               назначение педагогом с предметом, отчёты группы включены или all, reports_on). Методисту и куратору — нет;
+//               пока отчёты не включены — плашки нет, чтобы не обещать «приходят» впустую;
+//   connected — бот может писать: users.bot_write_at (ответ 403 при отправке его сбрасывает, reportSend.ts).
 // POST /api/teacher/telegram — педагог разрешил боту писать (Telegram.WebApp.requestWriteAccess → true).
 //   Проверить это на сервере нельзя; если разрешения на деле нет — следующая отправка получит 403 и снова «не подключены».
 
 async function telegramStatus(sql: ReturnType<typeof db>, staffId: string) {
+  const mode = reportsMode();
+  const all = mode === 'all';
   const [r] = await sql<{ needed: boolean; connected: boolean }[]>`
-    select exists (select 1 from staff_assignments a
-                    where a.user_id = u.id and a.role = 'teacher' and a.subject_id is not null) as needed,
-           (u.bot_write_at is not null and not exists (
-              select 1 from report_deliveries d
-               where d.staff_id = u.id and d.status = 'blocked' and d.created_at > u.bot_write_at)) as connected
+    select (${mode !== 'off'} and exists (
+              select 1 from staff_assignments a join groups g on g.id = a.group_id
+               where a.user_id = u.id and a.role = 'teacher' and a.subject_id is not null and a.reports_on
+                 and (${all} or g.reports_enabled))) as needed,
+           (u.bot_write_at is not null) as connected
       from users u where u.id = ${staffId}`;
   return { needed: r.needed, connected: r.connected };
 }

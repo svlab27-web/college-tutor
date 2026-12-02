@@ -440,7 +440,7 @@ const ddmm=d=>d.slice(8,10)+'.'+d.slice(5,7);
 const REP={gid:null,subj:null,period:'day',date:null,data:{},tg:null,asked:false,open:false};
 // Кнопка «Открыть отчёт» из Telegram: ?view=report&period=day|week&date=YYYY-MM-DD
 (function(){const q=new URLSearchParams(location.search);if(q.get('view')!=='report')return;REP.open=true;
-  if(q.get('period')==='week')REP.period='week';if(/^\d{4}-\d{2}-\d{2}$/.test(q.get('date')||''))REP.date=q.get('date')})();
+  if(q.get('period')==='week')REP.period='week';const d=q.get('date')||'';if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d)REP.date=d})();
 const repAll=()=>!!(LIVE&&(LIVE.admin||LIVE.methodist));
 const repGroups=()=>LIVE?LIVE.groups.filter(g=>repAll()||(g.subjects||[]).length):[];
 const repSubjects=g=>{const all=LIVE.subjects||[];const ids=repAll()?all.map(s=>s.id):(g&&g.subjects)||[];return ids.map(id=>({id,title:(all.find(s=>s.id===id)||{}).title||T.subjects[id]||id}))};
@@ -450,9 +450,14 @@ function repFix(){const gs=repGroups();if(!gs.find(g=>g.id===REP.gid))REP.gid=(g
 const repKey=()=>[REP.gid,REP.subj,REP.period,REP.date].join('|');
 function loadReport(){const k=repKey();REP.data[k]='loading';
   api('GET','/teacher/report?'+new URLSearchParams({group_id:REP.gid,subject_id:REP.subj,period:REP.period,date:REP.date}))
-  .then(r=>{REP.data[k]=r;if(tab==='report')render()}).catch(e=>{REP.data[k]='error';if(tab==='report'){render();toast(e.message||T.errGeneric)}})}
-// При первом открытии вкладки: не подключены — сразу просим разрешение (docs/teacher-report.md, разд. 5)
-function loadTg(){REP.tg='loading';api('GET','/teacher/telegram').then(r=>{REP.tg=r;if(r.needed&&!r.connected&&!REP.asked){REP.asked=true;askWrite(true)}if(tab==='report')render()}).catch(()=>{REP.tg='error'})}
+  .then(r=>{REP.data[k]={at:Date.now(),r};if(tab==='report')render()}).catch(e=>{
+    if(e.status===400&&REP.date){delete REP.data[k];REP.date=null;REP.period='day';if(tab==='report'){render();toast(e.message||T.errGeneric)}return}
+    REP.data[k]='error';if(tab==='report'){render();toast(e.message||T.errGeneric)}})}
+// При первом открытии вкладки на этом устройстве: не подключены — сразу просим разрешение (docs/teacher-report.md, разд. 5);
+// после «Не разрешать» сами не переспрашиваем — только кнопкой «Подключить»
+const WA_KEY='my-college-write-asked';
+function loadTg(){REP.tg='loading';api('GET','/teacher/telegram').then(r=>{REP.tg=r;let was=null;try{was=localStorage.getItem(WA_KEY)}catch(e){}
+  if(r.needed&&!r.connected&&!REP.asked&&!was){REP.asked=true;try{localStorage.setItem(WA_KEY,'1')}catch(e){}askWrite(true)}if(tab==='report')render()}).catch(()=>{REP.tg='error'})}
 // Telegram покажет окно «Разрешить боту писать»; если уже разрешено — сразу true без окна
 function askWrite(auto){if(!inTg||!tg.requestWriteAccess||!tg.isVersionAtLeast('6.9')){if(!auto)toast(RT.tgOld);return}
   try{tg.requestWriteAccess(ok=>{if(!ok){if(!auto)toast(RT.tgNo);return}
@@ -470,8 +475,10 @@ function report(){
     <div><label class="f" for="rper">&nbsp;</label><select class="i" id="rper"><option value="day" ${REP.period==='day'?'selected':''}>${RT.day}</option><option value="week" ${REP.period==='week'?'selected':''}>${RT.week}</option></select></div>
     <div><label class="f" for="rdate">${RT.date}</label><input class="i" type="date" id="rdate" value="${esc(REP.date)}" max="${kzToday()}"></div></div></div>
   <p><span class="tag t-ok">● ${T.live}</span></p>`;
-  const R=REP.data[repKey()];
+  let R=REP.data[repKey()];
+  if(R&&R.at&&Date.now()-R.at>5*6e4){delete REP.data[repKey()];R=undefined}
   if(R===undefined)loadReport();
+  if(R&&R.r)R=R.r;
   if(R==='error')return head+`<div class="card"><p class="muted">${T.errGeneric}</p><button class="btn secondary" data-act="rretry">${TP.retry}</button></div>`;
   if(!R||R==='loading')return head+`<div class="card muted">${TP.loading}</div>`;
   const per=R.period.kind==='week'?RT.periodWeek(ddmm(R.period.start),ddmm(shiftDate(R.period.start,6))):RT.periodDay(ddmm(R.period.start));

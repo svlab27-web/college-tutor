@@ -128,6 +128,8 @@ test('первый запуск: одно сообщение на педагог
   assert.deepEqual([by('t3')?.status, by('t3')?.error], ['skipped', 'no_write_access']);
   assert.deepEqual([by('t4')?.status, by('t4')?.error], ['skipped', 'reports_off']);
   assert.deepEqual([by('t5')?.status, by('t5')?.error], ['blocked', '403']);
+  const [t5] = await db()<{ at: Date | null }[]>`select bot_write_at as at from users where id = ${staff.t5.id}`;
+  assert.equal(t5.at, null); // 403 — бот писать не может: в кабинете снова «Подключить»
   assert.deepEqual([by('t6')?.status, by('t6')?.error, by('t6')?.attempts], ['failed', '429', 1]);
   assert.equal(tg.to('t3').length + tg.to('t4').length, 0);
 });
