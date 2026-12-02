@@ -230,6 +230,20 @@ test('до конца бюджета меньше таймаута отправ�
   assert.deepEqual([t9?.status, t9?.attempts], ['failed', 1]);
 });
 
+test('«Подключить» во время отправки, которая получила 403, — свежее разрешение не затирается', opts, async () => {
+  await newTeacher('t11');
+  const send: Sender = async (msg) => {
+    if (msg.chat_id !== staff.t11.tg) return { ok: true };
+    // Педагог нажал «Подключить», пока бот отправлял (отдельное соединение — как POST /api/teacher/telegram)
+    await db()`update users set bot_write_at = clock_timestamp() where id = ${staff.t11.id}`;
+    return { ok: false, permanent: true, code: '403' };
+  };
+  await runReports(db(), { now: NOW, send, deadline: far() });
+  assert.equal((await rows()).by('t11')?.status, 'blocked');
+  const [u] = await db()<{ at: Date | null }[]>`select bot_write_at as at from users where id = ${staff.t11.id}`;
+  assert.ok(u.at); // разрешение новее начала отправки — остаётся «подключены»
+});
+
 test('GET /api/cron/reports: без секрета и с чужим — 401; off — ничего не делает', opts, async () => {
   process.env.CRON_SECRET = 'cron-TEST_ONLY-secret';
   const call = (auth?: string) =>

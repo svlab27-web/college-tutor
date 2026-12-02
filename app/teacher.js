@@ -437,10 +437,10 @@ const RT={ru:{tab:'Отчёт',title:'Отчёт по группе',sub:'Тол�
 const kzToday=()=>new Date(Date.now()+5*36e5).toISOString().slice(0,10); // Казахстан — UTC+5
 const shiftDate=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
 const ddmm=d=>d.slice(8,10)+'.'+d.slice(5,7);
-const REP={gid:null,subj:null,period:'day',date:null,data:{},tg:null,asked:false,open:false};
+const REP={gid:null,subj:null,period:'day',date:null,data:{},tg:null,asked:false,open:false,dateReset:false};
 // Кнопка «Открыть отчёт» из Telegram: ?view=report&period=day|week&date=YYYY-MM-DD
 (function(){const q=new URLSearchParams(location.search);if(q.get('view')!=='report')return;REP.open=true;
-  if(q.get('period')==='week')REP.period='week';const d=q.get('date')||'';if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d)REP.date=d})();
+  if(q.get('period')==='week')REP.period='week';const d=q.get('date')||'';if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d&&d<=kzToday())REP.date=d})();
 const repAll=()=>!!(LIVE&&(LIVE.admin||LIVE.methodist));
 const repGroups=()=>LIVE?LIVE.groups.filter(g=>repAll()||(g.subjects||[]).length):[];
 const repSubjects=g=>{const all=LIVE.subjects||[];const ids=repAll()?all.map(s=>s.id):(g&&g.subjects)||[];return ids.map(id=>({id,title:(all.find(s=>s.id===id)||{}).title||T.subjects[id]||id}))};
@@ -451,7 +451,7 @@ const repKey=()=>[REP.gid,REP.subj,REP.period,REP.date].join('|');
 function loadReport(){const k=repKey();REP.data[k]='loading';
   api('GET','/teacher/report?'+new URLSearchParams({group_id:REP.gid,subject_id:REP.subj,period:REP.period,date:REP.date}))
   .then(r=>{REP.data[k]={at:Date.now(),r};if(tab==='report')render()}).catch(e=>{
-    if(e.status===400&&REP.date){delete REP.data[k];REP.date=null;REP.period='day';if(tab==='report'){render();toast(e.message||T.errGeneric)}return}
+    if(e.status===400&&e.body&&e.body.error==='bad_date'&&!REP.dateReset){REP.dateReset=true;delete REP.data[k];REP.date=null;REP.period='day';if(tab==='report'){render();toast(e.message||T.errGeneric)}return}
     REP.data[k]='error';if(tab==='report'){render();toast(e.message||T.errGeneric)}})}
 // При первом открытии вкладки на этом устройстве: не подключены — сразу просим разрешение (docs/teacher-report.md, разд. 5);
 // после «Не разрешать» сами не переспрашиваем — только кнопкой «Подключить»
