@@ -464,7 +464,7 @@ function report(){
   const g=gs.find(x=>x.id===REP.gid);
   const tgCard=REP.tg&&REP.tg.needed?`<div class="card">${REP.tg.connected?`<span class="muted">${RT.tgOn}</span>`:`<div class="row"><div class="grow"><b>${RT.tgOff}</b><div class="muted">${RT.tgSub}</div></div><button class="btn primary" data-act="rtg">${RT.tgBtn}</button></div>`}</div>`:'';
   const head=`<h1>${RT.title}</h1><p class="sub">${RT.sub}</p>${tgCard}
-  <div class="card"><div class="form" style="grid-template-columns:2fr 1.4fr 1fr 1fr">
+  <div class="card"><div class="form rform">
     <div><label class="f" for="rgrp">${T.group}</label><select class="i" id="rgrp">${gs.map(x=>`<option value="${esc(x.id)}" ${x.id===REP.gid?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div>
     <div><label class="f" for="rsubj">${RT.subject}</label><select class="i" id="rsubj">${repSubjects(g).map(s=>`<option value="${esc(s.id)}" ${s.id===REP.subj?'selected':''}>${esc(s.title)}</option>`).join('')}</select></div>
     <div><label class="f" for="rper">&nbsp;</label><select class="i" id="rper"><option value="day" ${REP.period==='day'?'selected':''}>${RT.day}</option><option value="week" ${REP.period==='week'?'selected':''}>${RT.week}</option></select></div>
