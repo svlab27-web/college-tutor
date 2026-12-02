@@ -50,3 +50,35 @@ export async function getTeacherReport(req: Request): Promise<Response> {
 function dateDaysAgo(days: number): string {
   return kzDate(new Date(Date.now() - days * 86_400_000));
 }
+
+// GET  /api/teacher/telegram — подключены ли отчёты в Telegram (docs/teacher-report.md, разд. 5, «Бот должен иметь право писать»).
+//   needed    — есть назначение педагогом (методисту и куратору сводку в Telegram не шлём);
+//   connected — бот получил право писать (users.bot_write_at) и после этого Telegram не ответил 403.
+// POST /api/teacher/telegram — педагог разрешил боту писать (Telegram.WebApp.requestWriteAccess → true).
+//   Проверить это на сервере нельзя; если разрешения на деле нет — следующая отправка получит 403 и снова «не подключены».
+
+async function telegramStatus(sql: ReturnType<typeof db>, staffId: string) {
+  const [r] = await sql<{ needed: boolean; connected: boolean }[]>`
+    select exists (select 1 from staff_assignments a
+                    where a.user_id = u.id and a.role = 'teacher' and a.subject_id is not null) as needed,
+           (u.bot_write_at is not null and not exists (
+              select 1 from report_deliveries d
+               where d.staff_id = u.id and d.status = 'blocked' and d.created_at > u.bot_write_at)) as connected
+      from users u where u.id = ${staffId}`;
+  return { needed: r.needed, connected: r.connected };
+}
+
+export async function getTeacherTelegram(req: Request): Promise<Response> {
+  const identity = requireIdentity(req);
+  const sql = db();
+  const staff = await requireStaff(sql, identity.telegramUserId);
+  return json(200, await telegramStatus(sql, staff.id));
+}
+
+export async function postTeacherTelegram(req: Request): Promise<Response> {
+  const identity = requireIdentity(req);
+  const sql = db();
+  const staff = await requireStaff(sql, identity.telegramUserId);
+  await sql`update users set bot_write_at = now() where id = ${staff.id}`;
+  return json(200, await telegramStatus(sql, staff.id));
+}

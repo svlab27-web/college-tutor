@@ -10,7 +10,8 @@
   const q=new URLSearchParams(location.search);
   const get=()=>{try{return localStorage.getItem(KEY)}catch(e){return null}};
   const set=v=>{try{v?localStorage.setItem(KEY,v):localStorage.removeItem(KEY)}catch(e){}};
-  const toTeacher=()=>location.replace('teacher.html'+location.hash);
+  // ?view=report&period&date — кнопка «Открыть отчёт» из Telegram (docs/teacher-report.md, разд. 4); role и choose кабинету не нужны
+  const toTeacher=()=>{const p=new URLSearchParams(location.search);p.delete('role');p.delete('choose');const qs=p.toString();location.replace('teacher.html'+(qs?'?'+qs:'')+location.hash)};
 
   const inTg=!!(tg&&tg.initData);
   if(inTg&&window.MeReady&&!q.has('choose')){

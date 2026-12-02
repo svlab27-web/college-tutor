@@ -1,0 +1,81 @@
+// Вкладка «Отчёт» и «Подключить» (docs/teacher-report.md, разд. 5): GET/POST /api/teacher/telegram, предметы в /api/curator/groups.
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { signInitData } from '../api/_lib/auth';
+import { closeDb, db } from '../api/_lib/db';
+import { route } from '../api/_lib/router';
+
+const url = process.env.TEST_DATABASE_URL;
+const opts = { skip: url ? false : 'нет TEST_DATABASE_URL' };
+const BOT_TOKEN = '123456789:TEST_ONLY_not_a_real_token';
+const run = Date.now().toString(36);
+let nextTg = 7_300_000_000_000 + Math.floor(Math.random() * 1e9) * 1000;
+
+let groupId = '';
+const who: Record<string, { id: string; tg: number }> = {};
+
+before(async () => {
+  if (!url) return;
+  process.env.DATABASE_URL = url;
+  process.env.BOT_TOKEN = BOT_TOKEN;
+  const sql = db();
+  [{ id: groupId }] = await sql<{ id: string }[]>`insert into groups (title) values (${'Отчёт-вкладка ' + run}) returning id`;
+  const user = async (k: string, role: 'teacher' | 'student') => {
+    const tg = ++nextTg;
+    const [{ id }] = await sql<{ id: string }[]>`
+      insert into users (full_name, full_name_source, birth_year, role, telegram_user_id)
+      values (${`${k} ${run}`}, 'roster', 1990, ${role}, ${tg}) returning id`;
+    who[k] = { id, tg };
+    return id;
+  };
+  await sql`insert into staff_assignments (user_id, group_id, role, subject_id) values (${await user('teacher', 'teacher')}, ${groupId}, 'teacher', 'python')`;
+  await sql`insert into staff_assignments (user_id, group_id, role) values (${await user('curator', 'teacher')}, ${groupId}, 'curator')`;
+  await sql`insert into staff_roles (user_id, role) values (${await user('methodist', 'teacher')}, 'methodist')`;
+  await user('student', 'student');
+});
+
+after(async () => {
+  if (url) await closeDb();
+});
+
+function initData(telegramId: number) {
+  const f = { auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: telegramId, first_name: 'Т' }) };
+  return new URLSearchParams({ ...f, hash: signInitData(f, BOT_TOKEN) }).toString();
+}
+async function call(method: string, path: string, k: string) {
+  const res = await route(new Request(`http://localhost${path}`, { method, headers: { 'x-telegram-init-data': initData(who[k].tg) } }));
+  return { status: res.status, body: (await res.json()) as any };
+}
+
+test('педагог: не подключён → «Подключить» записывает bot_write_at → подключён', opts, async () => {
+  assert.deepEqual((await call('GET', '/api/teacher/telegram', 'teacher')).body, { needed: true, connected: false });
+  const r = await call('POST', '/api/teacher/telegram', 'teacher');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { needed: true, connected: true });
+  const [u] = await db()<{ at: Date | null }[]>`select bot_write_at as at from users where id = ${who.teacher.id}`;
+  assert.ok(u.at);
+});
+
+test('Telegram ответил 403 после подключения — снова «не подключены»; повторное «Подключить» — подключены', opts, async () => {
+  const sql = db();
+  await sql`insert into report_deliveries (staff_id, kind, period_start, status, attempts, error, created_at)
+            values (${who.teacher.id}, 'day', '2026-11-30', 'blocked', 1, '403', now() + interval '1 second')`;
+  assert.deepEqual((await call('GET', '/api/teacher/telegram', 'teacher')).body, { needed: true, connected: false });
+  await sql`update users set bot_write_at = now() + interval '2 seconds' where id = ${who.teacher.id}`; // как POST, но позже брони
+  assert.deepEqual((await call('GET', '/api/teacher/telegram', 'teacher')).body, { needed: true, connected: true });
+});
+
+test('куратор и методист без назначения педагогом — Telegram не нужен; студент — 403', opts, async () => {
+  assert.equal((await call('GET', '/api/teacher/telegram', 'curator')).body.needed, false);
+  assert.equal((await call('GET', '/api/teacher/telegram', 'methodist')).body.needed, false);
+  assert.equal((await call('GET', '/api/teacher/telegram', 'student')).status, 403);
+  assert.equal((await call('POST', '/api/teacher/telegram', 'student')).status, 403);
+});
+
+test('/api/curator/groups отдаёт предметы колледжа с названиями (для выбора на вкладке «Отчёт»)', opts, async () => {
+  const r = await call('GET', '/api/curator/groups', 'teacher');
+  assert.equal(r.status, 200);
+  const g = r.body.groups.find((x: { id: string }) => x.id === groupId);
+  assert.deepEqual(g.subjects, ['python']);
+  assert.ok(r.body.subjects.some((s: { id: string; title: string }) => s.id === 'python' && s.title));
+});

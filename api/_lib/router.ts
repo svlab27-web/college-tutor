@@ -37,7 +37,7 @@ import { postHelp } from './routes/help';
 import { getLesson, getLessons, postAnswer } from './routes/lessons';
 import { getMe, postMe } from './routes/me';
 import { getCuratorProgress } from './routes/progress';
-import { getTeacherReport } from './routes/report';
+import { getTeacherReport, getTeacherTelegram, postTeacherTelegram } from './routes/report';
 import { postTutor } from './routes/tutor';
 import { getAiCasesRun, patchAiCaseReview, postAiCasesRun } from './routes/aiCases';
 
@@ -54,6 +54,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/curator/students/bulk': { POST: postCuratorStudentsBulk },
   '/api/curator/progress': { GET: getCuratorProgress },
   '/api/teacher/report': { GET: getTeacherReport },
+  '/api/teacher/telegram': { GET: getTeacherTelegram, POST: postTeacherTelegram },
   '/api/curator/help': { GET: getCuratorHelp },
   '/api/lessons': { GET: getLessons },
   '/api/answer': { POST: postAnswer },
