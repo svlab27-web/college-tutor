@@ -15,5 +15,15 @@
       "maxDuration": 60,
       "includeFiles": "tests/ai-cases/**"
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/reports",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/cron/reports",
+      "schedule": "30 2 * * *"
+    }
+  ]
 }

@@ -19,6 +19,7 @@ import {
 } from './routes/admin';
 import { postBot } from './routes/bot';
 import { postConsent } from './routes/consent';
+import { getCronReports } from './routes/cron';
 import {
   deleteCuratorParental,
   getCuratorGroups,
@@ -54,6 +55,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/curator/students/bulk': { POST: postCuratorStudentsBulk },
   '/api/curator/progress': { GET: getCuratorProgress },
   '/api/teacher/report': { GET: getTeacherReport },
+  '/api/cron/reports': { GET: getCronReports },
   '/api/curator/help': { GET: getCuratorHelp },
   '/api/lessons': { GET: getLessons },
   '/api/answer': { POST: postAnswer },
