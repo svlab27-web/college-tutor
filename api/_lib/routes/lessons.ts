@@ -28,6 +28,7 @@ import {
 } from '../lessons';
 import { CONSENT_DOC_VERSION, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
+import { tutorAllowed } from '../tutorAccess';
 import { consentFlags, findUser, type UserRow } from '../users';
 
 type Sql = postgres.Sql | postgres.TransactionSql;
@@ -247,7 +248,17 @@ export async function getLesson(req: Request): Promise<Response> {
        order by step_id, created_at desc`;
     for (const r of rows) lastAttempts[r.step_id] = { attempt_id: r.id, correct: r.is_correct };
   }
-  return json(200, { can_save_progress: v.canSave, lesson, progress, last_attempts: lastAttempts });
+  // tutor — показывать ли кнопки ИИ-тьютора: согласия есть и тьютор включён для группы студента (009)
+  // Ошибка выключателя (например, api/ выложен раньше миграции 009) не ломает урок — только прячет тьютора
+  let tutor = false;
+  if (v.user && v.canSave) {
+    try {
+      tutor = await tutorAllowed(sql, v.user.id);
+    } catch (e) {
+      console.error('tutorAllowed', (e as Error)?.message);
+    }
+  }
+  return json(200, { can_save_progress: v.canSave, tutor, lesson, progress, last_attempts: lastAttempts });
 }
 
 export async function postAnswer(req: Request): Promise<Response> {

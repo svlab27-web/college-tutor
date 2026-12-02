@@ -67,7 +67,7 @@ erDiagram
 | `subjects` | Предметы пилота | `id` = `python` / `math` |
 | `lessons` | Урок целиком из `content/*.json` на основном языке | `subject_id`, `slug`, `version`, `language` (003, по умолчанию `ru`), `content` (jsonb), `is_published`, `approved_by` |
 | `lesson_translations` | Урок на другом языке — из `*.kk.json` (003) | `(lesson_id, language)`, `content` (jsonb), `status` = `draft` / `review` / `approved`, `approved_by` |
-| `groups` | Учебные группы | `title`, `language` (`ru` / `kk`) |
+| `groups` | Учебные группы | `title`, `language` (`ru` / `kk`), `tutor_enabled` — включён ли ИИ-тьютор группе (009) |
 | `users` | Студенты и преподаватели; куратор создаёт заранее, Telegram привязывается при первом входе (004) | `telegram_user_id` (уникальный, пусто до первого входа), `role`, `full_name` + `full_name_source`, `birth_date` (004, если колледж даёт) / `birth_year`, `delete_after`, `ui_language` (003), `disabled_at` — уволенный сотрудник (007), настройки напоминаний |
 | `group_members` | Кто в какой группе и в какой роли | `(group_id, user_id)`, `role` = `student` / `teacher`, `invite_token` — по какой ссылке вступил (004) |
 | `invites` | Личная одноразовая ссылка студента или сотрудника (004; `staff` — 007) | `token` = `start_param`, `user_id` — чья ссылка, `group_id`, `role`, `expires_at`, `revoked_at`, `created_by`, `used_by` / `used_at` |
@@ -154,7 +154,7 @@ Telegram без личной ссылки → демо, в базу ничего
 
 ## 6. Миграции
 
-- Имя: `NNN_кратко.sql` — следующая свободная: `009_…sql`.
+- Имя: `NNN_кратко.sql` — следующая свободная: `010_…sql`.
 - **Применённую миграцию не меняем** — только новая сверху.
 - Применяем: SQL Editor в Supabase → затем `NOTIFY pgrst, 'reload schema';`.
   Позже можно перейти на Supabase CLI (`supabase db push`).
@@ -175,6 +175,7 @@ Telegram без личной ссылки → демо, в базу ничего
 | `006_curator.sql` | Под кабинет куратора (#9): одно действующее согласие родителя на студента (`consents_one_parental`), индексы `group_members (user_id)`, `help_requests` (открытые студента; группы по статусу и дате), `attempts (lesson_id, created_at)` | #44 | 15.10.2026 · `college-tutor` |
 | `007_staff.sql` | Вход сотрудников по личной ссылке и роли (#63): `invites.role = 'staff'` (без группы, ≤ 48 ч), `users.disabled_at`, `staff_roles` (методист, администратор колледжа; последнего администратора не убрать — `staff_keep_admin`), `staff_assignments` (педагог с предметом / куратор), перенос `group_members.role = 'teacher'` в кураторы и `users.role = 'admin'` в `staff_roles`; основа этапа А: `topics`, `topic_terms`, `learning_events`, `group_tasks`, `ai_messages.topic_id`. Только добавляет — прежний `api/` с ней работает как раньше; применять до выкладки `api/` из того же PR | #66 | 20.10.2026 · `college-tutor` (перенесён 1 куратор, администраторов 0) |
 | `008_tutor_limits.sql` | Основа ИИ-диалога (`docs/ai-dialog.md`): таблица `rate_limits` (лимиты #58); в `ai_messages` — `mode` += `term`, `status` += `blocked` (фильтр ПД #65), `request_id` (+ уникальный индекс на студента), `run_id` (прогон 100 случаев), `prompt_version`, `ai_raw` (ответ ИИ, не показанный студенту), `reply_kind` (+ индекс по `crisis` — пометка куратору). Только добавляет; применять до выкладки `api/` из #71 | #68 | 01.12.2026 · `college-tutor` (сначала пробно `begin; … rollback;`, проверка: `rate_limits` есть, 5 новых колонок) |
+| `009_tutor_access.sql` | Выключатель ИИ-тьютора: `groups.tutor_enabled` (по умолчанию `false`); режим — `TUTOR_ACCESS` (off / groups / all). Только добавляет; до выкладки `api/` из того же PR — применить и включить тестовую группу (`update groups set tutor_enabled = true where title = 'Тест ИС-00'`), иначе тьютор пропадёт у тестового студента | #76 | — |
 
 `seed.sql` в `college-tutor` не применялся.
 
