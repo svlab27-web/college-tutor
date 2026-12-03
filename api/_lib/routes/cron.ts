@@ -1,5 +1,6 @@
 // GET /api/cron/reports — утренний отчёт педагогам (docs/teacher-report.md, разд. 5).
-// Вызывает Vercel Cron (vercel.json, 07:00 и 08:00 по Казахстану) или системный cron на коробке.
+// Вызывает будильник раз в час: GitHub Actions (.github/workflows/cron.yml, #97), запасной — Vercel Cron (vercel.json,
+// 07:00 и 08:00 по Казахстану), на коробке — системный cron. Отчёт уходит в окно «Когда присылать» сотрудника.
 // Доступ: Authorization: Bearer ${CRON_SECRET} — Vercel подставляет его сам; без него — 401.
 // Ответ — только счётчики (без имён и текстов).
 
