@@ -113,7 +113,7 @@ test('утро: куратор получает одно сообщение — 
   assert.match(tg.to('c1')[1].text, /^⚠️ <b>Тревожный вопрос тьютору<\/b>\n<b>Петров &lt;Ерлан&gt; [^\n]+ — 26\.11 в 08:30\n\n/);
 });
 
-test('своё окно куратора: «днём и ночью» — сразу; 20–22 — ждёт; бот без права писать — skipped; группа без куратора — no_curator', opts, async () => {
+test('своё окно куратора: «днём и ночью» — сразу; 20–22 — ждёт; бот без права писать — ждёт «Подключить»; группа без куратора — no_curator', opts, async () => {
   await curator('c24', 'b');
   await curator('c20', 'b');
   await curator('cnw', 'b', { write: false });
@@ -129,16 +129,24 @@ test('своё окно куратора: «днём и ночью» — сра�
   assert.equal(tg.to('c24').length, 1, 'круглосуточно — ночью тоже');
   assert.equal(tg.to('c20').length, 0);
   assert.equal(tg.to('cnw').length, 0);
-  assert.deepEqual((await alerts('cnw')).map((x) => [x.status, x.error]), [['skipped', 'no_write_access']]);
+  // не подключён — строка не закрывается: ждёт «Подключить» (ревью #88, п. 3)
+  assert.deepEqual((await alerts('cnw')).map((x) => [x.status, x.error, x.attempts]), [['pending', 'no_write_access', 0]]);
+  assert.ok(r.not_connected >= 1);
   assert.deepEqual((await alerts('c20')).map((x) => x.status), ['pending']);
   assert.ok(r.no_curator >= 1);
 
   await runCrisisAlerts(db(), { now: kz('2026-11-26T20:07:00'), send: tg.send, deadline: far() });
   assert.equal(tg.to('c20').length, 1);
   assert.match(tg.to('c20')[0].text, /— 26\.11 в 02:10/);
+
+  // нажал «Подключить» — получает накопленное в следующий запуск
+  await db()`update users set bot_write_at = now() where id = ${who.cnw.id}`;
+  await runCrisisAlerts(db(), { now: kz('2026-11-26T21:07:00'), send: tg.send, deadline: far() });
+  assert.equal(tg.to('cnw').length, 1);
+  assert.deepEqual((await alerts('cnw')).map((x) => x.status), ['sent']);
 });
 
-test('ошибки Telegram: 429 — повтор в следующий запуск; 403 — blocked и «не подключён»; после MAX_ATTEMPTS — не трогаем', opts, async () => {
+test('ошибки Telegram: 429 — повтор в следующий запуск; 403 — «не подключён», строка ждёт переподключения; после MAX_ATTEMPTS — не трогаем', opts, async () => {
   await curator('c429', 'd');
   await curator('c403', 'd');
   await curator('c502', 'd');
@@ -155,10 +163,16 @@ test('ошибки Telegram: 429 — повтор в следующий запу
   }
   assert.deepEqual((await alerts('c429')).map((x) => [x.status, x.attempts]), [['sent', 2]]);
   assert.equal(tg.to('c429').length, 2);
-  assert.deepEqual((await alerts('c403')).map((x) => [x.status, x.error]), [['blocked', '403']]);
-  assert.equal(tg.to('c403').length, 1);
+  // после 403 право писать сброшено: дальше строка ждёт с причиной «нет права» (сначала была 403)
+  assert.deepEqual((await alerts('c403')).map((x) => [x.status, x.error]), [['pending', 'no_write_access']]);
+  assert.equal(tg.to('c403').length, 1, 'после 403 не долбим Telegram — ждём «Подключить»');
   const [u] = await db()<{ at: Date | null }[]>`select bot_write_at as at from users where id = ${who.c403.id}`;
   assert.equal(u.at, null);
+  // неделю не подключался — закрываем (expired)
+  await db()`update crisis_alerts set created_at = ${kz('2026-11-19T10:00:00')} where curator_id = ${who.c403.id}`;
+  const rx = await runCrisisAlerts(db(), { now: kz('2026-11-27T18:07:00'), send: tg.send, deadline: far() });
+  assert.ok(rx.expired >= 1);
+  assert.deepEqual((await alerts('c403')).map((x) => [x.status, x.error]), [['skipped', 'expired']]);
   assert.deepEqual((await alerts('c502')).map((x) => [x.status, x.attempts, x.error]), [['failed', MAX_ATTEMPTS, '502']]);
   assert.equal(tg.to('c502').length, MAX_ATTEMPTS);
 });
@@ -180,4 +194,51 @@ test('два запуска одновременно — одно сообщен
   ]);
   assert.equal(tg.to('cp').length, 1);
   assert.deepEqual((await alerts('cp')).map((x) => x.status), ['sent']);
+});
+
+test('студент в двух группах — каждому куратору своя группа; куратора сняли после брони — ФИО ему не уходит', opts, async () => {
+  for (const g of ['f', 'h']) {
+    [{ id: groups[g] }] = await db()<{ id: string }[]>`insert into groups (title, tutor_enabled) values (${`ИС-${g.toUpperCase()} ${run}`}, true) returning id`;
+  }
+  await curator('cf', 'f');
+  await curator('ch', 'h');
+  await curator('cgone', 'f');
+  await db()`update users set notify_crisis_from = 0, notify_crisis_to = 0 where id in ${db()([who.cf.id, who.ch.id, who.cgone.id])}`;
+  await student('s7', 'f', `Двугрупповой ${run}`);
+  await db()`insert into group_members (group_id, user_id, role) values (${groups.h}, ${who.s7.id}, 'student')`;
+  await crisis('s7', kz('2026-11-29T10:00:00'));
+  const tg = fakeTelegram();
+  // бронь — вне окна, чтобы снять куратора между бронью и отправкой
+  await db()`update users set notify_crisis_from = 20, notify_crisis_to = 21 where id = ${who.cgone.id}`;
+  await runCrisisAlerts(db(), { now: kz('2026-11-29T10:07:00'), send: tg.send, deadline: far() });
+  assert.match(tg.to('cf')[0].text, new RegExp(`\\(ИС-F ${run}\\)`));
+  assert.ok(!tg.to('cf')[0].text.includes(`ИС-H ${run}`), 'чужую группу куратор не видит');
+  assert.match(tg.to('ch')[0].text, new RegExp(`\\(ИС-H ${run}\\)`));
+  assert.deepEqual((await alerts('cgone')).map((x) => x.status), ['pending']);
+  await db()`delete from staff_assignments where user_id = ${who.cgone.id}`;
+  await runCrisisAlerts(db(), { now: kz('2026-11-29T20:07:00'), send: tg.send, deadline: far() });
+  assert.equal(tg.to('cgone').length, 0);
+  assert.deepEqual((await alerts('cgone')).map((x) => [x.status, x.error]), [['skipped', 'not_curator']]);
+});
+
+test('много студентов — несколько сообщений за один запуск: каждый ровно в одном, давние — первыми', opts, async () => {
+  [{ id: groups.m }] = await db()<{ id: string }[]>`insert into groups (title, tutor_enabled) values (${`ИС-M ${run}`}, true) returning id`;
+  await curator('cm', 'm');
+  await db()`update users set notify_crisis_from = 0, notify_crisis_to = 0 where id = ${who.cm.id}`;
+  for (let i = 0; i < 45; i++) {
+    await student(`m${i}`, 'm', `${String(i).padStart(2, '0')} ${'Ф'.repeat(90)} ${run}`);
+    // обратный порядок вставки: порядок в сообщении — по времени обмена, не брони
+    await crisis(`m${i}`, new Date(kz('2026-11-30T10:00:00').getTime() - i * 60_000));
+  }
+  const tg = fakeTelegram();
+  await runCrisisAlerts(db(), { now: kz('2026-11-30T10:07:00'), send: tg.send, deadline: far() });
+  const msgs = tg.to('cm');
+  assert.ok(msgs.length >= 2, String(msgs.length));
+  assert.ok(msgs.every((m) => m.text.length <= 4096));
+  for (let i = 0; i < 45; i++) {
+    const tag = `>${String(i).padStart(2, '0')} Ф`;
+    assert.equal(msgs.filter((m) => m.text.includes(tag)).length, 1, tag);
+  }
+  assert.ok(msgs[0].text.includes('>44 Ф'), 'самый давний — в первом сообщении');
+  assert.ok((await alerts('cm')).every((x) => x.status === 'sent'));
 });

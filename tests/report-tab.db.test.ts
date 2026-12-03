@@ -152,6 +152,7 @@ test('«Когда присылать»: по умолчанию утро 07–0
     report: { from: 7, to: 9, custom: false },
     crisis: { from: 7, to: 9, custom: false },
     default: { from: 7, to: 9 },
+    crisis_default: { from: 7, to: 9 },
   });
   const r = await call('POST', '/api/teacher/notify', 'teacher', { report: { from: 22, to: 6 } });
   assert.equal(r.status, 200);

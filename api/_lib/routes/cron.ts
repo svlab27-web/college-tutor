@@ -22,18 +22,31 @@ export async function getCronReports(req: Request): Promise<Response> {
   if (!sameSecret(token, requireEnv('CRON_SECRET'))) return json(401, { error: 'unauthorized' });
 
   const started = Date.now();
-  const crisis =
-    crisisMode() === 'off'
-      ? { mode: 'off' as const }
-      : await runCrisisAlerts(db(), { now: new Date(started), send: telegramSender(requireEnv('BOT_TOKEN')), deadline: started + CRISIS_BUDGET_MS });
-  // Отчёт выключен — ни базы, ни Telegram для отчёта
-  if (reportsMode() === 'off') return json(200, { mode: 'off', crisis });
-
-  const result = await runReports(db(), {
-    now: new Date(started),
-    send: telegramSender(requireEnv('BOT_TOKEN')),
-    appUrl: env('APP_URL'),
-    deadline: started + BUDGET_MS,
+  const now = new Date(started);
+  const r = await cronRun({
+    crisis: crisisMode() === 'off' ? null : () => runCrisisAlerts(db(), { now, send: telegramSender(requireEnv('BOT_TOKEN')), deadline: started + CRISIS_BUDGET_MS }),
+    // Отчёт выключен — ни базы, ни Telegram для отчёта
+    reports: reportsMode() === 'off' ? null : () => runReports(db(), { now, send: telegramSender(requireEnv('BOT_TOKEN')), appUrl: env('APP_URL'), deadline: started + BUDGET_MS }),
   });
-  return json(200, { ...result, crisis });
+  return json(r.ok ? 200 : 500, r.body);
+}
+
+/**
+ * Тревожные, потом отчёт — независимо друг от друга: сбой одного (нет миграции, база) не отменяет другой.
+ * Был сбой — 500 (будильник в GitHub Actions покраснеет), но что могло уйти — ушло. В ответе только счётчики.
+ */
+export async function cronRun(run: { crisis: (() => Promise<object>) | null; reports: (() => Promise<object>) | null }): Promise<{ ok: boolean; body: object }> {
+  let ok = true;
+  const safe = async (name: string, f: () => Promise<object>) => {
+    try {
+      return await f();
+    } catch (e) {
+      ok = false;
+      console.error(`cron ${name} failed`, e instanceof Error ? e.name : 'error');
+      return { error: 'internal' };
+    }
+  };
+  const crisis = run.crisis ? await safe('crisis', run.crisis) : { mode: 'off' };
+  const reports = run.reports ? await safe('reports', run.reports) : { mode: 'off' };
+  return { ok, body: { ...reports, crisis } };
 }

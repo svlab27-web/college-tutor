@@ -341,7 +341,7 @@ function liveHelp(){
   const sel=`<select class="i" id="lgrp" aria-label="${T.group}">${LIVE.groups.map(x=>`<option value="${x.id}" ${x.id===LIVE.gid?'selected':''}>${esc(x.title)}</option>`).join('')}</select>`;
   if(REP.tg===null)loadTg();
   // #88: куратору группы с тьютором — тревожные вопросы в Telegram (подключить и «Когда присылать»)
-  const cc=REP.tg&&REP.tg.crisis_needed?`<div class="card">${REP.tg.connected?`<span class="muted">${CT.on}</span>${winCard('crisis')}`:`<div class="row"><div class="grow"><b>${CT.off}</b><div class="muted">${CT.sub}</div></div><button class="btn primary" data-act="rtg">${RT.tgBtn}</button></div>`}</div>`:'';
+  const cc=REP.tg&&REP.tg.crisis_needed?`<div class="card">${REP.tg.connected?`<span class="muted">${CT.on}</span>${winCard('crisis')}`:`<div class="row"><div class="grow"><b>${CT.off}</b><div class="muted">${CT.sub}</div>${REP.tg.crisis_waiting?`<div class="muted"><b>${CT.waiting(REP.tg.crisis_waiting)}</b></div>`:''}</div><button class="btn primary" data-act="rtg">${RT.tgBtn}</button></div>`}</div>`:'';
   const head=`<h1>${T.helpTitle}</h1><p class="sub">${TH.sub}</p>${cc}<div class="row" style="margin-bottom:10px"><div class="grow">${sel}</div></div><p><span class="tag t-ok">● ${T.live}</span></p>`;
   const H=LIVE.help[LIVE.gid];
   if(H===undefined)loadHelp(LIVE.gid);
@@ -444,10 +444,10 @@ const RT={ru:{tab:'Отчёт',title:'Отчёт по группе',sub:'Тол�
 // Тревожные вопросы студентов тьютору — куратору в Telegram (#88): карточка на вкладке «Обращения»
 const CT={ru:{on:'✓ Тревожные вопросы студентов тьютору приходят вам в Telegram: имя студента и время, без текста вопроса.',
   off:'Тревожные вопросы не подключены',sub:'Если студент напишет тьютору что-то тревожное, бот сообщит вам имя и время (без текста вопроса), чтобы вы связались со студентом. Для этого Telegram должен разрешить боту писать вам.',
-  allDay:'круглосуточно',whenSub:(a,b)=>`Накопленное приходит в начале выбранного времени, а внутри него — в течение часа. По умолчанию — утром, ${a}–${b}.`,done:'Готово: бот сможет писать вам в Telegram.'},
+  allDay:'круглосуточно',whenSub:(a,b)=>`Накопленное приходит в начале выбранного времени, а внутри него — в течение часа. По умолчанию — утром, ${a}–${b}.`,done:'Готово: бот сможет писать вам в Telegram.',waiting:n=>`Ждут отправки: ${n}. Подключите — и бот пришлёт их в ваше время.`},
  kk:{on:'✓ Студенттердің тьюторға алаңдатарлық сұрақтары сізге Telegram-ға келеді: студенттің аты-жөні мен уақыты, сұрақ мәтінінсіз.',
   off:'Алаңдатарлық сұрақтар қосылмаған',sub:'Студент тьюторға алаңдатарлық бірдеңе жазса, бот сізге оның аты-жөні мен уақытын (сұрақ мәтінінсіз) жібереді — студентпен байланысу үшін. Ол үшін Telegram ботқа сізге жазуға рұқсат беруі керек.',
-  allDay:'тәулік бойы',whenSub:(a,b)=>`Жиналғандары таңдалған уақыттың басында келеді, ал оның ішінде — бір сағат ішінде. Әдепкі бойынша — таңертең, ${a}–${b}.`,done:'Дайын: бот сізге Telegram-да жаза алады.'}}[lang];
+  allDay:'тәулік бойы',whenSub:(a,b)=>`Жиналғандары таңдалған уақыттың басында келеді, ал оның ішінде — бір сағат ішінде. Әдепкі бойынша — таңертең, ${a}–${b}.`,done:'Дайын: бот сізге Telegram-да жаза алады.',waiting:n=>`Жіберуді күтуде: ${n}. Қосыңыз — бот оларды сіз таңдаған уақытта жібереді.`}}[lang];
 const kzToday=()=>new Date(Date.now()+5*36e5).toISOString().slice(0,10); // Казахстан — UTC+5
 const shiftDate=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
 const ddmm=d=>d.slice(8,10)+'.'+d.slice(5,7);
@@ -472,7 +472,7 @@ function loadReport(){const k=repKey();REP.data[k]='loading';
 const WA_KEY='my-college-write-asked';
 // «Когда присылать» (#97): часы по Казахстану, [с, до); с = до — круглосуточно. REP.win — правка до «Сохранить»
 const hh=h=>String(h).padStart(2,'0')+':00';
-function winCard(kind){const w=REP.tg.windows;if(!w||!w[kind])return '';const c=kind==='crisis',p=c?'c':'r',cur=w[kind],W=REP.win&&REP.win.kind===kind?REP.win:null,e=W||cur,d=w.default,opt=v=>Array.from({length:24},(_,h)=>`<option value="${h}"${h===v?' selected':''}>${hh(h)}</option>`).join('');
+function winCard(kind){const w=REP.tg.windows;if(!w||!w[kind])return '';const c=kind==='crisis',p=c?'c':'r',cur=w[kind],W=REP.win&&REP.win.kind===kind?REP.win:null,e=W||cur,d=(c&&w.crisis_default)||w.default,opt=v=>Array.from({length:24},(_,h)=>`<option value="${h}"${h===v?' selected':''}>${hh(h)}</option>`).join('');
   const changed=!W||W.from!==cur.from||W.to!==cur.to;
   return `<div style="margin-top:10px"><b>${RT.when}</b><div class="row" style="gap:6px;align-items:center"><select class="i" id="${p}wf" style="width:auto">${opt(e.from)}</select>—<select class="i" id="${p}wt" style="width:auto">${opt(e.to)}</select>${e.from===e.to?`<span class="muted">${c?CT.allDay:RT.allDay(hh(e.from))}</span>`:''}</div>
   <div class="muted">${(c?CT:RT).whenSub(hh(d.from),hh(d.to))}</div><div class="row" style="gap:6px;margin-top:6px">${W&&changed?`<button class="btn primary" data-act="${p}wsave">${RT.wSave}</button>`:''}${cur.custom?`<button class="btn secondary" data-act="${p}wdef">${RT.wDef}</button>`:''}</div></div>`}
@@ -483,7 +483,7 @@ function loadTg(){REP.tg='loading';api('GET','/teacher/telegram').then(r=>{REP.t
 // Telegram покажет окно «Разрешить боту писать»; если уже разрешено — сразу true без окна
 function askWrite(auto){if(!inTg||!tg.requestWriteAccess||!tg.isVersionAtLeast('6.9')){if(!auto)toast(RT.tgOld);return}
   try{tg.requestWriteAccess(ok=>{if(!ok){if(!auto)toast(RT.tgNo);return}
-    api('POST','/teacher/telegram').then(r=>{REP.tg=r;if(!auto)toast(r.needed?RT.tgDone:CT.done);if(tgTab())render()}).catch(e=>toast(e.message||T.errGeneric))})}catch(e){if(!auto)toast(RT.tgOld)}}
+    api('POST','/teacher/telegram').then(r=>{REP.tg=r;if(!auto)toast(tab==='report'&&r.needed?RT.tgDone:CT.done);if(tgTab())render()}).catch(e=>toast(e.message||T.errGeneric))})}catch(e){if(!auto)toast(RT.tgOld)}}
 function report(){
   if(!LIVE)return `<h1>${RT.title}</h1><div class="card muted">${T.noGroups}</div>`;
   repFix();if(REP.tg===null)loadTg();

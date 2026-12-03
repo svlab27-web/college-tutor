@@ -1,7 +1,8 @@
-// Тревожный вопрос тьютору → куратору группы студента в Telegram (#88, docs/teacher-report.md, разд. 8).
+// Тревожный вопрос тьютору → куратору группы студента в Telegram (#88, docs/teacher-report.md, разд. 5а).
 // Тьютор помечает обмен в журнале (ai_messages.reply_kind = 'crisis'); куратор раньше этого нигде не видел.
 // Решение Светы 02.12 (вариант по умолчанию, уточнить у колледжа при сдаче): куратору — факт обмена: ФИО студента,
-// группа, дата и время; текста вопроса нет (в журнале и его нет: question = distress:<режим>). По умолчанию утром —
+// группа, дата и время; текста вопроса нет (сервер его не выбирает: у распознанного сервером в журнале и нет —
+// question = distress:<режим>, у помеченного ИИ — вопрос после фильтра ПД, для педагога). По умолчанию утром —
 // «уважать личное время куратора»; окно «Когда присылать» куратор задаёт сам (users.notify_crisis_*, #97).
 //
 // Как отчёт (reportSend.ts): будильник раз в час → бронь строк crisis_alerts одной вставкой (on conflict do nothing)
@@ -23,6 +24,8 @@ export type CrisisMode = 'on' | 'off';
 
 /** Бронируем тревожные обмены не старше этого: куратор — в окно не позже чем через сутки; запас — на сбои будильника */
 export const LOOKBACK_MS = 3 * 86_400_000;
+/** Куратор не подключил бота за неделю — строку закрываем (expired): неделю спустя «свяжитесь» уже не помощь */
+export const EXPIRE_MS = 7 * 86_400_000;
 /** Строк куратора за одну транзакцию; не влезло в сообщение — следующей транзакцией того же запуска */
 const BATCH = 100;
 /** Сообщений одному куратору за запуск — предохранитель от бесконечного цикла */
@@ -118,9 +121,15 @@ export interface CrisisResult {
   reserved: number;
   /** сообщений кураторам */
   sent: number;
+  /** закрыто без отправки: сотрудник отключён, куратора сняли с группы студента */
   skipped: number;
   failed: number;
+  /** Telegram ответил 403 — «не подключён», строки ждут переподключения */
   blocked: number;
+  /** нет Telegram или бот не получил права писать — строки ждут «Подключить» (до EXPIRE_MS) */
+  not_connected: number;
+  /** ждали «Подключить» дольше EXPIRE_MS — закрыты */
+  expired: number;
   /** не успели за бюджет — дошлёт следующий запуск */
   left: number;
   /** вне окна «Когда присылать» куратора — уйдут в начале окна */
@@ -131,7 +140,8 @@ export interface CrisisResult {
 
 class OutOfTime extends Error {}
 
-type Outcome = { status: 'sent' | 'skipped' | 'failed' | 'blocked'; code?: string };
+// not_connected / blocked — строки остаются pending (ждут «Подключить»); skipped — закрыты (отключён, не его студент)
+type Outcome = { status: 'sent' | 'skipped' | 'failed' | 'blocked' | 'not_connected'; code?: string };
 
 export async function runCrisisAlerts(
   sql: Sql,
@@ -139,7 +149,7 @@ export async function runCrisisAlerts(
 ): Promise<CrisisResult> {
   const clock = o.clock ?? Date.now;
   const mode = crisisMode();
-  const res: CrisisResult = { mode, reserved: 0, sent: 0, skipped: 0, failed: 0, blocked: 0, left: 0, waiting: 0, no_curator: 0 };
+  const res: CrisisResult = { mode, reserved: 0, sent: 0, skipped: 0, failed: 0, blocked: 0, not_connected: 0, expired: 0, left: 0, waiting: 0, no_curator: 0 };
   if (mode === 'off') return res;
   const since = new Date(o.now.getTime() - LOOKBACK_MS);
 
@@ -154,6 +164,11 @@ export async function runCrisisAlerts(
        and m.created_at > ${since} and m.created_at <= ${o.now}
     on conflict (message_id, curator_id) do nothing`;
   res.reserved = reserved.count;
+
+  const expired = await sql`
+    update crisis_alerts set status = 'skipped', error = 'expired'
+     where status = 'pending' and created_at < ${new Date(o.now.getTime() - EXPIRE_MS)}`;
+  res.expired = expired.count;
 
   const [orphans] = await sql<{ n: number }[]>`
     select count(*)::int as n from ai_messages m
@@ -187,22 +202,44 @@ export async function runCrisisAlerts(
       try {
         outcome = await sql.begin(async (tx) => {
           await tx`set local idle_in_transaction_session_timeout = '60s'`;
-          const locked = await tx<{ id: string; message_id: string }[]>`
-            select id, message_id from crisis_alerts
-             where curator_id = ${row.curator_id} and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))
-             order by created_at, id
+          // давние обмены — первыми (по времени обмена, не брони: у одной брони время одно)
+          const locked = await tx<Locked[]>`
+            select c.id, c.message_id, m.user_id as student_id
+              from crisis_alerts c join ai_messages m on m.id = c.message_id
+             where c.curator_id = ${row.curator_id} and (c.status = 'pending' or (c.status = 'failed' and c.attempts < ${MAX_ATTEMPTS}))
+             order by m.created_at, c.id
              limit ${BATCH}
-             for update skip locked`;
+             for update of c skip locked`;
           if (!locked.length) return null;
-          const { out, ids } = await deliver(tx, row.curator_id, locked, o, clock);
+          // Куратора сняли с группы или студента перевели после брони — ему уже не шлём (ФИО — только своему куратору)
+          const mine = new Set(
+            (await tx<{ user_id: string }[]>`
+              select distinct gm.user_id from group_members gm
+                join staff_assignments a on a.group_id = gm.group_id and a.role = 'curator' and a.user_id = ${row.curator_id}
+               where gm.role = 'student' and gm.user_id in ${tx(locked.map((r) => r.student_id))}`).map((r) => r.user_id),
+          );
+          const gone = locked.filter((r) => !mine.has(r.student_id)).map((r) => r.id);
+          if (gone.length) {
+            await tx`update crisis_alerts set status = 'skipped', error = 'not_curator', attempts = attempts + 1 where id in ${tx(gone)}`;
+          }
+          const rest = locked.filter((r) => mine.has(r.student_id));
+          if (!rest.length) return { status: 'skipped', code: 'not_curator' } as Outcome;
+
+          const { out, ids } = await deliver(tx, row.curator_id, rest, o, clock);
+          if (out.status === 'not_connected' || out.status === 'blocked') {
+            // Некуда писать (нет Telegram, нет права, 403) — строки ждут «Подключить», а не закрываются: подключится —
+            // получит в своё окно; не подключится за EXPIRE_MS — «expired». В кабинете — «ждут отправки: N».
+            await tx`update crisis_alerts set error = ${out.code ?? null} where id in ${tx(ids)}`;
+            if (out.status === 'blocked') {
+              await tx`update users set bot_write_at = null where id = ${row.curator_id} and bot_write_at < now()`;
+            }
+            return out;
+          }
           await tx`
             update crisis_alerts
                set status = ${out.status}, error = ${out.code ?? null}, attempts = attempts + 1,
                    sent_at = ${out.status === 'sent' ? new Date(clock()) : null}
              where id in ${tx(ids)}`;
-          if (out.status === 'blocked') {
-            await tx`update users set bot_write_at = null where id = ${row.curator_id} and bot_write_at < now()`;
-          }
           return out;
         });
       } catch (e) {
@@ -223,16 +260,19 @@ export async function runCrisisAlerts(
       }
       if (!outcome) break; // всё отправлено (или строки держит параллельный запуск)
       res[outcome.status]++;
-      if (outcome.status !== 'sent') break; // временная ошибка — повтор в следующий запуск; skipped / blocked — всё закрыто
+      // дальше — только если ушло сообщение или были лишь чужие строки; ошибка / некуда писать — до следующего запуска
+      if (outcome.status !== 'sent' && !(outcome.status === 'skipped' && outcome.code === 'not_curator')) break;
     }
   }
   return res;
 }
 
+type Locked = { id: string; message_id: string; student_id: string };
+
 async function deliver(
   sql: Tx,
   curatorId: string,
-  locked: { id: string; message_id: string }[],
+  locked: Locked[],
   o: { send: Sender; deadline: number },
   clock: () => number,
 ): Promise<{ out: Outcome; ids: string[] }> {
@@ -244,9 +284,9 @@ async function deliver(
                       where a.user_id = u.id and a.role = 'curator' order by g.title limit 1), 'ru') as lang
       from users u where id = ${curatorId}`;
   // Нет Telegram, отключён или бот не получил права писать — некуда; в кабинете — «Подключить» (вкладка «Обращения»)
-  if (!u || !u.telegram_user_id) return { out: { status: 'skipped', code: 'no_telegram' }, ids: all };
+  if (!u || !u.telegram_user_id) return { out: { status: 'not_connected', code: 'no_telegram' }, ids: all };
   if (u.disabled) return { out: { status: 'skipped', code: 'disabled' }, ids: all };
-  if (!u.write_ok) return { out: { status: 'skipped', code: 'no_write_access' }, ids: all };
+  if (!u.write_ok) return { out: { status: 'not_connected', code: 'no_write_access' }, ids: all };
 
   // По студенту: его группы, где этот сотрудник — куратор; первый и последний обмен
   const items = await sql<CrisisItem[]>`
@@ -263,10 +303,7 @@ async function deliver(
   const lang: Lang = u.lang === 'kk' ? 'kk' : 'ru';
   const { text, used } = formatCrisis(items, lang);
   const included = new Set(items.slice(0, used).map((x) => x.student_id));
-  const byMessage = await sql<{ id: string; user_id: string }[]>`
-    select id, user_id from ai_messages where id in ${sql(locked.map((r) => r.message_id))}`;
-  const studentOf = new Map(byMessage.map((r) => [r.id, r.user_id]));
-  const ids = locked.filter((r) => included.has(studentOf.get(r.message_id) ?? '')).map((r) => r.id);
+  const ids = locked.filter((r) => included.has(r.student_id)).map((r) => r.id);
 
   if (o.deadline - clock() < SEND_TIMEOUT_MS) throw new OutOfTime();
   const r = await o.send({ chat_id: Number(u.telegram_user_id), text }, SEND_TIMEOUT_MS);

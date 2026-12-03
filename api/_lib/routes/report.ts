@@ -61,6 +61,7 @@ function dateDaysAgo(days: number): string {
 //               пока отчёты не включены — плашки нет, чтобы не обещать «приходят» впустую;
 //   crisis_needed — сотрудник куратор группы, где тьютор может работать (TUTOR_ACCESS, tutor_enabled), и CRISIS_ALERTS
 //               не off: ему придут тревожные вопросы студентов (#88) — карточка на вкладке «Обращения»;
+//   crisis_waiting — сколько тревожных ждут отправки этому сотруднику (в т. ч. пока он не нажал «Подключить»);
 //   connected — бот может писать: users.bot_write_at (ответ 403 при отправке его сбрасывает, reportSend.ts).
 // POST /api/teacher/telegram — педагог разрешил боту писать (Telegram.WebApp.requestWriteAccess → true).
 //   Проверить это на сервере нельзя; если разрешения на деле нет — следующая отправка получит 403 и снова «не подключены».
@@ -72,7 +73,7 @@ async function telegramStatus(sql: ReturnType<typeof db>, staffId: string) {
   const mode = reportsMode();
   const all = mode === 'all';
   const tutor = tutorMode();
-  const [r] = await sql<{ needed: boolean; crisis_needed: boolean; connected: boolean; rf: number | null; rt: number | null; cf: number | null; ct: number | null }[]>`
+  const [r] = await sql<{ needed: boolean; crisis_needed: boolean; crisis_waiting: number; connected: boolean; rf: number | null; rt: number | null; cf: number | null; ct: number | null }[]>`
     select (${mode !== 'off'} and exists (
               select 1 from staff_assignments a join groups g on g.id = a.group_id
                where a.user_id = u.id and a.role = 'teacher' and a.subject_id is not null and a.reports_on
@@ -80,6 +81,7 @@ async function telegramStatus(sql: ReturnType<typeof db>, staffId: string) {
            (${crisisMode() !== 'off' && tutor !== 'off'} and exists (
               select 1 from staff_assignments a join groups g on g.id = a.group_id
                where a.user_id = u.id and a.role = 'curator' and (${tutor === 'all'} or g.tutor_enabled))) as crisis_needed,
+           (select count(*)::int from crisis_alerts c where c.curator_id = u.id and c.status = 'pending') as crisis_waiting,
            (u.bot_write_at is not null) as connected,
            u.notify_report_from as rf, u.notify_report_to as rt, u.notify_crisis_from as cf, u.notify_crisis_to as ct
       from users u where u.id = ${staffId}`;
@@ -87,8 +89,9 @@ async function telegramStatus(sql: ReturnType<typeof db>, staffId: string) {
   return {
     needed: r.needed,
     crisis_needed: r.crisis_needed,
+    crisis_waiting: r.crisis_waiting,
     connected: r.connected,
-    windows: { report: win(r.rf, r.rt), crisis: win(r.cf, r.ct, DEFAULT_CRISIS_WINDOW), default: DEFAULT_WINDOW },
+    windows: { report: win(r.rf, r.rt), crisis: win(r.cf, r.ct, DEFAULT_CRISIS_WINDOW), default: DEFAULT_WINDOW, crisis_default: DEFAULT_CRISIS_WINDOW },
   };
 }
 
