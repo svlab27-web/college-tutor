@@ -339,7 +339,10 @@ function loadHelp(gid){LIVE.help[gid]='loading';api('GET','/curator/help?group_i
 function liveHelp(){
   if(!LIVE.gid)return `<h1>${T.helpTitle}</h1><div class="card muted">${T.noGroups}</div>`;
   const sel=`<select class="i" id="lgrp" aria-label="${T.group}">${LIVE.groups.map(x=>`<option value="${x.id}" ${x.id===LIVE.gid?'selected':''}>${esc(x.title)}</option>`).join('')}</select>`;
-  const head=`<h1>${T.helpTitle}</h1><p class="sub">${TH.sub}</p><div class="row" style="margin-bottom:10px"><div class="grow">${sel}</div></div><p><span class="tag t-ok">● ${T.live}</span></p>`;
+  if(REP.tg===null)loadTg();
+  // #88: куратору группы с тьютором — тревожные вопросы в Telegram (подключить и «Когда присылать»)
+  const cc=REP.tg&&REP.tg.crisis_needed?`<div class="card">${REP.tg.connected?`<span class="muted">${CT.on}</span>${winCard('crisis')}`:`<div class="row"><div class="grow"><b>${CT.off}</b><div class="muted">${CT.sub}</div></div><button class="btn primary" data-act="rtg">${RT.tgBtn}</button></div>`}</div>`:'';
+  const head=`<h1>${T.helpTitle}</h1><p class="sub">${TH.sub}</p>${cc}<div class="row" style="margin-bottom:10px"><div class="grow">${sel}</div></div><p><span class="tag t-ok">● ${T.live}</span></p>`;
   const H=LIVE.help[LIVE.gid];
   if(H===undefined)loadHelp(LIVE.gid);
   if(H==='error')return head+`<div class="card"><p class="muted">${T.errGeneric}</p><button class="btn secondary" data-act="lretry">${TP.retry}</button></div>`;
@@ -438,6 +441,13 @@ const RT={ru:{tab:'Отчёт',title:'Отчёт по группе',sub:'Тол�
   whenSub:(a,b)=>`Кешегі күннің есебі таңдалған уақыттың басында келеді, басқа сағаттарда бот жазбайды. Әдепкі бойынша — таңертең, ${a}–${b}.`,tgOff:'Telegram-дағы есептер қосылмаған',tgSub:'Бот қысқа есеп жібереді — тек сандар, әдепкі бойынша таңертең; уақытты таңдауға болады. Ол үшін Telegram ботқа сізге жазуға рұқсат беруі керек.',
   tgBtn:'Қосу',tgNo:'Telegram рұқсат бермеді. «Қосу» батырмасын қайта басып, «Рұқсат беру» таңдаңыз.',tgOld:'Есептерді тек Telegram-да қосуға болады (6.9 нұсқасы және жаңасы).',tgDone:'Дайын: есептер Telegram-ға келеді.',
   noPairs:'Сізде оқытушы ретінде тағайындау жоқ — есеп «топ × пән» жұбы бойынша құрылады.'}}[lang];
+// Тревожные вопросы студентов тьютору — куратору в Telegram (#88): карточка на вкладке «Обращения»
+const CT={ru:{on:'✓ Тревожные вопросы студентов тьютору приходят вам в Telegram: имя студента и время, без текста вопроса.',
+  off:'Тревожные вопросы не подключены',sub:'Если студент напишет тьютору что-то тревожное, бот сообщит вам имя и время (без текста вопроса), чтобы вы связались со студентом. Для этого Telegram должен разрешить боту писать вам.',
+  allDay:'круглосуточно',whenSub:(a,b)=>`Накопленное приходит в начале выбранного времени, а внутри него — в течение часа. По умолчанию — утром, ${a}–${b}.`,done:'Готово: бот сможет писать вам в Telegram.'},
+ kk:{on:'✓ Студенттердің тьюторға алаңдатарлық сұрақтары сізге Telegram-ға келеді: студенттің аты-жөні мен уақыты, сұрақ мәтінінсіз.',
+  off:'Алаңдатарлық сұрақтар қосылмаған',sub:'Студент тьюторға алаңдатарлық бірдеңе жазса, бот сізге оның аты-жөні мен уақытын (сұрақ мәтінінсіз) жібереді — студентпен байланысу үшін. Ол үшін Telegram ботқа сізге жазуға рұқсат беруі керек.',
+  allDay:'тәулік бойы',whenSub:(a,b)=>`Жиналғандары таңдалған уақыттың басында келеді, ал оның ішінде — бір сағат ішінде. Әдепкі бойынша — таңертең, ${a}–${b}.`,done:'Дайын: бот сізге Telegram-да жаза алады.'}}[lang];
 const kzToday=()=>new Date(Date.now()+5*36e5).toISOString().slice(0,10); // Казахстан — UTC+5
 const shiftDate=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
 const ddmm=d=>d.slice(8,10)+'.'+d.slice(5,7);
@@ -462,23 +472,24 @@ function loadReport(){const k=repKey();REP.data[k]='loading';
 const WA_KEY='my-college-write-asked';
 // «Когда присылать» (#97): часы по Казахстану, [с, до); с = до — круглосуточно. REP.win — правка до «Сохранить»
 const hh=h=>String(h).padStart(2,'0')+':00';
-function winCard(){const w=REP.tg.windows;if(!w)return '';const e=REP.win||w.report,d=w.default,opt=v=>Array.from({length:24},(_,h)=>`<option value="${h}"${h===v?' selected':''}>${hh(h)}</option>`).join('');
-  const changed=!REP.win||REP.win.from!==w.report.from||REP.win.to!==w.report.to;
-  return `<div style="margin-top:10px"><b>${RT.when}</b><div class="row" style="gap:6px;align-items:center"><select class="i" id="rwf" style="width:auto">${opt(e.from)}</select>—<select class="i" id="rwt" style="width:auto">${opt(e.to)}</select>${e.from===e.to?`<span class="muted">${RT.allDay(hh(e.from))}</span>`:''}</div>
-  <div class="muted">${RT.whenSub(hh(d.from),hh(d.to))}</div><div class="row" style="gap:6px;margin-top:6px">${REP.win&&changed?`<button class="btn primary" data-act="rwsave">${RT.wSave}</button>`:''}${w.report.custom?`<button class="btn secondary" data-act="rwdef">${RT.wDef}</button>`:''}</div></div>`}
-function saveWin(report){api('POST','/teacher/notify',{report}).then(r=>{REP.tg=r;REP.win=null;toast(RT.wSaved);if(tab==='report')render()}).catch(e=>toast(e.message||T.errGeneric))}
+function winCard(kind){const w=REP.tg.windows;if(!w||!w[kind])return '';const c=kind==='crisis',p=c?'c':'r',cur=w[kind],W=REP.win&&REP.win.kind===kind?REP.win:null,e=W||cur,d=w.default,opt=v=>Array.from({length:24},(_,h)=>`<option value="${h}"${h===v?' selected':''}>${hh(h)}</option>`).join('');
+  const changed=!W||W.from!==cur.from||W.to!==cur.to;
+  return `<div style="margin-top:10px"><b>${RT.when}</b><div class="row" style="gap:6px;align-items:center"><select class="i" id="${p}wf" style="width:auto">${opt(e.from)}</select>—<select class="i" id="${p}wt" style="width:auto">${opt(e.to)}</select>${e.from===e.to?`<span class="muted">${c?CT.allDay:RT.allDay(hh(e.from))}</span>`:''}</div>
+  <div class="muted">${(c?CT:RT).whenSub(hh(d.from),hh(d.to))}</div><div class="row" style="gap:6px;margin-top:6px">${W&&changed?`<button class="btn primary" data-act="${p}wsave">${RT.wSave}</button>`:''}${cur.custom?`<button class="btn secondary" data-act="${p}wdef">${RT.wDef}</button>`:''}</div></div>`}
+const tgTab=()=>tab==='report'||tab==='help';
+function saveWin(kind,v){api('POST','/teacher/notify',{[kind]:v?{from:v.from,to:v.to}:null}).then(r=>{REP.tg=r;REP.win=null;toast(RT.wSaved);if(tgTab())render()}).catch(e=>toast(e.message||T.errGeneric))}
 function loadTg(){REP.tg='loading';api('GET','/teacher/telegram').then(r=>{REP.tg=r;let was=null;try{was=localStorage.getItem(WA_KEY)}catch(e){}
-  if(r.needed&&!r.connected&&!REP.asked&&!was){REP.asked=true;try{localStorage.setItem(WA_KEY,'1')}catch(e){}askWrite(true)}if(tab==='report')render()}).catch(()=>{REP.tg='error'})}
+  if((r.needed||r.crisis_needed)&&!r.connected&&!REP.asked&&!was){REP.asked=true;try{localStorage.setItem(WA_KEY,'1')}catch(e){}askWrite(true)}if(tgTab())render()}).catch(()=>{REP.tg='error'})}
 // Telegram покажет окно «Разрешить боту писать»; если уже разрешено — сразу true без окна
 function askWrite(auto){if(!inTg||!tg.requestWriteAccess||!tg.isVersionAtLeast('6.9')){if(!auto)toast(RT.tgOld);return}
   try{tg.requestWriteAccess(ok=>{if(!ok){if(!auto)toast(RT.tgNo);return}
-    api('POST','/teacher/telegram').then(r=>{REP.tg=r;if(!auto)toast(RT.tgDone);if(tab==='report')render()}).catch(e=>toast(e.message||T.errGeneric))})}catch(e){if(!auto)toast(RT.tgOld)}}
+    api('POST','/teacher/telegram').then(r=>{REP.tg=r;if(!auto)toast(r.needed?RT.tgDone:CT.done);if(tgTab())render()}).catch(e=>toast(e.message||T.errGeneric))})}catch(e){if(!auto)toast(RT.tgOld)}}
 function report(){
   if(!LIVE)return `<h1>${RT.title}</h1><div class="card muted">${T.noGroups}</div>`;
   repFix();if(REP.tg===null)loadTg();
   const gs=repGroups();if(!REP.gid||!REP.subj)return `<h1>${RT.title}</h1><div class="card muted">${RT.noPairs}</div>`;
   const g=gs.find(x=>x.id===REP.gid);
-  const tgCard=REP.tg&&REP.tg.needed?`<div class="card">${REP.tg.connected?`<span class="muted">${RT.tgOn}</span>${winCard()}`:`<div class="row"><div class="grow"><b>${RT.tgOff}</b><div class="muted">${RT.tgSub}</div></div><button class="btn primary" data-act="rtg">${RT.tgBtn}</button></div>`}</div>`:'';
+  const tgCard=REP.tg&&REP.tg.needed?`<div class="card">${REP.tg.connected?`<span class="muted">${RT.tgOn}</span>${winCard('report')}`:`<div class="row"><div class="grow"><b>${RT.tgOff}</b><div class="muted">${RT.tgSub}</div></div><button class="btn primary" data-act="rtg">${RT.tgBtn}</button></div>`}</div>`:'';
   const head=`<h1>${RT.title}</h1><p class="sub">${RT.sub}</p>${tgCard}
   <div class="card"><div class="form rform">
     <div><label class="f" for="rgrp">${T.group}</label><select class="i" id="rgrp">${gs.map(x=>`<option value="${esc(x.id)}" ${x.id===REP.gid?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div>
@@ -510,13 +521,15 @@ function report(){
   return head+tiles+parts.join('')}
 document.getElementById('view').addEventListener('change',e=>{const id=e.target.id;
   if(id==='rgrp'){REP.gid=e.target.value;REP.subj=null}else if(id==='rsubj')REP.subj=e.target.value;
-  else if(id==='rwf'||id==='rwt'){const w=REP.win||{...REP.tg.windows.report};w[id==='rwf'?'from':'to']=+e.target.value;REP.win={from:w.from,to:w.to}}
+  else if(/^[rc]w[ft]$/.test(id)){const kind=id[0]==='c'?'crisis':'report',w=REP.win&&REP.win.kind===kind?REP.win:{...REP.tg.windows[kind]};w[id[2]==='f'?'from':'to']=+e.target.value;REP.win={kind,from:w.from,to:w.to}}
   else if(id==='rper'){REP.period=e.target.value;REP.date=null}else if(id==='rdate'){if(!e.target.value)return;REP.date=e.target.value}else return;
   render()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
   if(b.dataset.act==='rtg')askWrite(false);
-  if(b.dataset.act==='rwsave'&&REP.win)saveWin(REP.win);
-  if(b.dataset.act==='rwdef')saveWin(null);
+  if(b.dataset.act==='rwsave'&&REP.win&&REP.win.kind==='report')saveWin('report',REP.win);
+  if(b.dataset.act==='cwsave'&&REP.win&&REP.win.kind==='crisis')saveWin('crisis',REP.win);
+  if(b.dataset.act==='rwdef')saveWin('report',null);
+  if(b.dataset.act==='cwdef')saveWin('crisis',null);
   if(b.dataset.act==='rretry'){delete REP.data[repKey()];render()}});
 
 const minorOf=s=>s.minor!==undefined&&s.minor!==null?s.minor:s.birth?ageOf(s.birth)<18:false;

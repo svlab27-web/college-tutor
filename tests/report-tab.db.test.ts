@@ -105,6 +105,39 @@ test('куратор и методист без назначения педаг�
   assert.equal((await call('POST', '/api/teacher/telegram')).status, 401);
 });
 
+test('#88: crisis_needed — куратору группы с тьютором; педагогу и методисту — нет; TUTOR_ACCESS / CRISIS_ALERTS off — нет', opts, async () => {
+  const sql = db();
+  const cn = async (k: string) => (await call('GET', '/api/teacher/telegram', k)).body.crisis_needed;
+  const was = { t: process.env.TUTOR_ACCESS, c: process.env.CRISIS_ALERTS };
+  try {
+    delete process.env.TUTOR_ACCESS;
+    delete process.env.CRISIS_ALERTS;
+    assert.equal(await cn('curator'), false, 'тьютор группе не включён — тревожных не будет');
+    await sql`update groups set tutor_enabled = true where id = ${groupId}`;
+    assert.equal(await cn('curator'), true);
+    assert.equal(await cn('teacher'), false);
+    assert.equal(await cn('methodist'), false);
+    process.env.TUTOR_ACCESS = 'off';
+    assert.equal(await cn('curator'), false);
+    process.env.TUTOR_ACCESS = 'all';
+    await sql`update groups set tutor_enabled = false where id = ${groupId}`;
+    assert.equal(await cn('curator'), true);
+    process.env.CRISIS_ALERTS = 'off';
+    assert.equal(await cn('curator'), false);
+  } finally {
+    if (was.t === undefined) delete process.env.TUTOR_ACCESS;
+    else process.env.TUTOR_ACCESS = was.t;
+    if (was.c === undefined) delete process.env.CRISIS_ALERTS;
+    else process.env.CRISIS_ALERTS = was.c;
+    await sql`update groups set tutor_enabled = false where id = ${groupId}`;
+  }
+  // окно тревожных — своё, отдельно от отчёта
+  const r = await call('POST', '/api/teacher/notify', 'curator', { crisis: { from: 8, to: 23 } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.windows.crisis, { from: 8, to: 23, custom: true });
+  assert.equal(r.body.windows.report.custom, false);
+});
+
 test('/api/curator/groups отдаёт предметы колледжа с названиями (для выбора на вкладке «Отчёт»)', opts, async () => {
   const r = await call('GET', '/api/curator/groups', 'teacher');
   assert.equal(r.status, 200);
