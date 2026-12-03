@@ -33,15 +33,12 @@ export function termsOf(content: Obj): Term[] {
 
 // ── Правила тьютора ──
 
-const SUBJECT_NAME: Record<string, Record<Lang, string>> = {
-  python: { ru: 'Программирование на Python', kk: 'Python тілінде бағдарламалау' },
-  math: { ru: 'Высшая математика', kk: 'Жоғары математика' },
-};
-
 // Обращение — на «ты» (kk — «сен»): решение Светы 02.12; по желанию заказчика переводим на «вы» — правила, заготовки
 // T, PII_*_MESSAGE, ответы /api/tutor и подписи тьютора в app/learn.js.
+// subject — название предмета на языке студента: из subjects (content/subjects.json → lessons:sync), не из кода.
 export function rules(subject: string, lang: Lang): string {
-  const name = SUBJECT_NAME[subject]?.[lang] ?? subject;
+  // Название пишет преподаватель — как и текст урока, без угловых скобок и переносов, не длиннее 80 знаков
+  const name = escapeTag(subject).replace(/\s+/g, ' ').trim().slice(0, 80);
   const language = lang === 'kk' ? 'казахском' : 'русском';
   return `Ты — тьютор студента колледжа по предмету «${name}».
 Отвечай на ${language} языке, просто и по-доброму. Обращайся к студенту на «ты» (по-казахски — на «сен»).
@@ -84,7 +81,7 @@ export type History = { question: string; answer: string }[];
 
 export interface DialogInput {
   lang: Lang;
-  subject: string;
+  subject: string; // название предмета на языке студента (subjectTitle), не id
   lesson: Obj; // содержимое урока на языке студента (основной текст или утверждённый перевод)
   step: Step;
   mode: Mode;

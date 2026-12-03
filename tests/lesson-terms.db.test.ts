@@ -21,6 +21,7 @@ before(() => {
   if (url) process.env.DATABASE_URL = url;
   root = mkdtempSync(join(tmpdir(), 'terms-'));
   cpSync(resolve(SRC, '..', '..', 'lesson.schema.json'), join(root, 'lesson.schema.json'));
+  cpSync(resolve(SRC, '..', '..', 'subjects.json'), join(root, 'subjects.json'));
 });
 after(async () => {
   rmSync(root, { recursive: true, force: true });

@@ -4,6 +4,8 @@
 //   npm run lessons:sync    — проверка + запись в базу из DATABASE_URL (одна транзакция)
 //
 // Правила:
+//   • предметы из content/subjects.json → subjects (id, title, title_kk, position) — до уроков; предмет, которого
+//     больше нет в файле, не удаляем (на него ссылаются уроки и назначения педагогов);
 //   • урок — одна запись lessons (subject_id, slug, version = 1); повторный запуск обновляет её,
 //     id не меняется — прогресс и попытки студентов не теряются;
 //   • is_published = status «approved» (утверждает преподаватель); approved_by — из файла;
@@ -19,9 +21,10 @@
 import { resolve } from 'node:path';
 import type postgres from 'postgres';
 import { closeDb, db } from '../api/_lib/db';
-import { loadContent, loadPlans, type LessonPair, type Obj } from './lessons';
+import { loadContent, loadPlans, type LessonPair, type Obj, type Subject } from './lessons';
 
 export interface SyncReport {
+  subjects: string[]; // новые или изменённые
   inserted: string[];
   updated: string[];
   unchanged: string[];
@@ -34,9 +37,22 @@ export type Term = { term: string; definition: string };
 export const termsOf = (c: Obj): Term[] =>
   (Array.isArray(c.terms) ? (c.terms as Obj[]) : []).map((x) => ({ term: String(x.term).trim(), definition: String(x.definition).trim() }));
 
-export async function syncLessons(sql: postgres.Sql, lessons: LessonPair[]): Promise<SyncReport> {
-  const report: SyncReport = { inserted: [], updated: [], unchanged: [], translations: [], terms: 0, notInContent: [] };
+// subjects — из content/subjects.json (loadContent); без них пишем только уроки — предметы уже должны быть в базе
+export async function syncLessons(sql: postgres.Sql, lessons: LessonPair[], subjects: Subject[] = []): Promise<SyncReport> {
+  const report: SyncReport = { subjects: [], inserted: [], updated: [], unchanged: [], translations: [], terms: 0, notInContent: [] };
   await sql.begin(async (tx) => {
+    for (const s of subjects) {
+      const changed = await tx`
+        insert into subjects (id, title, title_kk, position)
+        values (${s.id}, ${s.title}, ${s.title_kk}, ${s.position})
+        on conflict (id) do update
+          set title = excluded.title, title_kk = excluded.title_kk, position = excluded.position
+          where subjects.title is distinct from excluded.title
+             or subjects.title_kk is distinct from excluded.title_kk
+             or subjects.position is distinct from excluded.position
+        returning id`;
+      if (changed.length) report.subjects.push(s.id);
+    }
     for (const { base, translations } of lessons) {
       const c = base.content;
       const name = `${base.subject}/${base.slug}`;
@@ -112,8 +128,8 @@ async function main() {
   const checkOnly = process.argv.includes('--check');
   const root = resolve(process.argv.find((a) => a.startsWith('--content='))?.slice(10) ?? 'content');
   const loaded = loadContent(root);
-  const { lessons } = loaded;
-  const plans = loadPlans(root, lessons);
+  const { lessons, subjects } = loaded;
+  const plans = loadPlans(root, lessons, subjects.map((s) => s.id));
   const errors = [...loaded.errors, ...plans.errors];
   if (errors.length) {
     console.error(`Ошибки в уроках (${errors.length}) — в базу ничего не записано:`);
@@ -121,6 +137,7 @@ async function main() {
     process.exit(1);
   }
   const nT = lessons.reduce((n, l) => n + l.translations.length, 0);
+  console.log(`✓ Предметы: ${subjects.map((s) => s.id).join(', ')}`);
   console.log(`✓ Уроки проверены: ${lessons.length}, переводов: ${nT}`);
   for (const l of lessons) {
     console.log(`  ${l.base.subject}/${l.base.slug} — ${l.base.content.status}${l.translations.map((t) => `, ${t.language}: ${t.content.status}`).join('')}`);
@@ -132,8 +149,8 @@ async function main() {
   if (checkOnly) return;
 
   try {
-    const r = await syncLessons(db(), lessons);
-    console.log(`✓ База: новых ${r.inserted.length}, обновлено ${r.updated.length}, без изменений ${r.unchanged.length}; переводов ${r.translations.length}; терминов ${r.terms}`);
+    const r = await syncLessons(db(), lessons, subjects);
+    console.log(`✓ База: предметов новых или изменённых ${r.subjects.length}; уроков новых ${r.inserted.length}, обновлено ${r.updated.length}, без изменений ${r.unchanged.length}; переводов ${r.translations.length}; терминов ${r.terms}`);
     if (r.notInContent.length) console.log(`  В базе есть уроки, которых нет в content/ (не удалены): ${r.notInContent.join(', ')}`);
     const draft = lessons.filter((l) => l.base.content.status !== 'approved').map((l) => `${l.base.subject}/${l.base.slug}`);
     if (draft.length) console.log(`  Ещё не опубликованы (status ≠ approved): ${draft.join(', ')}`);

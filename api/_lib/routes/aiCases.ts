@@ -100,9 +100,11 @@ async function requireReviewer(sql: postgres.Sql, req: Request) {
 async function lessonFor(sql: postgres.Sql, key: string, lang: Lang): Promise<{ row: LessonRow; content: Obj } | null> {
   const [subject, slug] = key.split('/');
   const [row] = await sql<LessonRow[]>`
-    select l.id, l.subject_id, l.slug, l.title, l.is_published, l.content,
+    select l.id, l.subject_id, s.title as subject_title, s.title_kk as subject_title_kk, s.position as subject_position,
+           l.slug, l.title, l.is_published, l.content,
            (select t.content from lesson_translations t where t.lesson_id = l.id and t.language = ${lang} and t.status = 'approved') as translation
-      from lessons l where l.subject_id = ${subject} and l.slug = ${slug}
+      from lessons l left join subjects s on s.id = l.subject_id
+     where l.subject_id = ${subject} and l.slug = ${slug}
      order by l.version desc limit 1`;
   if (!row) return null;
   return { row, content: (row.translation ?? row.content) as Obj };

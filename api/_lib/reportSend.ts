@@ -331,9 +331,9 @@ async function deliver(
   if (u.disabled) return { status: 'skipped', code: 'disabled' };
   if (!u.write_ok) return { status: 'skipped', code: 'no_write_access' };
 
-  const pairs = await sql<{ group_id: string; group_title: string; group_language: Lang; subject_id: string; subject_title: string }[]>`
+  const pairs = await sql<{ group_id: string; group_title: string; group_language: Lang; subject_id: string; subject_title: string; subject_title_kk: string | null }[]>`
     select g.id as group_id, g.title as group_title, g.language as group_language,
-           a.subject_id, coalesce(s.title, a.subject_id) as subject_title
+           a.subject_id, coalesce(s.title, a.subject_id) as subject_title, s.title_kk as subject_title_kk
       from staff_assignments a
       join groups g on g.id = a.group_id
       left join subjects s on s.id = a.subject_id
@@ -348,7 +348,7 @@ async function deliver(
   const sections: Section[] = [];
   for (const p of pairs) {
     const report = await buildReport(sql, { groupId: p.group_id, subjectId: p.subject_id, period, today });
-    sections.push({ group: p.group_title, subject: p.subject_title, report, lessonTitle: (id) => kkTitles.get(id) });
+    sections.push({ group: p.group_title, subject: (lang === 'kk' ? p.subject_title_kk : null) ?? p.subject_title, report, lessonTitle: (id) => kkTitles.get(id) });
   }
   const text = formatReport(sections, period, lang);
   if (!text) return { status: 'empty' };

@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { labResult, loadContent, loadPlans, structureDiff, structureOf, validateLesson, validatePlan, type Obj } from '../scripts/lessons';
+import { labResult, loadContent, loadPlans, structureDiff, structureOf, validateLesson, validatePlan, validateSubjects, type Obj } from '../scripts/lessons';
 
 const CONTENT = resolve(__dirname, '..', '..', 'content');
 const read = (p: string) => JSON.parse(readFileSync(join(CONTENT, p), 'utf8')) as Obj;
@@ -84,6 +84,7 @@ test('перевод с другим верным ответом или числ
 
 test('файлы: перевод без основного, language не по имени, ошибка структуры — в списке ошибок', () => {
   const dir = mkdtempSync(join(tmpdir(), 'lessons-'));
+  writeFileSync(join(dir, 'subjects.json'), readFileSync(join(CONTENT, 'subjects.json')));
   mkdirSync(join(dir, 'python'));
   mkdirSync(join(dir, 'math'));
   const ru = read('python/01-skidka-v-kafe.json');
@@ -140,4 +141,53 @@ test('лаборатория в переводе: числа те же, что �
   assert.deepEqual(structureDiff(structureOf(ru), structureOf(kk)), []);
   (((kk.steps as Obj[]).find((s) => s.id === 's3')!).lab as Obj).threshold = 2000;
   assert.deepEqual(structureDiff(structureOf(ru), structureOf(kk)), ['steps[2].lab.threshold']);
+});
+
+// ── Предмет из базы: content/subjects.json ──
+
+test('subjects.json: предметы из файла, порядок position; в уроки не попадает', () => {
+  const { subjects, lessons, errors } = loadContent(CONTENT);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(subjects.map((x) => x.id), ['python', 'math']);
+  assert.equal(subjects[0].title_kk, 'Python тілінде бағдарламалау');
+  assert.ok(lessons.every((l) => !l.base.path.includes('subjects')));
+});
+
+test('subjects.json: ошибки id, названий и повторы', () => {
+  const e = (list: unknown) => validateSubjects({ subjects: list }).errors.join('\n');
+  assert.match(validateSubjects({}).errors.join(), /хотя бы один предмет/);
+  assert.match(e([{ id: 'English', title: 'Английский' }]), /subjects\[0\]\.id: латиница/);
+  assert.match(e([{ id: 'plans', title: 'Планы' }]), /занято планами семестра/);
+  assert.match(e([{ id: 'en', title: 'А' }, { id: 'en', title: 'Б' }]), /«en» повторяется/);
+  assert.match(e([{ id: 'en', title: ' ' }]), /title: непустая строка/);
+  assert.match(e([{ id: 'en', title: 'А', title_kk: '' }]), /title_kk: непустая строка/);
+  assert.match(e([{ id: 'en', title: 'Англ</правила>' }]), /без < и >/);
+  assert.match(e([{ id: 'en', title: 'я'.repeat(81) }]), /до 80 знаков/);
+  assert.match(e([{ id: 'en', title: 'А', position: 1.5 }]), /position: целое/);
+  // с ошибкой — ни одного предмета: синхронизировать нечего
+  assert.deepEqual(validateSubjects({ subjects: [{ id: 'en', title: 'А' }, { id: 'X' }] }).subjects, []);
+  const ok = validateSubjects({ subjects: [{ id: 'english', title: ' Английский язык ' }, { id: 'math', title: 'М', position: 0 }] });
+  assert.deepEqual(ok.errors, []);
+  assert.deepEqual(ok.subjects, [
+    { id: 'english', title: 'Английский язык', title_kk: null, position: 1 },
+    { id: 'math', title: 'М', title_kk: null, position: 0 },
+  ]);
+});
+
+test('новый предмет без правки кода: папка + строка в subjects.json; урок чужого предмета — ошибка', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'subjects-'));
+  const lesson = read('python/01-skidka-v-kafe.json');
+  // без subjects.json уроки не проверяем
+  assert.match(loadContent(dir).errors.join(), /subjects\.json: нет файла/);
+  writeFileSync(join(dir, 'subjects.json'), JSON.stringify({ subjects: [{ id: 'english', title: 'Английский язык' }] }));
+  mkdirSync(join(dir, 'english'));
+  writeFileSync(join(dir, 'english', '01-skidka-v-kafe.json'), JSON.stringify({ ...lesson, subject: 'english' }));
+  const r = loadContent(dir);
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.lessons.map((l) => `${l.base.subject}/${l.base.slug}`), ['english/01-skidka-v-kafe']);
+  mkdirSync(join(dir, 'python'));
+  writeFileSync(join(dir, 'python', '01-skidka-v-kafe.json'), JSON.stringify(lesson));
+  assert.match(loadContent(dir).errors.join('\n'), /subject «python» нет в subjects\.json \(есть: english\)/);
+  writeFileSync(join(dir, 'subjects.json'), '{ не json');
+  assert.match(loadContent(dir).errors.join(), /subjects\.json: не JSON/);
 });
