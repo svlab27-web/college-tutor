@@ -12,7 +12,8 @@
 import type postgres from 'postgres';
 import { env } from './env';
 import { kzDate } from './profile';
-import { buildReport, dueReport, type Period, type Report } from './report';
+import { mayDeliver, windowOf } from './notifyWindow';
+import { buildReport, dueReport, lastWeekReport, periodOf, type Period, type ReportKind, type Report } from './report';
 
 type Sql = postgres.Sql;
 type Tx = postgres.Sql | postgres.TransactionSql;
@@ -234,6 +235,8 @@ export interface RunResult {
   blocked: number;
   /** не успели за бюджет — дошлёт следующий запуск */
   left: number;
+  /** вне окна «Когда присылать» сотрудника — уйдут в начале окна (#97) */
+  waiting: number;
 }
 
 export async function runReports(
@@ -242,7 +245,7 @@ export async function runReports(
 ): Promise<RunResult> {
   const clock = o.clock ?? Date.now;
   const mode = reportsMode();
-  const res: RunResult = { mode, reserved: 0, sent: 0, empty: 0, skipped: 0, failed: 0, blocked: 0, left: 0 };
+  const res: RunResult = { mode, reserved: 0, sent: 0, empty: 0, skipped: 0, failed: 0, blocked: 0, left: 0, waiting: 0 };
   if (mode === 'off') return res; // ни строк, ни вызовов Telegram
   const period = dueReport(o.now);
   res.kind = period.kind;
@@ -258,14 +261,28 @@ export async function runReports(
     on conflict (staff_id, kind, period_start) do nothing`;
   res.reserved = reserved.count;
 
-  // 2. К отправке: новые и временно неудачные
-  const todo = await sql<{ id: string; staff_id: string }[]>`
-    select id, staff_id from report_deliveries
-     where kind = ${period.kind} and period_start = ${period.start}::date
-       and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))
-     order by created_at, id`;
+  // 2. К отправке: новые и временно неудачные — за этот отчёт, за прошлый дневной (у узкого окна одна попытка
+  //    в день: сорвалась — дошлём в окно следующего дня) и недельный, пока идёт неделя (понедельник мог выпасть
+  //    из окна или сорваться). Окно «Когда присылать» (#97): вне окна или до его начала строка ждёт.
+  const week = lastWeekReport(o.now);
+  const prev = dueReport(new Date(o.now.getTime() - 86_400_000));
+  const prevDay = prev.kind === 'day' ? prev.start : null; // во вторник «вчера» — понедельник: там недельный
+  const todo = await sql<{ id: string; staff_id: string; kind: ReportKind; period_start: string; wfrom: number | null; wto: number | null }[]>`
+    select d.id, d.staff_id, d.kind, d.period_start::text as period_start,
+           u.notify_report_from as wfrom, u.notify_report_to as wto
+      from report_deliveries d join users u on u.id = d.staff_id
+     where ((d.kind = ${period.kind} and d.period_start = ${period.start}::date)
+            or (d.kind = 'day' and d.period_start = ${prevDay}::date)
+            or (d.kind = 'week' and d.period_start = ${week.start}::date))
+       and (d.status = 'pending' or (d.status = 'failed' and d.attempts < ${MAX_ATTEMPTS}))
+     order by d.created_at, d.id`;
 
   for (const row of todo) {
+    const rowPeriod = periodOf(row.kind, row.period_start);
+    if (!mayDeliver(o.now, windowOf(row.wfrom, row.wto), rowPeriod.to.getTime())) {
+      res.waiting++;
+      continue;
+    }
     if (o.deadline - clock() < MIN_ROW_MS) {
       res.left++;
       continue;
@@ -284,7 +301,7 @@ export async function runReports(
            where id = ${row.id} and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))
            for update skip locked`;
         if (!locked) return null;
-        const out = await deliver(tx, row.staff_id, period, all, o, clock);
+        const out = await deliver(tx, row.staff_id, rowPeriod, all, o, clock);
         await tx`
           update report_deliveries
              set status = ${out.status}, error = ${out.code ?? null}, attempts = attempts + 1,
@@ -303,11 +320,14 @@ export async function runReports(
         continue;
       }
       // Сбой на одной строке (база, сборка отчёта, кривой APP_URL) не должен останавливать остальных педагогов:
-      // отдельным запросом — failed / internal / attempts + 1, после MAX_ATTEMPTS строка выходит из очереди
+      // отдельным запросом — failed / internal / attempts + 1, после MAX_ATTEMPTS строка выходит из очереди.
+      // skip locked: если сбой общий (пулер), а строку сейчас шлёт параллельный запуск — её не трогаем
       console.error('report delivery failed', row.id, e instanceof Error ? e.name : 'error');
       await sql`
         update report_deliveries set status = 'failed', error = 'internal', attempts = attempts + 1
-         where id = ${row.id} and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))`;
+         where id = (select id from report_deliveries
+                      where id = ${row.id} and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))
+                      for update skip locked)`;
       res.failed++;
       continue;
     }
@@ -334,9 +354,9 @@ async function deliver(
   if (u.disabled) return { status: 'skipped', code: 'disabled' };
   if (!u.write_ok) return { status: 'skipped', code: 'no_write_access' };
 
-  const pairs = await sql<{ group_id: string; group_title: string; group_language: Lang; subject_id: string; subject_title: string }[]>`
+  const pairs = await sql<{ group_id: string; group_title: string; group_language: Lang; subject_id: string; subject_title: string; subject_title_kk: string | null }[]>`
     select g.id as group_id, g.title as group_title, g.language as group_language,
-           a.subject_id, coalesce(s.title, a.subject_id) as subject_title
+           a.subject_id, coalesce(s.title, a.subject_id) as subject_title, s.title_kk as subject_title_kk
       from staff_assignments a
       join groups g on g.id = a.group_id
       left join subjects s on s.id = a.subject_id
@@ -351,7 +371,7 @@ async function deliver(
   const sections: Section[] = [];
   for (const p of pairs) {
     const report = await buildReport(sql, { groupId: p.group_id, subjectId: p.subject_id, period, today });
-    sections.push({ group: p.group_title, subject: p.subject_title, report, lessonTitle: (id) => kkTitles.get(id) });
+    sections.push({ group: p.group_title, subject: (lang === 'kk' ? p.subject_title_kk : null) ?? p.subject_title, report, lessonTitle: (id) => kkTitles.get(id) });
   }
   const text = formatReport(sections, period, lang);
   if (!text) return { status: 'empty' };

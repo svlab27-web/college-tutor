@@ -34,11 +34,11 @@ test('SQL Editor: загрузка = lessons:sync, повтор безопасе
   const sql = db();
   await runScript(syncSql(CONTENT));
   await runScript(syncSql(CONTENT)); // повторный запуск
-  const { lessons } = loadContent(CONTENT);
-  const again = await syncLessons(sql, lessons);
-  assert.equal(again.inserted.length + again.updated.length, 0, 'после SQL синхронизации менять нечего');
+  const { lessons, subjects } = loadContent(CONTENT);
+  const again = await syncLessons(sql, lessons, subjects);
+  assert.equal(again.inserted.length + again.updated.length + again.subjects.length, 0, 'после SQL синхронизации менять нечего');
   const [{ итог }] = await sql.unsafe(verifySql(CONTENT));
-  const n = lessons.length + lessons.reduce((k, l) => k + l.translations.length, 0);
+  const n = subjects.length + lessons.length + lessons.reduce((k, l) => k + l.translations.length, 0);
   assert.equal(итог, `всё совпадает: ${n} из ${n}`);
 });
 
@@ -50,6 +50,10 @@ test('SQL Editor: проверка называет испорченный ур�
       await tx`update lessons set content = jsonb_set(content, '{title}', '"–Т–Л"') where slug = '01-skidka-v-kafe' and version = 1`;
       const [{ итог }] = await tx.unsafe(verifySql(CONTENT));
       assert.equal(итог, 'НЕ совпадает: урок python/01-skidka-v-kafe');
+      await tx`update subjects set title_kk = null where id = 'math'`;
+      const [{ итог: и2 }] = await tx.unsafe(verifySql(CONTENT));
+      assert.match(и2, /^НЕ совпадает: /);
+      assert.deepEqual(и2.slice('НЕ совпадает: '.length).split(', ').sort(), ['предмет math', 'урок python/01-skidka-v-kafe']);
       throw new Error('rollback');
     })
     .catch((e: Error) => {

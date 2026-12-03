@@ -260,3 +260,87 @@ test('GET /api/cron/reports: без секрета и с чужим — 401; off
     process.env.REPORTS_ACCESS = 'groups';
   }
 });
+
+// «Когда присылать» (#97). Сб 28.11: 07:00 и 20:00 по Казахстану — отчёт за пятницу 27.11
+const SAT_7 = new Date('2026-11-28T02:00:00Z');
+const SAT_20 = new Date('2026-11-28T15:00:00Z');
+// Пн 30.11 07:00 — недельный за 23–29.11; вт 01.12 07:00 и 20:00
+const MON_7 = new Date('2026-11-30T02:00:00Z');
+const TUE_7 = new Date('2026-12-01T02:00:00Z');
+const TUE_20 = new Date('2026-12-01T15:00:00Z');
+
+test('«Когда присылать»: вне окна строка ждёт (waiting, попытки не тратятся), в окне уходит; не задано — утро', opts, async () => {
+  await newTeacher('w1');
+  await newTeacher('w2');
+  await db()`update users set notify_report_from = 20, notify_report_to = 22 where id = ${staff.w1.id}`;
+  const tg = fakeTelegram();
+  const r = await runReports(db(), { now: SAT_7, send: tg.send, deadline: far() });
+  let R = await rows();
+  assert.deepEqual([R.by('w1', '2026-11-27')?.status, R.by('w1', '2026-11-27')?.attempts], ['pending', 0]);
+  assert.notEqual(R.by('w2', '2026-11-27')?.status, 'pending'); // утро по умолчанию — обработан
+  assert.ok(r.waiting >= 1);
+  assert.equal(tg.to('w1').length, 0);
+
+  await runReports(db(), { now: SAT_20, send: tg.send, deadline: far() });
+  R = await rows();
+  assert.notEqual(R.by('w1', '2026-11-27')?.status, 'pending'); // 20:00 — в окне
+  assert.equal(R.by('w1', '2026-11-27')?.attempts, 1);
+});
+
+test('недельный отчёт: понедельник вне окна — дошлём во вторник в окне, а не потеряем', opts, async () => {
+  const tg = fakeTelegram();
+  await runReports(db(), { now: MON_7, send: tg.send, deadline: far() });
+  let R = await rows();
+  const week = (k: string) => R.list.find((x) => x.staff_id === staff[k].id && x.kind === 'week' && x.period_start === '2026-11-23');
+  assert.equal(week('w1')?.status, 'pending'); // окно 20–22
+  assert.notEqual(week('w2')?.status, 'pending');
+
+  await runReports(db(), { now: TUE_7, send: tg.send, deadline: far() }); // вторник утром — у w1 всё ещё не окно
+  R = await rows();
+  assert.equal(week('w1')?.status, 'pending');
+
+  await runReports(db(), { now: TUE_20, send: tg.send, deadline: far() });
+  R = await rows();
+  assert.notEqual(week('w1')?.status, 'pending'); // недельный дослан во вторник
+  assert.notEqual(R.list.find((x) => x.staff_id === staff.w1.id && x.kind === 'day' && x.period_start === '2026-11-30')?.status, 'pending');
+});
+
+test('ночное и круглосуточное окно — не в 00:07, а в начале окна; узкое окно сорвалось — дошлём в окно следующего дня', opts, async () => {
+  await newTeacher('n1'); // 22 → 6
+  await newTeacher('n2'); // 8 → 8, весь день
+  await newTeacher('n3'); // 20 → 21, первая попытка — 429
+  await db()`update users set notify_report_from = 22, notify_report_to = 6 where id = ${staff.n1.id}`;
+  await db()`update users set notify_report_from = 8, notify_report_to = 8 where id = ${staff.n2.id}`;
+  await db()`update users set notify_report_from = 20, notify_report_to = 21 where id = ${staff.n3.id}`;
+  // 03.12 в группе A занимались — отчёт не пустой, Telegram вызывается
+  const [{ id: lessonId }] = await db()<{ id: string }[]>`select id from lessons where slug = ${`01-send-${run}`}`;
+  const [{ id: studentId }] = await db()<{ id: string }[]>`select id from users where full_name = ${`Студент a ${run}`}`;
+  await db()`insert into attempts (user_id, lesson_id, step_id, answer, is_correct, created_at)
+             values (${studentId}, ${lessonId}, 's1', ${db().json({ choice: 1 } as never)}, true, ${new Date('2026-12-03T06:00:00Z')})`;
+  const tick = (iso: string, plan: Record<number, SendResult[]> = {}) =>
+    runReports(db(), { now: new Date(iso), send: fakeTelegram(plan).send, deadline: far() });
+  const st = async (k: string, p = '2026-12-03') => {
+    const r = (await rows()).list.find((x) => x.staff_id === staff[k].id && x.kind === 'day' && x.period_start === p);
+    return [r?.status, r?.attempts];
+  };
+
+  await tick('2026-12-03T19:07:00Z'); // 04.12 00:07 по Казахстану: отчёт за 03.12 положен, но окна n1 / n2 начались раньше
+  assert.deepEqual(await st('n1'), ['pending', 0]);
+  assert.deepEqual(await st('n2'), ['pending', 0]);
+
+  await tick('2026-12-04T03:07:00Z'); // 08:07 — n2 в начале своего окна
+  assert.notEqual((await st('n2'))[0], 'pending');
+  assert.deepEqual(await st('n1'), ['pending', 0]);
+
+  await tick('2026-12-04T15:07:00Z', { [staff.n3.tg]: [{ ok: false, permanent: false, code: '429' }] }); // 20:07 — 429
+  assert.deepEqual(await st('n3'), ['failed', 1]);
+
+  await tick('2026-12-04T17:07:00Z'); // 22:07 — n1 в начале окна
+  assert.notEqual((await st('n1'))[0], 'pending');
+  assert.deepEqual(await st('n3'), ['failed', 1]); // 22:07 — не окно n3
+
+  await tick('2026-12-05T15:07:00Z'); // 05.12 20:07 — «вчера» уже 04.12, но 03.12 у n3 дошлём
+  const [s3, a3] = await st('n3');
+  assert.ok(s3 !== 'failed' && s3 !== 'pending', String(s3));
+  assert.equal(a3, 2);
+});

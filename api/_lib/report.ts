@@ -70,6 +70,17 @@ export function dueReport(now: Date): Period {
   return isMonday ? periodOf('week', yesterday) : periodOf('day', yesterday);
 }
 
+/**
+ * Недельный отчёт, который ещё можно дослать (#97): прошлая неделя — всю текущую неделю, не только в понедельник.
+ * Окно сотрудника или сбой Telegram в понедельник не должны терять недельный отчёт. В понедельник = dueReport.
+ */
+export function lastWeekReport(now: Date): Period {
+  const today = kzDate(now);
+  const t = Date.parse(`${today}T00:00:00Z`);
+  const sinceMonday = (new Date(t).getUTCDay() + 6) % 7;
+  return periodOf('week', new Date(t - (sinceMonday + 1) * DAY_MS).toISOString().slice(0, 10));
+}
+
 // ── Чистые подсчёты (тестируются без базы) ───────────────────
 
 export interface AttemptRow {

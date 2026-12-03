@@ -429,10 +429,18 @@ test('живая проверка 01.12: «Что значит …?» при п�
   assert.equal(sent[0].body.max_tokens, 800);
 });
 
+test('предмет из базы: в правилах ИИ — название из subjects (content/subjects.json), не id', opts, async () => {
+  const s = await student();
+  await ask(s.tg, { question: 'почему не >?' });
+  assert.match(sent[0].body.messages[0].content, /по предмету «Программирование на Python»/);
+});
+
 test('живая проверка 01.12: интерфейс kk на русском уроке — тьютор отвечает по-казахски', opts, async () => {
   const s = await student();
   await ask(s.tg, { question: 'неге > жарамайды?', lang: 'kk' });
   assert.match(sent[0].body.messages[0].content, /на казахском языке/);
+  // название предмета — из subjects.title_kk (012), не из кода
+  assert.match(sent[0].body.messages[0].content, /по предмету «Python тілінде бағдарламалау»/);
   const [m] = await db()<any[]>`select language from ai_messages where user_id = ${s.id}`;
   assert.equal(m.language, 'kk');
 });
