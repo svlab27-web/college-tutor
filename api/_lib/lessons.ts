@@ -131,6 +131,40 @@ export function parseNumber(raw: unknown): number {
   return parseNumbers(raw)[0] ?? NaN;
 }
 
+// ── Ответ словом / фразой (answer_type text) ──
+// expected: { accept: ["an apple", "one apple"], case?: false, punct?: false }. Правила «что считать ответом»
+// (согласовано с Эльвирой 03.12): не важны регистр (и ё / е), лишние пробелы, знаки по краям и вид апострофа / кавычек.
+// case: true — регистр важен; punct: true — знаки по краям тоже. Опечатки не прощаем; артикли, сокращения, синонимы —
+// педагог перечисляет в accept. common_mistakes.pattern сравниваем так же, после нормализации.
+export interface TextExpected {
+  accept: string[];
+  case?: boolean;
+  punct?: boolean;
+}
+
+export const TEXT_ANSWER_MAX = 200; // знаков в ответе студента; длиннее — не ответ словом
+const EDGE = /^[\s.,!?;:…"()[\]{}]+|[\s.,!?;:…"()[\]{}]+$/gu;
+
+export function normalizeText(raw: string, o: { case?: boolean; punct?: boolean } = {}): string {
+  let t = raw
+    .normalize('NFC')
+    .replace(/[\u2018\u2019\u201B\u02BC\u02B9\u0060\u00B4\u2032]/g, "'") // ’ ‘ ʼ ` ´ ′ → '
+    .replace(/[«»\u201C\u201D\u201E\u201F\u2033]/g, '"') // « » “ ” „ ″ → "
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/ (?=[.,!?;:…])/g, ''); // «yes , i do» = «yes, i do»
+  if (!o.punct) t = t.replace(EDGE, '');
+  if (!o.case) t = t.toLowerCase().replace(/ё/g, 'е');
+  return t;
+}
+
+export function textExpected(v: unknown): TextExpected | null {
+  if (!isObj(v)) return null;
+  const accept = strings(v.accept);
+  if (!accept || !accept.length) return null;
+  return { accept, case: v.case === true, punct: v.punct === true };
+}
+
 function numberExpected(v: unknown): NumberExpected | null {
   return isObj(v) && typeof v.value === 'number' && typeof v.tolerance === 'number'
     ? { value: v.value, tolerance: v.tolerance }
@@ -147,6 +181,7 @@ const TEXT = {
     wrong: 'Пока не так. Возьмите подсказку — готовый ответ не дадим.',
     wrongIndependent: 'Пока не так. Вернитесь к материалам урока и попробуйте ещё раз.',
     notNumber: 'Введите число — например, 1700.',
+    notText: 'Введите ответ словом или фразой.',
     hidden: 'Ответ принят. Самостоятельную проверим, когда включится сохранение прогресса.',
   },
   kk: {
@@ -154,6 +189,7 @@ const TEXT = {
     wrong: 'Әзірге дұрыс емес. Кеңесті алыңыз — дайын жауап берілмейді.',
     wrongIndependent: 'Әзірге дұрыс емес. Сабақ материалын қайта қарап, тағы байқап көріңіз.',
     notNumber: 'Санды енгізіңіз — мысалы, 1700.',
+    notText: 'Жауапты сөзбен немесе сөз тіркесімен енгізіңіз.',
     hidden: 'Жауап қабылданды. Өзіндік тапсырманы прогресс сақтала бастағанда тексереміз.',
   },
 };
@@ -181,6 +217,13 @@ function choiceIndex(raw: unknown, options: number): number {
   return raw;
 }
 
+// Разбор педагога для текстового ответа: шаблон common_mistakes после той же нормализации, что и ответ
+export function textMistake(step: Step, normalized: string, e: TextExpected): string | undefined {
+  return (Array.isArray(step.common_mistakes) ? step.common_mistakes : []).find(
+    (m) => isObj(m) && typeof m.pattern === 'string' && typeof m.feedback === 'string' && normalizeText(m.pattern, e) === normalized,
+  )?.feedback;
+}
+
 function mistake(step: Step, key: string): string | undefined {
   return (Array.isArray(step.common_mistakes) ? step.common_mistakes : []).find(
     (m) => isObj(m) && m.pattern === key && typeof m.feedback === 'string',
@@ -188,7 +231,7 @@ function mistake(step: Step, key: string): string | undefined {
 }
 
 // answer: choice — индекс; number — строка или число; choice + number_part — { choice, number };
-// number + number_part — { number, part }.
+// number + number_part — { number, part }; text — строка (до TEXT_ANSWER_MAX знаков).
 export function checkAnswer(step: Step, variant: number, answer: unknown, lang: Lang): CheckResult {
   const t = TEXT[lang];
   const v = variantOf(step, variant);
@@ -240,7 +283,19 @@ export function checkAnswer(step: Step, variant: number, answer: unknown, lang: 
     return { correct, feedback: correct ? t.correct : mistake(step, String(n[0])) ?? wrong, stored };
   }
 
-  // formula / code / text — проверяет браузер (минимум к показу)
+  if (step.answer_type === 'text') {
+    const expected = textExpected(v && v.expected !== undefined ? v.expected : step.expected);
+    if (!expected) throw new BrowserCheck(step.answer_type);
+    if (typeof answer !== 'string' || Array.from(answer).length > TEXT_ANSWER_MAX) throw new BadAnswer('text');
+    const norm = normalizeText(answer, expected);
+    // в attempts — нормализованный ответ (по нему отчёт ищет одинаковые ошибки), до 100 знаков
+    const stored = { text: Array.from(norm).slice(0, 100).join('') };
+    if (!norm) return { correct: false, feedback: t.notText, stored };
+    const correct = expected.accept.some((a) => normalizeText(a, expected) === norm);
+    return { correct, feedback: correct ? t.correct : textMistake(step, norm, expected) ?? wrong, stored };
+  }
+
+  // formula / code — проверяет браузер (минимум к показу)
   throw new BrowserCheck(step.answer_type);
 }
 

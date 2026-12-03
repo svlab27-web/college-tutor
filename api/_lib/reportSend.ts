@@ -60,6 +60,7 @@ const T = {
     terms: 'Термины',
     resolved: (n: number) => `прояснили ${n}`,
     mass: 'Массовая ошибка',
+    sameText: 'одинаковый ответ словом (не из частых ошибок урока)',
     of: (n: number, m: number) => `${n} из ${m}`,
     help: (n: number) => `Обращения: ${n}`,
     inactive: (d: number, n: number, never: number) => `Не отвечали ${d}+ дней: ${n}${never ? ` (ни разу — ${never})` : ''}`,
@@ -78,6 +79,7 @@ const T = {
     terms: 'Терминдер',
     resolved: (n: number) => `түсінгендер ${n}`,
     mass: 'Жаппай қате',
+    sameText: 'бірдей сөзбен жауап (сабақтың жиі қателерінде жоқ)',
     of: (n: number, m: number) => `${m} ішінен ${n}`,
     help: (n: number) => `Өтініштер: ${n}`,
     inactive: (d: number, n: number, never: number) => `${d}+ күн жауап бермегендер: ${n}${never ? ` (бірде-бір рет — ${never})` : ''}`,
@@ -120,7 +122,8 @@ export function sectionLines(s: Section, lang: Lang): string[] {
   }
   for (const m of r.mass_errors.slice(0, TOP)) {
     const fb = m.feedback ? ` («${esc(m.feedback)}»)` : '';
-    out.push(`${t.mass}: «${lesson(m.lesson_id, m.lesson)}», ${t.step} «${esc(m.step)}» — «${esc(m.answer)}», ${t.of(m.students, m.answered)}${fb}`);
+    const answer = m.answer_hidden ? t.sameText : `«${esc(m.answer)}»`;
+    out.push(`${t.mass}: «${lesson(m.lesson_id, m.lesson)}», ${t.step} «${esc(m.step)}» — ${answer}, ${t.of(m.students, m.answered)}${fb}`);
   }
   if (r.mass_errors.length > TOP) out.push(`${t.mass}: ${t.more(r.mass_errors.length - TOP)}`);
   if (r.help_requests) out.push(t.help(r.help_requests));

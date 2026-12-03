@@ -2,7 +2,7 @@
 // разбор ответа, проверка «нет готового ответа», запасной ответ. Маршрут — routes/tutor.ts.
 
 import { env } from './env';
-import { parseNumbers, type Lang, type Step } from './lessons';
+import { normalizeText, parseNumbers, textExpected, textMistake, type Lang, type Step } from './lessons';
 import { redactPii } from './pii';
 
 type Obj = Record<string, unknown>;
@@ -105,6 +105,8 @@ function etalon(step: Step): string {
   }
   const e = step.expected as unknown;
   if (step.answer_type === 'number' && isObj(e) && typeof e.value === 'number') lines.push(`Верный ответ: ${e.value}`);
+  const te = step.answer_type === 'text' ? textExpected(e) : null;
+  if (te) lines.push(`Верный ответ (засчитываем любой из них): ${te.accept.map((a) => `«${a}»`).join(', ')}`);
   const np = (step as Obj).number_part;
   if (isObj(np) && isObj(np.expected) && typeof np.expected.value === 'number') lines.push(`Верное число (${str(np.label)}): ${np.expected.value}`);
   if (str((step as Obj).solution)) lines.push(`Решение педагога:\n${str((step as Obj).solution)}`);
@@ -122,6 +124,13 @@ function typedNumber(raw: unknown): string {
   return Number.isFinite(n) ? `число ${n}` : 'не число';
 }
 
+/** Ответ словом для запроса: похожее на личные данные не уходит; теги экранированы, до 100 знаков (как в attempts). */
+function typedText(raw: unknown): string {
+  const s = String(raw ?? '');
+  if (redactPii(s).block.length) return 'данные, похожие на личные (скрыты)';
+  return `«${escapeTag(s).replace(/[«»]/g, '"').replace(/\s+/g, ' ').slice(0, 100)}»`;
+}
+
 function attemptText(step: Step, a: { answer: Obj; correct: boolean | null }): string {
   const parts: string[] = [];
   if (typeof a.answer.choice === 'number') {
@@ -129,6 +138,7 @@ function attemptText(step: Step, a: { answer: Obj; correct: boolean | null }): s
     parts.push(`выбрал вариант ${a.answer.choice + 1}${o !== undefined ? `) ${o}` : ''}`);
   }
   if (a.answer.number !== undefined) parts.push(`ввёл ${typedNumber(a.answer.number)}`);
+  if (typeof a.answer.text === 'string') parts.push(`написал ${typedText(a.answer.text)}`);
   if (a.answer.part !== undefined) parts.push(`вторая часть — ${typedNumber(a.answer.part)}`);
   const verdict = a.correct === true ? 'Ответ верный.' : a.correct === false ? 'Ответ неверный.' : '';
   return `Студент ${parts.join(', ') || 'ответил'}. ${verdict}`.trim();
@@ -288,6 +298,9 @@ export function shownFeedback(step: Step, attempt: { answer: Obj; correct: boole
   // «увиденное» попадал разбор чужого варианта, которого студент не видел.
   if (!attempt || attempt.correct !== false) return '';
   const a = attempt.answer;
+  // text: в attempts — уже нормализованный ответ; разбор — тот, что нашёл checkAnswer (textMistake)
+  const te = step.answer_type === 'text' ? textExpected(step.expected) : null;
+  if (te) return typeof a.text === 'string' && a.text ? (textMistake(step, a.text, te) ?? '') : '';
   let key: string | null = null;
   if (step.answer_type === 'choice' && typeof a.choice === 'number' && a.choice !== step.expected) key = String(a.choice);
   if (step.answer_type === 'number' && a.number !== undefined) {
@@ -427,6 +440,20 @@ export function leaksAnswer(replyRaw: string, lesson: Obj, step: Step, shown = '
     }
   }
   const e = step.expected as unknown;
+  // Ответ словом: любой из accept целым словом / фразой (после той же нормализации: регистр, апостроф, кавычки) —
+  // кроме того, что студент уже видит (название, условие, код шага, показанный разбор)
+  const te = step.answer_type === 'text' ? textExpected(e) : null;
+  if (te) {
+    const o = { case: te.case, punct: true }; // знаки внутри фразы не трогаем, только приводим вид
+    const r = normalizeText(reply, o);
+    const v = normalizeText(visible, o);
+    for (const a of te.accept) {
+      const n = normalizeText(a, te);
+      if (!n) continue;
+      const re = new RegExp(`(?<![\\p{L}\\p{N}_'])${escapeRe(n)}(?![\\p{L}\\p{N}_'])`, te.case ? 'u' : 'iu');
+      if (!re.test(v) && re.test(r)) return 'text';
+    }
+  }
   if (step.answer_type === 'number' && isObj(e) && typeof e.value === 'number') expectedNums.push(e.value);
   const np = (step as Obj).number_part;
   if (isObj(np) && isObj(np.expected) && typeof np.expected.value === 'number') expectedNums.push(np.expected.value);

@@ -3,7 +3,7 @@
 // и без кризисных обменов (они — куратору, #88). Имена — только у студентов с действующим согласием.
 
 import type postgres from 'postgres';
-import { checkAnswer, parseNumbers, stepsOf, type Step } from './lessons';
+import { checkAnswer, parseNumbers, stepsOf, textExpected, textMistake, type Step } from './lessons';
 import { CONSENT_DOC_VERSION, kzDate, profileStatus } from './profile';
 
 type Sql = postgres.Sql | postgres.TransactionSql;
@@ -112,8 +112,9 @@ export function stuckOf(rows: AttemptRow[]): Map<string, Set<string>> {
 }
 
 export interface AnswerPart {
-  part: 'choice' | 'number' | 'part';
-  /** как в common_mistakes.pattern: номер варианта или число строкой; NOT_NUMBER — в поле числа не число */
+  part: 'choice' | 'number' | 'part' | 'text';
+  /** как в common_mistakes.pattern: номер варианта или число строкой; NOT_NUMBER — в поле числа не число;
+   *  text — нормализованный ответ словом (как в attempts) */
   value: string;
 }
 
@@ -125,6 +126,7 @@ export function answerParts(answer: Obj | null | undefined): AnswerPart[] {
   if (!answer || typeof answer !== 'object') return [];
   const out: AnswerPart[] = [];
   if (typeof answer.choice === 'number') out.push({ part: 'choice', value: String(answer.choice) });
+  if (typeof answer.text === 'string' && answer.text) out.push({ part: 'text', value: answer.text });
   for (const p of ['number', 'part'] as const) {
     if (answer[p] === undefined || answer[p] === null) continue;
     const n = parseNumbers(answer[p])[0];
@@ -154,7 +156,7 @@ export function wrongPartsOf(step: Step | undefined, answer: Obj | null | undefi
   const parts = answerParts(answer);
   if (!step || !answer || !parts.length) return [];
   const compound = step.number_part !== undefined;
-  const input = compound ? answer : step.answer_type === 'choice' ? answer.choice : answer.number;
+  const input = compound ? answer : step.answer_type === 'choice' ? answer.choice : step.answer_type === 'text' ? answer.text : answer.number;
   try {
     const r = checkAnswer(step, 0, input, 'ru');
     if (r.correct) return [];
@@ -222,7 +224,8 @@ export interface Report {
   active: { count: number; hidden: number; students: (ReportStudent & { steps_done: number; lessons_done: number })[] };
   stuck: { lesson_id: string; lesson: string; step_id: string; step: string; count: number; hidden: number; students: ReportStudent[] }[];
   terms: { term: string; stumbled: number; resolved: number }[];
-  mass_errors: (MassError & { lesson: string; step: string; answer: string; feedback: string | null })[];
+  /** answer_hidden — ответ словом не из common_mistakes: свободный ввод студента в отчёт не берём, answer пустой (ревью Эльвиры 03.12) */
+  mass_errors: (MassError & { lesson: string; step: string; answer: string; answer_hidden?: boolean; feedback: string | null })[];
   /** обращений «Нужна помощь» за период по урокам предмета — созданных, а не открытых сейчас: прошлый отчёт не меняется */
   help_requests: number;
   /** только у недельного */
@@ -244,7 +247,15 @@ function stepOf(lessons: Map<string, LessonRow>, lessonId: string, stepId: strin
   return l ? stepsOf(l.content).find((s) => s.id === stepId) : undefined;
 }
 
+// Ответ словом показываем, только если он из common_mistakes педагога: это его текст, а не ввод студента
+function textPattern(step: Step | undefined, part: AnswerPart): string | null {
+  const te = step?.answer_type === 'text' ? textExpected(step.expected) : null;
+  if (!step || !te) return null;
+  return (step.common_mistakes ?? []).find((m) => m && typeof m.pattern === 'string' && textMistake({ ...step, common_mistakes: [m] }, part.value, te) !== undefined)?.pattern ?? null;
+}
+
 function answerText(step: Step | undefined, part: AnswerPart): string {
+  if (part.part === 'text') return textPattern(step, part) ?? '';
   if (part.part === 'choice') {
     const i = Number(part.value);
     const opt = step?.options?.[i];
@@ -257,10 +268,19 @@ function answerText(step: Step | undefined, part: AnswerPart): string {
 // у числового — число. Число на шаге-выборе с шаблонами вариантов не сравниваем.
 function mistakeFeedback(step: Step | undefined, part: AnswerPart): string | null {
   if (!step || part.part === 'part' || part.value === NOT_NUMBER) return null;
+  if (part.part === 'text') {
+    const te = step.answer_type === 'text' ? textExpected(step.expected) : null;
+    const f = te ? textMistake(step, part.value, te) : undefined;
+    return f === undefined ? null : clipFeedback(f);
+  }
   if (part.part === 'number' && step.answer_type !== 'number') return null;
   const m = (step?.common_mistakes ?? []).find((x) => x && x.pattern === part.value && typeof x.feedback === 'string');
   if (!m) return null;
-  const f = m.feedback.trim();
+  return clipFeedback(m.feedback);
+}
+
+function clipFeedback(feedback: string): string {
+  const f = feedback.trim();
   const chars = Array.from(f); // по символам, не по UTF-16: эмодзи не режем пополам
   return chars.length > 60 ? `${chars.slice(0, 59).join('').trimEnd()}…` : f;
 }
@@ -419,7 +439,17 @@ export async function buildReport(
     ).map((m) => {
       const step = stepOf(lessons, m.lesson_id, m.step_id);
       const part: AnswerPart = { part: m.part, value: m.value };
-      return { ...m, lesson: lessons.get(m.lesson_id)?.title ?? '', step: step?.title ?? m.step_id, answer: answerText(step, part), feedback: mistakeFeedback(step, part) };
+      const answer = answerText(step, part);
+      const hidden = m.part === 'text' && !answer;
+      return {
+        ...m,
+        // свободный ввод студента не уходит ни в кабинет, ни в Telegram: value — тоже
+        ...(hidden ? { value: '', answer_hidden: true } : {}),
+        lesson: lessons.get(m.lesson_id)?.title ?? '',
+        step: step?.title ?? m.step_id,
+        answer,
+        feedback: mistakeFeedback(step, part),
+      };
     }),
     help_requests,
     empty: false,

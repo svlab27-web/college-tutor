@@ -141,3 +141,27 @@ test('лаборатория в переводе: числа те же, что �
   (((kk.steps as Obj[]).find((s) => s.id === 's3')!).lab as Obj).threshold = 2000;
   assert.deepEqual(structureDiff(structureOf(ru), structureOf(kk)), ['steps[2].lab.threshold']);
 });
+
+test('ответ словом: accept обязателен; повторы и частая ошибка, равная верному, — ошибки', () => {
+  const c = read('python/01-skidka-v-kafe.json');
+  const s0 = (c.steps as Obj[])[0];
+  const withText = (expected: unknown, mistakes?: unknown) => {
+    const x = structuredClone(c);
+    const s = (x.steps as Obj[])[0];
+    Object.assign(s, { answer_type: 'text', expected: expected as never });
+    delete s.options;
+    delete s.lab;
+    if (mistakes) s.common_mistakes = mistakes as never;
+    else delete s.common_mistakes;
+    return validateLesson(x).join('\n');
+  };
+  assert.ok(s0);
+  assert.equal(withText({ accept: ['an apple', 'one apple'] }), '');
+  assert.match(withText(undefined), /steps\[0\]\.expected: нужен \{ accept/);
+  assert.match(withText({ accept: [] }), /нужен \{ accept/);
+  assert.match(withText({ accept: ['an apple', 'An Apple.'] }), /«An Apple\.» = «an apple»/);
+  assert.match(withText({ accept: ['?!'] }), /после нормализации пустой/);
+  assert.match(withText({ accept: ['x'], case: 'yes' }), /case: true \/ false/);
+  assert.match(withText({ accept: ['x'], typo: 1 }), /лишние поля typo/);
+  assert.match(withText({ accept: ['an apple'] }, [{ pattern: 'An apple!', feedback: 'нет' }]), /частая ошибка «An apple!» совпадает с верным ответом/);
+});

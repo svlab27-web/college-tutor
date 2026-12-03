@@ -129,3 +129,16 @@ test('telegramSender: HTML, кнопка, токен только в адрес�
   const down = telegramSender('t', (async () => { throw new Error('ECONNRESET'); }) as unknown as typeof fetch);
   assert.deepEqual(await down({ chat_id: 1, text: 'x' }, 5000), { ok: false, permanent: false, code: 'network' });
 });
+
+test('ответ словом не из частых ошибок — без текста студента, только числом (ревью Эльвиры 03.12)', () => {
+  const r = report({
+    mass_errors: [
+      { lesson_id: 'l', step_id: 't1', part: 'text', value: '', answer_hidden: true, students: 4, answered: 10, lesson: 'Артикли', step: 'Яблоко', answer: '', feedback: null },
+      { lesson_id: 'l', step_id: 't2', part: 'text', value: 'a apple', students: 3, answered: 10, lesson: 'Артикли', step: 'Груша', answer: 'a apple', feedback: 'Перед гласным — an.' },
+    ],
+  });
+  const ru = formatReport([sec('ИС-00', r)], day, 'ru')!;
+  assert.match(ru, /шаг «Яблоко» — одинаковый ответ словом \(не из частых ошибок урока\), 4 из 10/);
+  assert.match(ru, /шаг «Груша» — «a apple», 3 из 10 \(«Перед гласным — an\.»\)/);
+  assert.match(formatReport([sec('ИС-00', r)], day, 'kk')!, /бірдей сөзбен жауап/);
+});

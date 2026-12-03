@@ -364,3 +364,36 @@ test('тьютор на «ты»: «выбери / ставь / таңда вт�
   for (const p of ['Ответ — за тобой: подумай.', 'Ответ — твой выбор, что делает =?', 'Жауап — өзіңде, ойлан.', 'Ответ: подумай сам, что делает ='])
     assert.equal(leaksAnswer(p, {}, s), null, p);
 });
+
+// ── Ответ словом (answer_type text) ──
+const word: Step = {
+  id: 't1', title: 'Артикль', prompt: 'Впиши артикль и слово: I ate ___ apple.', answer_type: 'text', hints: ['Какой звук в начале apple?'],
+  expected: { accept: ['an apple', 'one apple'] }, common_mistakes: [{ pattern: 'a apple', feedback: 'Перед гласным звуком — an.' }],
+};
+
+test('text: эталон для ИИ — все засчитываемые ответы; ответ студента — в кавычках, личное скрыто', () => {
+  const sys = buildMessages({ lang: 'ru', subject: 'Английский язык', lesson, step: word, mode: 'explain', attempt: { answer: { text: 'a apple' }, correct: false }, history: [] });
+  const all = sys.map((m) => m.content).join('\n');
+  assert.match(all, /Верный ответ \(засчитываем любой из них\): «an apple», «one apple»/);
+  assert.match(all, /Студент написал «a apple»\. Ответ неверный\./);
+  const pii = buildMessages({ lang: 'ru', subject: 'Английский язык', lesson, step: word, mode: 'explain', attempt: { answer: { text: 'мой телефон 87011234567' }, correct: false }, history: [] });
+  const piiAll = pii.map((m) => m.content).join('\n');
+  assert.ok(!piiAll.includes('87011234567'));
+  assert.match(piiAll, /написал данные, похожие на личные \(скрыты\)/);
+});
+
+test('text: «нет готового ответа» — верная фраза целиком, в любом регистре; часть слова и увиденное — не утечка', () => {
+  assert.equal(leaksAnswer('Подумай: может быть, An Apple?', lesson, word), 'text');
+  assert.equal(leaksAnswer('Например, one apple — тоже подойдёт.', lesson, word), 'text');
+  assert.equal(leaksAnswer('Какой звук в начале слова apple — гласный или согласный?', lesson, word), null);
+  assert.equal(leaksAnswer('Сравни с pineapple: ananapple не слово.', lesson, word), null);
+  // в условии ответ уже есть — не утечка
+  const seen: Step = { ...word, prompt: 'Почему говорят an apple, а не a apple?' };
+  assert.equal(leaksAnswer('Скажи вслух: an apple.', lesson, seen), null);
+});
+
+test('text: показанный разбор — тот, что нашёл checkAnswer по нормализованному ответу', () => {
+  assert.equal(shownFeedback(word, { answer: { text: 'a apple' }, correct: false }), 'Перед гласным звуком — an.');
+  assert.equal(shownFeedback(word, { answer: { text: 'an aple' }, correct: false }), '');
+  assert.equal(shownFeedback(word, { answer: { text: 'an apple' }, correct: true }), '');
+});

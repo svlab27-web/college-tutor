@@ -412,7 +412,7 @@ const RT={ru:{tab:'Отчёт',title:'Отчёт по группе',sub:'Тол�
   activeTitle:'Занимались',activeLine:(s,l)=>`${s} ${plural(s,['шаг','шага','шагов'])}, закончено уроков: ${l}`,
   stuckTitle:'Застряли',stuckSub:'Три неверных ответа подряд на шаге, и за период шаг так и не пройден.',stuckLine:(l,s)=>`«${l}», шаг «${s}»`,
   termsTitle:'Термины',termsSub:'Студенты споткнулись о слово в объяснении тьютора.',termLine:(a,b)=>`споткнулись ${a}, прояснили ${b}`,
-  massTitle:'Массовые ошибки',massSub:'Один и тот же неверный ответ у нескольких студентов.',massLine:(a,b)=>`${a} из ${b} ответивших`,
+  massTitle:'Массовые ошибки',massSub:'Один и тот же неверный ответ у нескольких студентов.',sameText:'одинаковый ответ словом (не из частых ошибок урока)',massLine:(a,b)=>`${a} из ${b} ответивших`,
   helpTitle:'Обращения',helpLine:n=>`За период «Нужна помощь»: ${n}. Сами обращения — во вкладке «Обращения».`,
   inactiveTitle:d=>`Не отвечали на задания ${d}+ дней`,never:'ни разу',lastAt:d=>`последний ответ ${d}`,
   unresTitle:'Не прояснили к концу недели',unresLine:n=>`${n} ${plural(n,['студент','студента','студентов'])}`,
@@ -426,7 +426,7 @@ const RT={ru:{tab:'Отчёт',title:'Отчёт по группе',sub:'Тол�
   activeTitle:'Оқығандар',activeLine:(s,l)=>`${s} қадам, аяқталған сабақ: ${l}`,
   stuckTitle:'Кептелгендер',stuckSub:'Қадамда қатарынан үш қате жауап, және кезең ішінде қадам өтілмеген.',stuckLine:(l,s)=>`«${l}», «${s}» қадамы`,
   termsTitle:'Терминдер',termsSub:'Студенттер тьютор түсіндірмесіндегі сөзге сүрінді.',termLine:(a,b)=>`сүрінді ${a}, түсінді ${b}`,
-  massTitle:'Жаппай қателер',massSub:'Бірнеше студентте бірдей қате жауап.',massLine:(a,b)=>`жауап бергендердің ${b} ішінен ${a}`,
+  massTitle:'Жаппай қателер',massSub:'Бірнеше студентте бірдей қате жауап.',sameText:'бірдей сөзбен жауап (сабақтың жиі қателерінде жоқ)',massLine:(a,b)=>`жауап бергендердің ${b} ішінен ${a}`,
   helpTitle:'Өтініштер',helpLine:n=>`Кезең ішінде «Көмек керек»: ${n}. Өтініштердің өзі — «Өтініштер» бөлімінде.`,
   inactiveTitle:d=>`${d}+ күн тапсырмаларға жауап бермегендер`,never:'бірде-бір рет',lastAt:d=>`соңғы жауап ${d}`,
   unresTitle:'Апта соңына дейін түсінбегендер',unresLine:n=>`${n} студент`,
@@ -491,7 +491,7 @@ function report(){
   const parts=[];
   parts.push(card(RT.activeTitle,'',R.active.students.map(s=>`<div class="topic"><div class="grow"><b>${esc(s.name)}</b><div class="muted">${RT.activeLine(s.steps_done,s.lessons_done)}</div></div></div>`).join('')+hid(R.active.hidden)+(R.active.count?'':`<div class="muted">${RT.none}</div>`)));
   if(R.stuck.length)parts.push(card(RT.stuckTitle,RT.stuckSub,R.stuck.map(s=>`<div class="topic"><span class="num">${s.count}</span><div class="grow"><b>${esc(RT.stuckLine(s.lesson,s.step))}</b>${names(s.students)}${hid(s.hidden)}</div></div>`).join('')));
-  if(R.mass_errors.length)parts.push(card(RT.massTitle,RT.massSub,R.mass_errors.map(m=>`<div class="topic"><span class="num">!</span><div class="grow"><b>${esc(RT.stuckLine(m.lesson,m.step))} — «${esc(m.answer)}»</b><div class="muted">${RT.massLine(m.students,m.answered)}${m.feedback?` · ${esc(m.feedback)}`:''}</div></div></div>`).join('')));
+  if(R.mass_errors.length)parts.push(card(RT.massTitle,RT.massSub,R.mass_errors.map(m=>`<div class="topic"><span class="num">!</span><div class="grow"><b>${esc(RT.stuckLine(m.lesson,m.step))} — ${m.answer_hidden?esc(RT.sameText):`«${esc(m.answer)}»`}</b><div class="muted">${RT.massLine(m.students,m.answered)}${m.feedback?` · ${esc(m.feedback)}`:''}</div></div></div>`).join('')));
   if(R.terms.length)parts.push(card(RT.termsTitle,RT.termsSub,R.terms.map(t=>`<div class="topic"><div class="grow"><b>«${esc(t.term)}»</b><div class="muted">${RT.termLine(t.stumbled,t.resolved)}</div></div></div>`).join('')));
   if(R.terms_unresolved&&R.terms_unresolved.length)parts.push(card(RT.unresTitle,'',R.terms_unresolved.map(t=>`<div class="topic"><div class="grow"><b>«${esc(t.term)}»</b><div class="muted">${RT.unresLine(t.students)}</div></div></div>`).join('')));
   if(R.inactive&&R.inactive.count)parts.push(card(RT.inactiveTitle(R.inactive.days),'',R.inactive.students.map(s=>`<div class="topic"><div class="grow"><b>${esc(s.name)}</b><div class="muted">${s.last_at?RT.lastAt(fmtDate(s.last_at)):RT.never}</div></div></div>`).join('')+hid(R.inactive.hidden)));

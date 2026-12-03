@@ -136,3 +136,33 @@ test('массовая ошибка на составном шаге: 5 выбр
   const m = massErrorsOf(rows, (r) => wrongPartsOf(choiceNumber, r.answer));
   assert.deepEqual(m.map((x) => [x.part, x.value, x.students, x.answered]), [['number', '800', 4, 5]]);
 });
+
+// ── Ответ словом (ревью Эльвиры 03.12): массовые ошибки и «застряли» по нормализованному ответу ──
+const word: Step = {
+  id: 't1', title: 'Артикль', prompt: 'I ate ___ apple.', answer_type: 'text', hints: [],
+  expected: { accept: ['an apple'] }, common_mistakes: [{ pattern: 'A apple', feedback: 'Перед гласным — an.' }],
+};
+
+test('text: части ответа и неверная часть — нормализованный текст; верный — не ошибка', () => {
+  assert.deepEqual(answerParts({ text: 'a apple' }), [{ part: 'text', value: 'a apple' }]);
+  assert.deepEqual(wrongPartsOf(word, { text: 'a apple' }), [{ part: 'text', value: 'a apple' }]);
+  assert.deepEqual(wrongPartsOf(word, { text: 'an apple' }), []);
+  assert.deepEqual(answerParts({ text: '' }), []);
+});
+
+test('text: массовая ошибка — одинаковый нормализованный ответ у ≥ 3 студентов', () => {
+  const rows = [
+    ...['u1', 'u2', 'u3'].map((u) => a(u, 't1', false, { text: 'a apple' })),
+    ...['u4', 'u5', 'u6'].map((u) => a(u, 't1', false, { text: 'an aple' })),
+    ...['u7', 'u8'].map((u) => a(u, 't1', false, { text: `the apple ${u}` })),
+    a('ok1', 't1', true, { text: 'an apple' }),
+  ];
+  const m = massErrorsOf(rows, (r) => wrongPartsOf(word, r.answer));
+  assert.deepEqual(m.map((x) => [x.part, x.value, x.students, x.answered]).sort(), [['text', 'a apple', 3, 9], ['text', 'an aple', 3, 9]]);
+});
+
+test('text: застрял — 3 неверных ответа словом подряд, шаг не пройден', () => {
+  const rows = ['a apple', 'the apple', 'apple'].map((x) => a('w1', 't1', false, { text: x }));
+  assert.deepEqual([...(stuckOf(rows).get(`${L}|t1`) ?? [])], ['w1']);
+  assert.equal(stuckOf([...rows, a('w1', 't1', true, { text: 'an apple' })]).size, 0);
+});

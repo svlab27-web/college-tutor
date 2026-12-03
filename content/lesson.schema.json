@@ -104,7 +104,7 @@
             }
           },
           "expected": {
-            "description": "choice: индекс; number: {value, tolerance}; formula/text: эталон"
+            "description": "choice: индекс; number: {value, tolerance}; text: {accept: [строки], case?: false, punct?: false} — сервер сравнивает без регистра (и ё/е), лишних пробелов, знаков по краям и вида апострофа; formula: эталон"
           },
           "starter_code": {
             "type": "string"
