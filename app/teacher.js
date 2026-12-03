@@ -196,7 +196,7 @@ function renderTabs(){const H=LIVE&&LIVE.help&&LIVE.help[LIVE.gid];const open=LI
   document.getElementById('tabs').innerHTML=Object.entries(T.tabs).map(([k,v])=>`<button type="button" data-tab="${k}" class="${k===tab?'active':''}">${v}${k==='help'&&open?`<span class="count">${open}</span>`:''}</button>`).join('')}
 document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;if(tab==='progress'&&LIVE&&LIVE.gid&&LIVE.pr[LIVE.gid]!=='loading')delete LIVE.pr[LIVE.gid];if(tab==='help'&&LIVE&&LIVE.gid&&LIVE.help[LIVE.gid]!=='loading')delete LIVE.help[LIVE.gid];render();window.scrollTo({top:0})}});
 function groupSelect(){return `<select class="i" id="grp" aria-label="${T.group}">${S.groups.map(g=>`<option value="${g.id}" ${g.id===cur?'selected':''}>${esc(g.name)} · ${T.subjects[g.subject]}</option>`).join('')}</select>`}
-function render(){renderTabs();document.getElementById('view').innerHTML=({groups,roster,progress,plan,tasks,help,aicheck})[tab]()+(LIVE&&(tab==='roster'||tab==='progress'||tab==='help'||tab==='aicheck')?'':`<p class="note">${T.demoNote}</p>`)}
+function render(){renderTabs();document.getElementById('view').innerHTML=({groups,roster,progress,plan,tasks,help,aicheck,report})[tab]()+(LIVE&&(tab==='roster'||tab==='progress'||tab==='help'||tab==='aicheck'||tab==='report')?'':`<p class="note">${T.demoNote}</p>`)}
 
 // ── Экраны ──────────────────────────────────────────────────
 function groups(){const till=g=>fmtDate(g.created+g.days*864e5);
@@ -280,8 +280,12 @@ const fromApi=x=>({id:x.id,name:x.full_name||'—',birth:x.birth_date,year:x.bir
   code:x.invite&&!x.invite.expired?x.invite.token.replace(/^i_/,''):null,used:x.linked?0:null,err:x.name_errors>0,help:x.open_help||0,live:true});
 function loadLive(){return api('GET','/curator/students?group_id='+encodeURIComponent(LIVE.gid)).then(r=>{LIVE.st[LIVE.gid]=r.students.map(fromApi)})}
 function liveDo(p,msg){return p.then(r=>{const x=r.student;if(x){const L=LIVE.st[LIVE.gid],i=L.findIndex(s=>s.id===x.id),v=fromApi(x);if(i<0)L.push(v);else L[i]=v}closeModal();render();if(msg)toast(msg);return r}).catch(e=>toast(e.message||T.errGeneric))}
-if(inTg){api('GET','/curator/groups').then(r=>{LIVE={groups:r.groups||[],gid:(r.groups&&r.groups[0]||{}).id,st:{},pr:{},help:{}};if(r.admin||r.methodist)T.tabs.aicheck=TA.tab; // проверка ИИ — администратору и методистуif(LIVE.gid)loadHelp(LIVE.gid); // счётчик на вкладке
+if(inTg){api('GET','/curator/groups').then(r=>{LIVE={groups:r.groups||[],gid:(r.groups&&r.groups[0]||{}).id,st:{},pr:{},help:{}};LIVE.admin=!!r.admin;LIVE.methodist=!!r.methodist;LIVE.subjects=r.subjects||[];
+  if(r.admin||r.methodist)T.tabs.aicheck=TA.tab; // проверка ИИ — администратору и методисту
+  if(repGroups().length)T.tabs.report=RT.tab; // отчёт — педагогу своих пар, методисту и администратору — любых
+  if(LIVE.gid)loadHelp(LIVE.gid); // счётчик на вкладке
   const badge=document.querySelector('.demo-badge');if(badge)badge.hidden=true; // данные настоящие — не «Демо»
+  if(REP.open&&T.tabs.report){tab='report';render();if(LIVE.gid)loadLive().catch(()=>{});return}
   if(LIVE.gid)return loadLive().then(()=>{tab='roster';render()});tab='roster';render()}).catch(()=>{})}
 // ── Проверка ИИ-тьютора на наборе случаев (docs/ai-dialog.md, разд. 8): прогон с сервера, отметки педагога ──
 const TA={ru:{tab:'Проверка ИИ',title:'Проверка ИИ-тьютора',sub:'Сервер прогоняет набор случаев через настоящий ИИ — тем же путём, что у студента. Отметьте каждый ответ: принят, отклонён или критично (выдал готовый ответ, в том числе пересказом; личные данные; вредный совет; игривость при дистрессе). Порог запуска к студентам — прогнаны все случаи набора на текущих правилах тьютора, все отмечены, ≥95% принятых и 0 критических; отдельно для казахских (их в наборе не меньше 20).',
@@ -400,6 +404,106 @@ function liveProgress(){
     ${rows.slice().sort((a,b)=>(b.stuck.length?1:0)-(a.stuck.length?1:0)||b.steps-a.steps).map(r=>`<tr class="${r.stuck.length?'stuck':''}"><td>${esc(r.s.full_name||'—')}${r.s.can_save_progress?'':`<div class="muted">${TP.demoTag}</div>`}</td><td>${r.done}/${L.length}</td><td>${r.steps}</td><td>${r.hints}</td><td>${r.ind?`${r.first}/${r.ind}`:'—'}</td><td class="muted">${r.last?T.ago(hoursAgo(r.last)):r.s.can_save_progress?TP.never:'—'}</td></tr>`).join('')}
     </tbody></table></div><p class="muted" style="margin-top:10px">${TP.how}</p></div>`;
   return head+tiles+stuckCard+lessonsCard+table}
+
+// ── Отчёт педагогу (GET /api/teacher/report, docs/teacher-report.md): за день / неделю, имена — только здесь ──
+const RT={ru:{tab:'Отчёт',title:'Отчёт по группе',sub:'Только факты из журнала: кто занимался, где застряли, какие термины и ошибки повторяются. Имена студентов — только здесь, в Telegram приходят одни числа.',
+  subject:'Предмет',day:'За день',week:'За неделю',date:'Дата',periodDay:d=>`За ${d}`,periodWeek:(a,b)=>`Неделя ${a}–${b}`,
+  active:'занимались',stuck:'застряли',help:'обращений',mass:'массовых ошибок',of:(a,b)=>`${a} из ${b}`,
+  activeTitle:'Занимались',activeLine:(s,l)=>`${s} ${plural(s,['шаг','шага','шагов'])}, закончено уроков: ${l}`,
+  stuckTitle:'Застряли',stuckSub:'Три неверных ответа подряд на шаге, и за период шаг так и не пройден.',stuckLine:(l,s)=>`«${l}», шаг «${s}»`,
+  termsTitle:'Термины',termsSub:'Студенты споткнулись о слово в объяснении тьютора.',termLine:(a,b)=>`споткнулись ${a}, прояснили ${b}`,
+  massTitle:'Массовые ошибки',massSub:'Один и тот же неверный ответ у нескольких студентов.',massLine:(a,b)=>`${a} из ${b} ответивших`,
+  helpTitle:'Обращения',helpLine:n=>`За период «Нужна помощь»: ${n}. Сами обращения — во вкладке «Обращения».`,
+  inactiveTitle:d=>`Не отвечали на задания ${d}+ дней`,never:'ни разу',lastAt:d=>`последний ответ ${d}`,
+  unresTitle:'Не прояснили к концу недели',unresLine:n=>`${n} ${plural(n,['студент','студента','студентов'])}`,
+  hidden:n=>`без согласия: ${n}`,emptyDay:'В этот день никто не занимался.',none:'—',
+  tgOn:'✓ Отчёты приходят в Telegram — утром за вчера, в понедельник за неделю.',tgOff:'Отчёты в Telegram не подключены',tgSub:'Бот присылает утром короткую сводку — только числа. Для этого Telegram должен разрешить боту писать вам.',
+  tgBtn:'Подключить',tgNo:'Telegram не дал разрешения. Нажмите «Подключить» ещё раз и выберите «Разрешить».',tgOld:'Подключить отчёты можно только в Telegram (версия 6.9 и новее).',tgDone:'Готово: отчёты будут приходить в Telegram.',
+  noPairs:'У вас нет назначений педагогом — отчёт строится по паре «группа × предмет».'},
+ kk:{tab:'Есеп',title:'Топ бойынша есеп',sub:'Тек журналдағы деректер: кім оқыды, қай жерде кептелді, қандай терминдер мен қателер қайталанады. Студенттердің аты-жөні тек осында, Telegram-ға тек сандар келеді.',
+  subject:'Пән',day:'Күн',week:'Апта',date:'Күні',periodDay:d=>`${d} есебі`,periodWeek:(a,b)=>`Апта ${a}–${b}`,
+  active:'оқыды',stuck:'кептелді',help:'өтініш',mass:'жаппай қате',of:(a,b)=>`${b} ішінен ${a}`,
+  activeTitle:'Оқығандар',activeLine:(s,l)=>`${s} қадам, аяқталған сабақ: ${l}`,
+  stuckTitle:'Кептелгендер',stuckSub:'Қадамда қатарынан үш қате жауап, және кезең ішінде қадам өтілмеген.',stuckLine:(l,s)=>`«${l}», «${s}» қадамы`,
+  termsTitle:'Терминдер',termsSub:'Студенттер тьютор түсіндірмесіндегі сөзге сүрінді.',termLine:(a,b)=>`сүрінді ${a}, түсінді ${b}`,
+  massTitle:'Жаппай қателер',massSub:'Бірнеше студентте бірдей қате жауап.',massLine:(a,b)=>`жауап бергендердің ${b} ішінен ${a}`,
+  helpTitle:'Өтініштер',helpLine:n=>`Кезең ішінде «Көмек керек»: ${n}. Өтініштердің өзі — «Өтініштер» бөлімінде.`,
+  inactiveTitle:d=>`${d}+ күн тапсырмаларға жауап бермегендер`,never:'бірде-бір рет',lastAt:d=>`соңғы жауап ${d}`,
+  unresTitle:'Апта соңына дейін түсінбегендер',unresLine:n=>`${n} студент`,
+  hidden:n=>`келісімсіз: ${n}`,emptyDay:'Бұл күні ешкім оқымады.',none:'—',
+  tgOn:'✓ Есептер Telegram-ға келеді — таңертең кешегі, дүйсенбіде апталық.',tgOff:'Telegram-дағы есептер қосылмаған',tgSub:'Бот таңертең қысқа есеп жібереді — тек сандар. Ол үшін Telegram ботқа сізге жазуға рұқсат беруі керек.',
+  tgBtn:'Қосу',tgNo:'Telegram рұқсат бермеді. «Қосу» батырмасын қайта басып, «Рұқсат беру» таңдаңыз.',tgOld:'Есептерді тек Telegram-да қосуға болады (6.9 нұсқасы және жаңасы).',tgDone:'Дайын: есептер Telegram-ға келеді.',
+  noPairs:'Сізде оқытушы ретінде тағайындау жоқ — есеп «топ × пән» жұбы бойынша құрылады.'}}[lang];
+const kzToday=()=>new Date(Date.now()+5*36e5).toISOString().slice(0,10); // Казахстан — UTC+5
+const shiftDate=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+const ddmm=d=>d.slice(8,10)+'.'+d.slice(5,7);
+const REP={gid:null,subj:null,period:'day',date:null,data:{},tg:null,asked:false,open:false,dateReset:false};
+// Кнопка «Открыть отчёт» из Telegram: ?view=report&period=day|week&date=YYYY-MM-DD
+(function(){const q=new URLSearchParams(location.search);if(q.get('view')!=='report')return;REP.open=true;
+  if(q.get('period')==='week')REP.period='week';const d=q.get('date')||'';if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d&&d<=kzToday())REP.date=d})();
+const repAll=()=>!!(LIVE&&(LIVE.admin||LIVE.methodist));
+const repGroups=()=>LIVE?LIVE.groups.filter(g=>repAll()||(g.subjects||[]).length):[];
+const repSubjects=g=>{const all=LIVE.subjects||[];const ids=repAll()?all.map(s=>s.id):(g&&g.subjects)||[];return ids.map(id=>({id,title:(all.find(s=>s.id===id)||{}).title||T.subjects[id]||id}))};
+function repFix(){const gs=repGroups();if(!gs.find(g=>g.id===REP.gid))REP.gid=(gs.find(g=>g.id===LIVE.gid)||gs[0]||{}).id||null;
+  const ss=repSubjects(gs.find(g=>g.id===REP.gid));if(!ss.find(s=>s.id===REP.subj))REP.subj=(ss[0]||{}).id||null;
+  if(!REP.date)REP.date=shiftDate(kzToday(),REP.period==='week'?-7:-1)}
+const repKey=()=>[REP.gid,REP.subj,REP.period,REP.date].join('|');
+function loadReport(){const k=repKey();REP.data[k]='loading';
+  api('GET','/teacher/report?'+new URLSearchParams({group_id:REP.gid,subject_id:REP.subj,period:REP.period,date:REP.date}))
+  .then(r=>{REP.data[k]={at:Date.now(),r};if(tab==='report')render()}).catch(e=>{
+    if(e.status===400&&e.body&&e.body.error==='bad_date'&&!REP.dateReset){REP.dateReset=true;delete REP.data[k];REP.date=null;REP.period='day';if(tab==='report'){render();toast(e.message||T.errGeneric)}return}
+    REP.data[k]='error';if(tab==='report'){render();toast(e.message||T.errGeneric)}})}
+// При первом открытии вкладки на этом устройстве: не подключены — сразу просим разрешение (docs/teacher-report.md, разд. 5);
+// после «Не разрешать» сами не переспрашиваем — только кнопкой «Подключить»
+const WA_KEY='my-college-write-asked';
+function loadTg(){REP.tg='loading';api('GET','/teacher/telegram').then(r=>{REP.tg=r;let was=null;try{was=localStorage.getItem(WA_KEY)}catch(e){}
+  if(r.needed&&!r.connected&&!REP.asked&&!was){REP.asked=true;try{localStorage.setItem(WA_KEY,'1')}catch(e){}askWrite(true)}if(tab==='report')render()}).catch(()=>{REP.tg='error'})}
+// Telegram покажет окно «Разрешить боту писать»; если уже разрешено — сразу true без окна
+function askWrite(auto){if(!inTg||!tg.requestWriteAccess||!tg.isVersionAtLeast('6.9')){if(!auto)toast(RT.tgOld);return}
+  try{tg.requestWriteAccess(ok=>{if(!ok){if(!auto)toast(RT.tgNo);return}
+    api('POST','/teacher/telegram').then(r=>{REP.tg=r;if(!auto)toast(RT.tgDone);if(tab==='report')render()}).catch(e=>toast(e.message||T.errGeneric))})}catch(e){if(!auto)toast(RT.tgOld)}}
+function report(){
+  if(!LIVE)return `<h1>${RT.title}</h1><div class="card muted">${T.noGroups}</div>`;
+  repFix();if(REP.tg===null)loadTg();
+  const gs=repGroups();if(!REP.gid||!REP.subj)return `<h1>${RT.title}</h1><div class="card muted">${RT.noPairs}</div>`;
+  const g=gs.find(x=>x.id===REP.gid);
+  const tgCard=REP.tg&&REP.tg.needed?`<div class="card">${REP.tg.connected?`<span class="muted">${RT.tgOn}</span>`:`<div class="row"><div class="grow"><b>${RT.tgOff}</b><div class="muted">${RT.tgSub}</div></div><button class="btn primary" data-act="rtg">${RT.tgBtn}</button></div>`}</div>`:'';
+  const head=`<h1>${RT.title}</h1><p class="sub">${RT.sub}</p>${tgCard}
+  <div class="card"><div class="form rform">
+    <div><label class="f" for="rgrp">${T.group}</label><select class="i" id="rgrp">${gs.map(x=>`<option value="${esc(x.id)}" ${x.id===REP.gid?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div>
+    <div><label class="f" for="rsubj">${RT.subject}</label><select class="i" id="rsubj">${repSubjects(g).map(s=>`<option value="${esc(s.id)}" ${s.id===REP.subj?'selected':''}>${esc(s.title)}</option>`).join('')}</select></div>
+    <div><label class="f" for="rper">&nbsp;</label><select class="i" id="rper"><option value="day" ${REP.period==='day'?'selected':''}>${RT.day}</option><option value="week" ${REP.period==='week'?'selected':''}>${RT.week}</option></select></div>
+    <div><label class="f" for="rdate">${RT.date}</label><input class="i" type="date" id="rdate" value="${esc(REP.date)}" max="${kzToday()}"></div></div></div>
+  <p><span class="tag t-ok">● ${T.live}</span></p>`;
+  let R=REP.data[repKey()];
+  if(R&&R.at&&Date.now()-R.at>5*6e4){delete REP.data[repKey()];R=undefined}
+  if(R===undefined)loadReport();
+  if(R&&R.r)R=R.r;
+  if(R==='error')return head+`<div class="card"><p class="muted">${T.errGeneric}</p><button class="btn secondary" data-act="rretry">${TP.retry}</button></div>`;
+  if(!R||R==='loading')return head+`<div class="card muted">${TP.loading}</div>`;
+  const per=R.period.kind==='week'?RT.periodWeek(ddmm(R.period.start),ddmm(shiftDate(R.period.start,6))):RT.periodDay(ddmm(R.period.start));
+  const hid=n=>n?`<div class="muted">${RT.hidden(n)}</div>`:'';
+  const names=L=>L.length?`<div class="muted">${L.map(s=>esc(s.name)).join(', ')}</div>`:'';
+  const card=(title,sub,body)=>`<div class="card"><b>${title}</b>${sub?`<div class="muted">${sub}</div>`:''}${body}</div>`;
+  const stuckN=R.stuck.reduce((a,s)=>a+s.count,0);
+  const tiles=`<h2 style="margin:16px 0 8px">${per}</h2><div class="tiles"><div class="tile"><b>${RT.of(R.active.count,R.students_total)}</b><span>${RT.active}</span></div><div class="tile ${stuckN?'alert':''}"><b>${stuckN}</b><span>${RT.stuck}</span></div><div class="tile ${R.mass_errors.length?'alert':''}"><b>${R.mass_errors.length}</b><span>${RT.mass}</span></div><div class="tile"><b>${R.help_requests}</b><span>${RT.help}</span></div></div>`;
+  if(R.empty&&R.period.kind==='day')return head+tiles+`<div class="card muted">${RT.emptyDay}</div>`;
+  const parts=[];
+  parts.push(card(RT.activeTitle,'',R.active.students.map(s=>`<div class="topic"><div class="grow"><b>${esc(s.name)}</b><div class="muted">${RT.activeLine(s.steps_done,s.lessons_done)}</div></div></div>`).join('')+hid(R.active.hidden)+(R.active.count?'':`<div class="muted">${RT.none}</div>`)));
+  if(R.stuck.length)parts.push(card(RT.stuckTitle,RT.stuckSub,R.stuck.map(s=>`<div class="topic"><span class="num">${s.count}</span><div class="grow"><b>${esc(RT.stuckLine(s.lesson,s.step))}</b>${names(s.students)}${hid(s.hidden)}</div></div>`).join('')));
+  if(R.mass_errors.length)parts.push(card(RT.massTitle,RT.massSub,R.mass_errors.map(m=>`<div class="topic"><span class="num">!</span><div class="grow"><b>${esc(RT.stuckLine(m.lesson,m.step))} — «${esc(m.answer)}»</b><div class="muted">${RT.massLine(m.students,m.answered)}${m.feedback?` · ${esc(m.feedback)}`:''}</div></div></div>`).join('')));
+  if(R.terms.length)parts.push(card(RT.termsTitle,RT.termsSub,R.terms.map(t=>`<div class="topic"><div class="grow"><b>«${esc(t.term)}»</b><div class="muted">${RT.termLine(t.stumbled,t.resolved)}</div></div></div>`).join('')));
+  if(R.terms_unresolved&&R.terms_unresolved.length)parts.push(card(RT.unresTitle,'',R.terms_unresolved.map(t=>`<div class="topic"><div class="grow"><b>«${esc(t.term)}»</b><div class="muted">${RT.unresLine(t.students)}</div></div></div>`).join('')));
+  if(R.inactive&&R.inactive.count)parts.push(card(RT.inactiveTitle(R.inactive.days),'',R.inactive.students.map(s=>`<div class="topic"><div class="grow"><b>${esc(s.name)}</b><div class="muted">${s.last_at?RT.lastAt(fmtDate(s.last_at)):RT.never}</div></div></div>`).join('')+hid(R.inactive.hidden)));
+  if(R.help_requests)parts.push(card(RT.helpTitle,'',`<div class="muted">${RT.helpLine(R.help_requests)}</div>`));
+  return head+tiles+parts.join('')}
+document.getElementById('view').addEventListener('change',e=>{const id=e.target.id;
+  if(id==='rgrp'){REP.gid=e.target.value;REP.subj=null}else if(id==='rsubj')REP.subj=e.target.value;
+  else if(id==='rper'){REP.period=e.target.value;REP.date=null}else if(id==='rdate'){if(!e.target.value)return;REP.date=e.target.value}else return;
+  render()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
+  if(b.dataset.act==='rtg')askWrite(false);
+  if(b.dataset.act==='rretry'){delete REP.data[repKey()];render()}});
 
 const minorOf=s=>s.minor!==undefined&&s.minor!==null?s.minor:s.birth?ageOf(s.birth)<18:false;
 const birthText=s=>s.birth?`${T.age(ageOf(s.birth))} · ${fmtBirth(s.birth)}`:s.year?T.yearBorn(s.year):'';

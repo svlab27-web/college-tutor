@@ -129,7 +129,9 @@ export async function getCuratorGroups(req: Request): Promise<Response> {
     students: byId.get(g.id)?.students ?? 0,
     linked: byId.get(g.id)?.linked ?? 0,
   }));
-  return json(200, { role: staff.role, admin: staff.admin, methodist: staff.methodist, groups });
+  // Предметы колледжа — для вкладки «Отчёт»: названия, а методисту и администратору — выбор любого предмета
+  const subjects = await sql<{ id: string; title: string }[]>`select id, title from subjects order by position, id`;
+  return json(200, { role: staff.role, admin: staff.admin, methodist: staff.methodist, groups, subjects });
 }
 
 export async function getCuratorStudents(req: Request): Promise<Response> {

@@ -128,6 +128,8 @@ test('первый запуск: одно сообщение на педагог
   assert.deepEqual([by('t3')?.status, by('t3')?.error], ['skipped', 'no_write_access']);
   assert.deepEqual([by('t4')?.status, by('t4')?.error], ['skipped', 'reports_off']);
   assert.deepEqual([by('t5')?.status, by('t5')?.error], ['blocked', '403']);
+  const [t5] = await db()<{ at: Date | null }[]>`select bot_write_at as at from users where id = ${staff.t5.id}`;
+  assert.equal(t5.at, null); // 403 — бот писать не может: в кабинете снова «Подключить»
   assert.deepEqual([by('t6')?.status, by('t6')?.error, by('t6')?.attempts], ['failed', '429', 1]);
   assert.equal(tg.to('t3').length + tg.to('t4').length, 0);
 });
@@ -226,6 +228,20 @@ test('до конца бюджета меньше таймаута отправ�
   assert.ok(r.left >= 1);
   const t9 = (await rows()).by('t9');
   assert.deepEqual([t9?.status, t9?.attempts], ['failed', 1]);
+});
+
+test('«Подключить» во время отправки, которая получила 403, — свежее разрешение не затирается', opts, async () => {
+  await newTeacher('t11');
+  const send: Sender = async (msg) => {
+    if (msg.chat_id !== staff.t11.tg) return { ok: true };
+    // Педагог нажал «Подключить», пока бот отправлял (отдельное соединение — как POST /api/teacher/telegram)
+    await db()`update users set bot_write_at = clock_timestamp() where id = ${staff.t11.id}`;
+    return { ok: false, permanent: true, code: '403' };
+  };
+  await runReports(db(), { now: NOW, send, deadline: far() });
+  assert.equal((await rows()).by('t11')?.status, 'blocked');
+  const [u] = await db()<{ at: Date | null }[]>`select bot_write_at as at from users where id = ${staff.t11.id}`;
+  assert.ok(u.at); // разрешение новее начала отправки — остаётся «подключены»
 });
 
 test('GET /api/cron/reports: без секрета и с чужим — 401; off — ничего не делает', opts, async () => {
