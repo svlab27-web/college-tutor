@@ -333,3 +333,7 @@ test('text, ревью PR B: русская буква в английском �
   assert.match(checkAnswer(textStep(), 0, 'an аpple', 'kk').feedback, /пернетақта/);
   assert.match(checkAnswer(textStep(), 0, 'an orange', 'ru').feedback, /^Пока не так/);
 });
+
+test('normalizeText, ревью PR B (2): невидимый знак перед диакритикой и лишняя U+0308 после ё — повтор ничего не меняет', () => {
+  for (const x of ['e​́', 'ё̈', 'Ё̈ж']) assert.equal(normalizeText(normalizeText(x)), normalizeText(x), JSON.stringify(x));
+});

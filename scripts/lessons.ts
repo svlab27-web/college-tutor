@@ -318,7 +318,7 @@ export function termLeaks(c: Obj): string[] {
       if (!isObj(e) || !Array.isArray(e.accept)) continue;
       for (const a of e.accept) {
         const n = typeof a === 'string' ? normalizeText(a) : '';
-        if (n.length >= 2) words.push([new RegExp(`(?<![\\p{L}\\p{N}_])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'u'), a as string, `steps[${i}]: верный ответ`]);
+        if (n.length >= 2) words.push([new RegExp(`(?<![\\p{L}\\p{N}_])(?<![\\p{L}\\p{N}]')${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])(?!'[\\p{L}\\p{N}])`, 'u'), a as string, `steps[${i}]: верный ответ`]);
       }
     }
   });

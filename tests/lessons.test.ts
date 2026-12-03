@@ -189,4 +189,7 @@ test('ответ словом, ревью PR B: второй части нет; 
   assert.match(termLeaks(t).join('\n'), /в определении «am» — из steps\[0\]: верный ответ/);
   t.terms = [{ term: 'пример', definition: 'For example, a game.' }];
   assert.deepEqual(termLeaks(t), []);
+  Object.assign(ts, { expected: { accept: ['don'] } });
+  t.terms = [{ term: 'отрицание', definition: "I don't know." }];
+  assert.deepEqual(termLeaks(t), [], 'don внутри don\'t — не ответ');
 });

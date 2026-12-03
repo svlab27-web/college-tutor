@@ -459,7 +459,9 @@ export async function buildReport(
         answer,
         feedback: mistakeFeedback(step, part),
       };
-    }).reduce(mergeHidden, [] as Report['mass_errors']),
+    })
+      .reduce(mergeHidden, [] as Report['mass_errors'])
+      .sort((a, b) => b.students - a.students), // после слияния — снова по числу студентов (в Telegram — первые TOP)
     help_requests,
     empty: false,
   };

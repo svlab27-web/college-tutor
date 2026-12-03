@@ -147,8 +147,8 @@ const EDGE = /^[\s.,!?;:…"()[\]{}]+|[\s.,!?;:…"()[\]{}]+$/gu;
 
 export function normalizeText(raw: string, o: { case?: boolean; punct?: boolean } = {}): string {
   let t = raw
+    .replace(/[\u200B-\u200D\u00AD\uFEFF]/g, '') // невидимые: нулевой ширины, мягкий перенос — до NFC
     .normalize('NFC')
-    .replace(/[\u200B-\u200D\u00AD\uFEFF]/g, '') // невидимые: нулевой ширины, мягкий перенос
     .replace(/[\u2018\u2019\u201B\u02BC\u02B9\u0060\u00B4\u2032]/g, "'") // ’ ‘ ʼ ` ´ ′ → '
     .replace(/[«»\u201C\u201D\u201E\u201F\u2033]/g, '"') // « » “ ” „ ″ → "
     .replace(/[\u2010-\u2013]/g, '-') // дефисы и короткое тире → -
@@ -166,7 +166,8 @@ export function normalizeText(raw: string, o: { case?: boolean; punct?: boolean 
     }
   }
   if (!o.case) t = t.toLowerCase();
-  return t;
+  // е + лишний U+0308 после замены ё снова склеился бы в ё — ещё раз NFC и ё → е (повторная нормализация ничего не меняет)
+  return t.normalize('NFC').replace(/ё/g, 'е').replace(/Ё/g, 'Е');
 }
 
 /** Слово из латинских и кириллических букв сразу («an аpple» с русской «а») — на экране не отличить от верного. */
