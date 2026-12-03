@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Step } from '../api/_lib/lessons';
-import { compileDict } from '../api/_lib/pii';
-import { buildMessages, crisisText, rules, escapeTag, hideTypedPii, TEXT_PII, fallbackReply, fitReply, isDistress, leaksAnswer, parseReply, questionForLog, shownFeedback } from '../api/_lib/tutor';
+import { compileDict, typedPii } from '../api/_lib/pii';
+import { buildMessages, crisisText, rules, escapeTag, hideTypedPii, HIDDEN_TEXT, fallbackReply, fitReply, isDistress, leaksAnswer, parseReply, questionForLog, shownFeedback } from '../api/_lib/tutor';
 
 const lesson = {
   title: 'Почини скидку', skill: 'Условия', story: 'Скидка 10% от суммы 1000 ₸ и больше.', material: 'if сравнивает значения.',
@@ -413,12 +413,29 @@ test('text, ревью PR B: личное в ответе словом не ух
   const dict = compileDict({ names: ['Иванова Айгерим'], groups: ['ИС-21'] });
   for (const t of ['иванова айгерим', 'n12345678', 'мне 16 лет', 'моя группа ис-21']) {
     const a = hideTypedPii({ answer: { text: t }, correct: false }, dict)!;
-    assert.equal(a.answer.text, TEXT_PII, t);
+    assert.deepEqual(a.answer, HIDDEN_TEXT, t);
     const all = buildMessages({ lang: 'ru', subject: 'Английский язык', lesson, step: word, mode: 'explain', attempt: a, history: [] }).map((m) => m.content).join('\n');
     assert.ok(!all.includes(t), t);
     assert.match(all, /данные, похожие на личные \(скрыты\)/);
   }
   assert.equal(hideTypedPii({ answer: { text: 'a apple' }, correct: false }, dict)!.answer.text, 'a apple');
+  // ревью #103: в attempts уже метка { text: '', pii: true } (первый замок) — в ИИ «скрыты», не пустые кавычки
+  const stored = buildMessages({ lang: 'ru', subject: 'Английский язык', lesson, step: word, mode: 'explain', attempt: { answer: { ...HIDDEN_TEXT }, correct: false }, history: [] });
+  const last = stored[stored.length - 1]!.content;
+  assert.match(last, /написал данные, похожие на личные \(скрыты\)/);
+  assert.ok(!last.includes('«»'));
+  // текст педагога, похожий на личное («мне 16 лет» — частая ошибка в уроке перевода), второй замок не скрывает — как и первый
+  const age: Step = { ...word, common_mistakes: [{ pattern: 'Мне 16 лет', feedback: 'По-английски: I am 16.' }] };
+  assert.equal(hideTypedPii({ answer: { text: 'мне 16 лет' }, correct: false }, dict, age)!.answer.text, 'мне 16 лет');
+  assert.deepEqual(hideTypedPii({ answer: { text: 'мне 16 лет' }, correct: false }, dict, word)!.answer, HIDDEN_TEXT);
+  assert.match(buildMessages({ lang: 'ru', subject: 'Английский язык', lesson, step: age, mode: 'explain', attempt: { answer: { text: 'мне 16 лет' }, correct: false }, history: [] }).at(-1)!.content, /написал «мне 16 лет»/);
+});
+
+test('ревью #103: typedPii — код группы в нижнем регистре (ответ нормализован) тоже ловится', () => {
+  assert.equal(typedPii('группа по-22'), true);
+  assert.equal(typedPii('моя группа ис21'), true);
+  assert.equal(typedPii('an apple'), false);
+  assert.equal(typedPii('i am 16'), false);
 });
 
 test('text, ревью PR B: ответ в одинарных кавычках — тоже утечка; часть слова с апострофом — нет', () => {

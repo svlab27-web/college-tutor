@@ -6,6 +6,7 @@ import { closeDb, db } from '../api/_lib/db';
 import { kzDate } from '../api/_lib/lessons';
 import { CONSENT_DOC_VERSION } from '../api/_lib/profile';
 import { buildReport, periodOf } from '../api/_lib/report';
+import { resetPiiDict } from '../api/_lib/piiDict';
 import { route } from '../api/_lib/router';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -20,7 +21,7 @@ const content = {
   subject: 'python', slug: `01-text-${run}`, title: 'Артикли', skill: 'a / an', minutes: 5, status: 'approved', story: 'Кафе',
   steps: [
     { id: 't1', title: 'Яблоко', prompt: 'I ate ___ apple.', answer_type: 'text', hints: ['Какой звук в начале?'],
-      expected: { accept: ['an apple', 'one apple'] }, common_mistakes: [{ pattern: 'a apple', feedback: 'Перед гласным звуком — an.' }] },
+      expected: { accept: ['an apple', 'one apple'] }, common_mistakes: [{ pattern: 'a apple', feedback: 'Перед гласным звуком — an.' }, { pattern: 'Мне 16 лет', feedback: 'Переведи на английский: I am 16.' }] },
   ],
 };
 
@@ -83,8 +84,41 @@ test('ответ словом: сервер проверяет, в attempts — 
   assert.equal((await answer(s.tg, 7)).status, 400);
 });
 
+test('ревью #103: ответ словом с личными данными в attempts не хранится — только метка; ответ проверен', opts, async () => {
+  const s = await student();
+  resetPiiDict(); // словарь фамилий — с этим студентом
+  // последний — телефон на границе обрезки до 100 знаков: фильтр смотрит ответ целиком
+  for (const a of ['N12345678', 'мой номер +7 701 123 45 67', 'Студент Слова', 'a'.repeat(90) + ' +7 701 123 45 67']) {
+    const r = await answer(s.tg, a);
+    assert.equal(r.status, 200, a);
+    assert.deepEqual([r.body.correct, r.body.saved], [false, true], a);
+  }
+  // частая ошибка педагога и верный ответ — текст урока, хранятся как есть, даже похожие на личное («мне 16 лет»)
+  const age = await answer(s.tg, 'Мне 16 лет.');
+  assert.deepEqual([age.body.correct, age.body.feedback], [false, 'Переведи на английский: I am 16.'], 'сначала проверка — разбор педагога');
+  assert.equal((await answer(s.tg, 'a apple')).body.correct, false);
+  assert.equal((await answer(s.tg, 'an apple')).body.correct, true);
+  const rows = await db()<{ answer: unknown }[]>`select answer from attempts where user_id = ${s.id} order by created_at`;
+  assert.deepEqual(rows.map((r) => r.answer), [
+    { text: '', pii: true }, { text: '', pii: true }, { text: '', pii: true }, { text: '', pii: true },
+    { text: 'мне 16 лет' }, { text: 'a apple' }, { text: 'an apple' },
+  ]);
+  const all = JSON.stringify(rows);
+  assert.ok(!/\d{2} \d|n1|слова/i.test(all) && !all.includes('701'), 'ни паспорта, ни телефона, ни фамилии в attempts');
+  // повтор того же нажатия с личными данными — та же метка, не 409; другой ответ с тем же request_id — 409, как раньше
+  const again = (a: string) => route(new Request('http://localhost/api/answer', {
+    method: 'POST',
+    headers: { 'x-telegram-init-data': initData(s.tg), 'content-type': 'application/json' },
+    body: JSON.stringify({ lesson_id: lessonId, step_id: 't1', answer: a, request_id: `t-${run}-pii`, lang: 'ru' }),
+  }));
+  assert.equal((await again('N12345678')).status, 200);
+  assert.equal((await again('n12345678')).status, 200);
+  assert.equal((await again('an apple')).status, 409);
+});
+
 test('отчёт: массовая ошибка словом — из частых ошибок с текстом, свободный ввод без текста; «застряли» по слову', opts, async () => {
-  const typed = 'мой ответ Иванова';
+  // без личного: ответ с фамилией из словаря в attempts не хранится (ревью #103) и в массовые не попадает
+  const typed = 'мой ответ такой';
   const st = [];
   for (let i = 0; i < 9; i++) st.push(await student());
   for (const s of st.slice(0, 3)) await answer(s.tg, 'a apple');
@@ -103,7 +137,7 @@ test('отчёт: массовая ошибка словом — из часты
   const free = mine.filter((m) => m.answer_hidden);
   assert.equal(free.length, 1, 'свободный ввод — одной строкой на шаг');
   assert.deepEqual([free[0].answer, free[0].value, free[0].students], ['', '', 6]);
-  assert.ok(!JSON.stringify(r).includes(typed) && !JSON.stringify(r).includes('иванова'), 'ввод студента в отчёт не попадает');
+  assert.ok(!JSON.stringify(r).includes(typed) && !JSON.stringify(r).includes('мой ответ'), 'ввод студента в отчёт не попадает');
   const stuck = r.stuck.find((x) => x.lesson_id === lessonId && x.step_id === 't1');
   assert.deepEqual(stuck?.students.map((x) => x.id), [st[5].id]);
   assert.ok(!JSON.stringify(r).includes('the apples'));

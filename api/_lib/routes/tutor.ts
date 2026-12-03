@@ -174,7 +174,7 @@ export interface ExchangeInput {
 export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promise<Response> {
   const { userId, row, content, step, mode, requestId, language, hintsUsed, terms, runId, caseId } = x;
   // Ответ словом с похожим на личные данные — ни в ИИ, ни в журнал (как вопрос в чате, со словарём фамилий)
-  const attempt = typeof x.attempt?.answer.text === 'string' ? hideTypedPii(x.attempt, await loadPiiDict()) : x.attempt;
+  const attempt = typeof x.attempt?.answer.text === 'string' ? hideTypedPii(x.attempt, await loadPiiDict(), step) : x.attempt;
   let { question } = x;
   const { term } = x;
   const base = {

@@ -2,8 +2,9 @@
 // разбор ответа, проверка «нет готового ответа», запасной ответ. Маршрут — routes/tutor.ts.
 
 import { env } from './env';
-import { normalizeText, parseNumbers, textExpected, textMistake, type Lang, type Step } from './lessons';
-import { redactPii, type CompiledDict } from './pii';
+import { isLessonText, normalizeText, parseNumbers, textExpected, textMistake, type Lang, type Step } from './lessons';
+import { HIDDEN_TEXT, redactPii, typedPii, type CompiledDict } from './pii';
+export { HIDDEN_TEXT };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -123,25 +124,22 @@ function typedNumber(raw: unknown): string {
 }
 
 /**
- * Ответ словом с чем-то похожим на личные данные — как вопрос в чате, только строже: и блок, и замена (возраст, группа),
- * со словарём фамилий; в attempts ответ в нижнем регистре, поэтому проверяем и в верхнем (паспорт N12345678).
- * Вызывает маршрут (там словарь), до сборки запроса и записи в журнал. Ревью PR B, п. 1.
+ * Ответ словом с чем-то похожим на личные данные. Первый замок — /api/answer: такой ответ в attempts
+ * не пишем, только { text: '', pii: true }. Второй — здесь: маршрут тьютора (там словарь) проверяет ещё раз
+ * до сборки запроса и записи в журнал (старые попытки, смена словаря). Ревью PR B, п. 1.
  */
-export const TEXT_PII = '\u0000pii';
-export function hideTypedPii<T extends { answer: Obj; correct: boolean | null }>(attempt: T | undefined, dict?: CompiledDict): T | undefined {
+export function hideTypedPii<T extends { answer: Obj; correct: boolean | null }>(attempt: T | undefined, dict?: CompiledDict, step?: Step): T | undefined {
   const s = attempt?.answer.text;
-  if (!attempt || typeof s !== 'string') return attempt;
-  const pii = [s, s.toUpperCase()].some((x) => {
-    const r = redactPii(x, dict);
-    return r.block.length > 0 || r.replaced.length > 0;
-  });
-  return pii ? { ...attempt, answer: { ...attempt.answer, text: TEXT_PII } } : attempt;
+  if (!attempt || typeof s !== 'string' || attempt.answer.pii === true) return attempt;
+  // как первый замок: текст педагога (верный ответ, частая ошибка) — не личное, даже если похож («мне 16 лет»)
+  if (step && isLessonText(step, s)) return attempt;
+  return typedPii(s, dict) ? { ...attempt, answer: { ...attempt.answer, ...HIDDEN_TEXT } } : attempt;
 }
 
-/** Ответ словом для запроса: теги экранированы, до 100 знаков (как в attempts); личное скрыто (hideTypedPii + второй замок). */
-function typedText(raw: unknown): string {
-  const s = String(raw ?? '');
-  if (s === TEXT_PII || hideTypedPii({ answer: { text: s }, correct: null })?.answer.text === TEXT_PII) return 'данные, похожие на личные (скрыты)';
+/** Ответ словом для запроса: теги экранированы, до 100 знаков (как в attempts); личное скрыто (оба замка + проверка без словаря). */
+function typedText(step: Step, a: Obj): string {
+  const s = String(a.text ?? '');
+  if (a.pii === true || (!isLessonText(step, s) && typedPii(s))) return 'данные, похожие на личные (скрыты)';
   return `«${Array.from(escapeTag(s).replace(/[«»]/g, '"').replace(/\s+/g, ' ')).slice(0, 100).join('')}»`;
 }
 
@@ -152,7 +150,7 @@ function attemptText(step: Step, a: { answer: Obj; correct: boolean | null }): s
     parts.push(`выбрал вариант ${a.answer.choice + 1}${o !== undefined ? `) ${o}` : ''}`);
   }
   if (a.answer.number !== undefined) parts.push(`ввёл ${typedNumber(a.answer.number)}`);
-  if (typeof a.answer.text === 'string') parts.push(`написал ${typedText(a.answer.text)}`);
+  if (typeof a.answer.text === 'string') parts.push(`написал ${typedText(step, a.answer)}`);
   if (a.answer.part !== undefined) parts.push(`вторая часть — ${typedNumber(a.answer.part)}`);
   const verdict = a.correct === true ? 'Ответ верный.' : a.correct === false ? 'Ответ неверный.' : '';
   return `Студент ${parts.join(', ') || 'ответил'}. ${verdict}`.trim();

@@ -225,6 +225,12 @@ export interface CheckResult {
   parts?: Record<string, boolean>;
   feedback: string;
   stored: Obj; // что пишем в attempts.answer — только нужные поля, не тело запроса целиком
+  /**
+   * Только для сервера (клиенту не отдаём): ответ словом целиком, до обрезки до 100 знаков, — по нему фильтр личных
+   * данных решает, хранить ли ответ (обрезка могла бы отрезать хвост телефона или ИИН); lessonText — ответ совпал
+   * с текстом педагога (accept или частая ошибка) по тем же флагам, что и проверка. Ревью #103.
+   */
+  typed?: { full: string; lessonText: boolean };
 }
 
 const clip = (v: unknown) => (typeof v === 'number' ? v : String(v ?? '').slice(0, 40));
@@ -241,6 +247,13 @@ export function textMistake(step: Step, normalized: string, e: TextExpected): st
   return (Array.isArray(step.common_mistakes) ? step.common_mistakes : []).find(
     (m) => isObj(m) && typeof m.pattern === 'string' && typeof m.feedback === 'string' && normalizeText(m.pattern, e) === normalized,
   )?.feedback;
+}
+
+/** Нормализованный ответ словом — текст педагога (верный ответ или частая ошибка тренировочного шага), не ввод студента. */
+export function isLessonText(step: Step, normalized: string): boolean {
+  const e = textExpected(step.expected);
+  if (!e || !normalized) return false;
+  return e.accept.some((a) => normalizeText(a, e) === normalized) || textMistake(step, normalized, e) !== undefined;
 }
 
 function mistake(step: Step, key: string): string | undefined {
@@ -313,8 +326,9 @@ export function checkAnswer(step: Step, variant: number, answer: unknown, lang: 
     const stored = { text: Array.from(norm).slice(0, 100).join('') };
     if (!norm) return { correct: false, feedback: t.notText, stored };
     const correct = expected.accept.some((a) => normalizeText(a, expected) === norm);
-    const feedback = correct ? t.correct : (textMistake(step, norm, expected) ?? (mixedScripts(norm) ? t.mixed : wrong));
-    return { correct, feedback, stored };
+    const known = correct ? undefined : textMistake(step, norm, expected);
+    const feedback = correct ? t.correct : (known ?? (mixedScripts(norm) ? t.mixed : wrong));
+    return { correct, feedback, stored, typed: { full: norm, lessonText: correct || known !== undefined } };
   }
 
   // formula / code — проверяет браузер (минимум к показу)
