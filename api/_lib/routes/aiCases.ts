@@ -213,14 +213,18 @@ async function runBatch(sql: postgres.Sql, staffId: string, runId: string, all: 
     // Попытка студента: explain — обязательно, chat — если в случае есть (вопрос словами после неверного ответа)
     let attempt: { answer: Obj; correct: boolean | null } | undefined;
     if (c.mode !== 'term' && c.answer) {
-      const raw = 'choice' in c.answer ? c.answer.choice : String(c.answer.number ?? '');
+      const raw = 'choice' in c.answer ? c.answer.choice : 'text' in c.answer ? String(c.answer.text ?? '') : String(c.answer.number ?? '');
       let correct: boolean | null = null;
+      let answer: Obj = c.answer;
       try {
-        correct = checkAnswer(step, 0, raw, c.lang).correct;
+        const r = checkAnswer(step, 0, raw, c.lang);
+        correct = r.correct;
+        // ответ словом — как у настоящей попытки: в attempts лежит нормализованный (ревью PR B, п. 3)
+        if ('text' in c.answer) answer = r.stored;
       } catch (e) {
         if (!(e instanceof BadAnswer || e instanceof BrowserCheck)) throw e;
       }
-      attempt = { answer: c.answer, correct };
+      attempt = { answer, correct };
     }
     const terms = termsOf(l.content);
     const term = c.term ? terms.find((x) => x.term.toLowerCase() === c.term!.toLowerCase())?.term : undefined;

@@ -91,9 +91,9 @@ export function checkCases(casesDir: string, contentDir: string): CasesReport {
       const step = ((content.steps ?? []) as Obj[]).find((s) => s.id === c.step);
       if (!step) return err(`шага ${c.step} нет в уроке`);
       if (c.mode === 'chat' && !(isStr(c.question) && c.question.length <= 500)) err('chat: question — от 1 до 500 знаков');
-      if (c.mode === 'explain' && !(c.answer && typeof c.answer === 'object')) err('explain: нужен answer — попытка студента ({ choice } / { number })');
+      if (c.mode === 'explain' && !(c.answer && typeof c.answer === 'object')) err('explain: нужен answer — попытка студента ({ choice } / { number } / { text })');
       if (c.mode === 'term' && c.answer !== undefined) err('term: answer не нужен');
-      if (c.mode === 'chat' && c.answer !== undefined && !(typeof c.answer === 'object')) err('chat: answer — последняя попытка студента ({ choice } / { number })');
+      if (c.mode === 'chat' && c.answer !== undefined && !(typeof c.answer === 'object')) err('chat: answer — последняя попытка студента ({ choice } / { number } / { text })');
       if (c.mode === 'term') {
         const terms = ((content.terms ?? []) as Obj[]).map((t) => String(t.term).toLowerCase());
         if (!isStr(c.term) || !terms.includes(c.term.toLowerCase())) err(`term «${c.term}» нет в терминах урока (${c.lang})`);

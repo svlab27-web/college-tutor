@@ -191,6 +191,22 @@ export function redactPii(input: string, dict?: CompiledDict): Redacted {
   return { block: [...block].sort(), replaced: [...replaced].sort(), text };
 }
 
+/** Что лежит в attempts.answer вместо ответа словом с личными данными. Без \u0000: Postgres его не примет. */
+export const HIDDEN_TEXT = { text: '', pii: true } as const;
+
+/**
+ * Ответ словом (answer_type text) похож на личные данные: и блок, и замена (возраст, группа), со словарём фамилий.
+ * Ответ нормализован в нижний регистр, поэтому проверяем и в верхнем (паспорт n12345678). Ревью PR B.
+ */
+export function typedPii(s: string, dict?: CompiledDict): boolean {
+  // третий вариант — заглавными только «слова с цифрами»: код группы «группа по-22» → «группа ПО-22»
+  const codes = s.replace(/[\p{L}\p{N}-]*\p{N}[\p{L}\p{N}-]*/gu, (w) => w.toUpperCase());
+  return [s, s.toUpperCase(), codes].some((x) => {
+    const r = redactPii(x, dict);
+    return r.block.length > 0 || r.replaced.length > 0;
+  });
+}
+
 /** Причина для журнала ai_messages (status = 'blocked'): только виды, без текста студента. */
 export function piiReason(kinds: PiiKind[]): string {
   return 'pii:' + [...kinds].sort().join(',');

@@ -9,6 +9,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { normalizeText, TEXT_ANSWER_MAX } from '../api/_lib/lessons';
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type Obj = { [k: string]: Json };
@@ -52,6 +53,33 @@ const isStrArr = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x ===
 function checkNumberExpected(v: unknown, at: string, errors: string[]) {
   if (!isObj(v) || !isNum(v.value) || !isNum(v.tolerance) || (v.tolerance as number) < 0) {
     errors.push(`${at}: нужен { value: число, tolerance: число ≥ 0 }`);
+  }
+}
+
+// Ответ словом: { accept: [...], case?, punct? } — как его проверяет сервер (api/_lib/lessons.ts, normalizeText).
+// Шаблон частой ошибки, совпадающий с верным ответом после нормализации, — противоречие: студенту сказали бы «неверно».
+function checkTextExpected(v: unknown, at: string, errors: string[], mistakes: unknown) {
+  if (!isObj(v) || !Array.isArray(v.accept) || v.accept.length === 0 || !v.accept.every(isStr)) {
+    return void errors.push(`${at}: нужен { accept: ["верный ответ", …] } — непустые строки`);
+  }
+  for (const k of ['case', 'punct']) if (k in v && typeof v[k] !== 'boolean') errors.push(`${at}.${k}: true / false`);
+  const extra = Object.keys(v).filter((k) => !['accept', 'case', 'punct'].includes(k));
+  if (extra.length) errors.push(`${at}: лишние поля ${extra.join(', ')}`);
+  const o = { case: v.case === true, punct: v.punct === true };
+  const seen = new Map<string, string>();
+  for (const a of v.accept as string[]) {
+    const n = normalizeText(a, o);
+    if (!n) errors.push(`${at}.accept: «${a}» после нормализации пустой`);
+    else if (Array.from(a).length > TEXT_ANSWER_MAX) errors.push(`${at}.accept: «${a.slice(0, 30)}…» длиннее ${TEXT_ANSWER_MAX} знаков`);
+    else if (seen.has(n)) errors.push(`${at}.accept: «${a}» = «${seen.get(n)}» (регистр, пробелы и знаки по краям не важны)`);
+    else seen.set(n, a);
+  }
+  if (Array.isArray(mistakes)) {
+    for (const m of mistakes) {
+      if (isObj(m) && typeof m.pattern === 'string' && seen.has(normalizeText(m.pattern, o))) {
+        errors.push(`${at}: частая ошибка «${m.pattern}» совпадает с верным ответом`);
+      }
+    }
   }
 }
 
@@ -246,6 +274,19 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
       }
     }
     if (type === 'number') checkNumberExpected(s.expected, `${at}.expected`, errors);
+    if (type === 'text') {
+      checkTextExpected(s.expected, `${at}.expected`, errors, s.common_mistakes);
+      if ('number_part' in s) errors.push(`${at}.number_part: у ответа словом второй части нет`);
+      const o = isObj(s.expected) ? { case: s.expected.case === true, punct: s.expected.punct === true } : {};
+      const seen = new Set<string>();
+      for (const m of Array.isArray(s.common_mistakes) ? s.common_mistakes : []) {
+        if (!isObj(m) || typeof m.pattern !== 'string') continue;
+        const n = normalizeText(m.pattern, o);
+        if (!n) errors.push(`${at}.common_mistakes: «${m.pattern}» после нормализации пустой`);
+        else if (seen.has(n)) errors.push(`${at}.common_mistakes: «${m.pattern}» повторяет другой шаблон (регистр, пробелы и знаки по краям не важны)`);
+        seen.add(n);
+      }
+    }
     if (type === 'code' && 'tests' in s) checkTests(s.tests, `${at}.tests`, errors);
     if ('tests' in s && type !== 'code') checkTests(s.tests, `${at}.tests`, errors);
     if ('common_mistakes' in s) {
@@ -276,6 +317,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
           errors.push(`${vat}.expected: индекс верного варианта`);
         }
         if (type === 'number') checkNumberExpected(v.expected, `${vat}.expected`, errors);
+        if (type === 'text') checkTextExpected(v.expected, `${vat}.expected`, errors, s.common_mistakes);
         if ('number_part' in v && isObj(v.number_part)) checkNumberExpected(v.number_part.expected, `${vat}.number_part.expected`, errors);
         if ('tests' in v) checkTests(v.tests, `${vat}.tests`, errors);
       });
@@ -336,9 +378,24 @@ export function termLeaks(c: Obj): string[] {
       }
     }
   });
+  // Ответ словом — целым словом / фразой после той же нормализации, что у сервера («am» не в «example»)
+  const words: [RegExp, string, string][] = [];
+  steps.forEach((s, i) => {
+    if (s.answer_type !== 'text') return;
+    for (const src of [s, ...((Array.isArray(s.variants) ? s.variants : []) as Obj[])]) {
+      const e = (src.expected ?? s.expected) as Obj | undefined;
+      if (!isObj(e) || !Array.isArray(e.accept)) continue;
+      for (const a of e.accept) {
+        const n = typeof a === 'string' ? normalizeText(a) : '';
+        if (n.length >= 2) words.push([new RegExp(`(?<![\\p{L}\\p{N}_])(?<![\\p{L}\\p{N}]')${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])(?!'[\\p{L}\\p{N}])`, 'u'), a as string, `steps[${i}]: верный ответ`]);
+      }
+    }
+  });
   const errors: string[] = [];
   terms.forEach((x, i) => {
     if (!isObj(x) || typeof x.definition !== 'string') return;
+    const word = words.find(([re]) => re.test(normalizeText(x.definition as string, { punct: true })));
+    if (word) return errors.push(`terms[${i}] «${x.term}»: в определении «${word[1]}» — из ${word[2]}; пример в термине не должен выдавать ответ, возьмите другой`);
     const d = norm(x.definition);
     const dNums = new Set(numsOf(x.definition));
     for (const [v, from] of forbidden) {

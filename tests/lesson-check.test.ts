@@ -11,6 +11,7 @@ import {
   checkAnswer,
   kzDate,
   medalOf,
+  normalizeText,
   parseNumber,
   publicStep,
   streakOf,
@@ -252,4 +253,87 @@ test('termLeaks: эталон шага и текст верного вариан
 test('termLeaks: «чужие» числа и выражения — без ошибок', () => {
   assert.deepEqual(termLeaks(withTerms([{ term: 'остаток', definition: 'Знак %: 17 % 5 → 2.' }],
     [{ id: 's1', title: 'Ш', prompt: 'Что вернёт 47 % 20?', answer_type: 'number', expected: { value: 7, tolerance: 0 }, hints: [] }])), []);
+});
+
+// ── Ответ словом (answer_type text) — правила согласованы с Эльвирой 03.12 ──
+
+const textStep = (over: Partial<Step> = {}): Step => ({
+  id: 't1', title: 'Артикль', prompt: 'Впиши: I ate ___ apple.', answer_type: 'text', hints: [],
+  expected: { accept: ['an apple', 'one apple'] },
+  common_mistakes: [{ pattern: 'a apple', feedback: 'Перед гласным звуком — an.' }],
+  ...over,
+});
+
+test('text: регистр, лишние пробелы, знаки по краям не важны; опечатки не прощаем', () => {
+  const s = textStep();
+  for (const ans of ['an apple', 'An Apple.', '  AN   apple!! ', 'one apple', '"an apple"', '«an apple»', 'an apple ...']) {
+    assert.equal(checkAnswer(s, 0, ans, 'ru').correct, true, ans);
+  }
+  for (const ans of ['an aple', 'anapple', 'apple', 'the apple', 'an apple pie']) {
+    const r = checkAnswer(s, 0, ans, 'ru');
+    assert.equal(r.correct, false, ans);
+    assert.match(r.feedback, /^Пока не так/);
+  }
+  assert.deepEqual(checkAnswer(s, 0, '  An   Apple! ', 'ru').stored, { text: 'an apple' }); // в attempts — нормализованный
+});
+
+test('text: частая ошибка — по нормализованному ответу; пустой ответ — просьба вписать', () => {
+  const s = textStep();
+  assert.equal(checkAnswer(s, 0, 'A apple.', 'ru').feedback, 'Перед гласным звуком — an.');
+  const empty = checkAnswer(s, 0, ' ?! ', 'kk');
+  assert.deepEqual([empty.correct, empty.feedback], [false, 'Жауапты сөзбен немесе сөз тіркесімен енгізіңіз.']);
+  assert.throws(() => checkAnswer(s, 0, 5, 'ru'), BadAnswer);
+  assert.throws(() => checkAnswer(s, 0, 'a'.repeat(201), 'ru'), BadAnswer);
+  assert.equal(checkAnswer(s, 0, 'an apple' + ' '.repeat(150), 'ru').correct, true); // 200 знаков с пробелами — ещё ответ
+  assert.throws(() => checkAnswer(textStep({ expected: undefined }), 0, 'x', 'ru'), BrowserCheck); // нет эталона — как раньше
+});
+
+test('text: вид апострофа и кавычек, ё = е; внутренние знаки важны', () => {
+  assert.equal(checkAnswer(textStep({ expected: { accept: ["I'm fine"] } }), 0, 'I’m fine', 'ru').correct, true);
+  assert.equal(checkAnswer(textStep({ expected: { accept: ["I'm fine"] } }), 0, 'Im fine', 'ru').correct, false);
+  assert.equal(checkAnswer(textStep({ expected: { accept: ['ёж'] } }), 0, 'ЕЖ', 'ru').correct, true);
+  assert.equal(checkAnswer(textStep({ expected: { accept: ['yes, I do'] } }), 0, 'Yes , I do.', 'ru').correct, true);
+  assert.equal(checkAnswer(textStep({ expected: { accept: ['yes, I do'] } }), 0, 'yes I do', 'ru').correct, false);
+  // апостроф на краю — часть слова (students' ≠ students)
+  assert.equal(checkAnswer(textStep({ expected: { accept: ["students'"] } }), 0, 'students', 'ru').correct, false);
+});
+
+test('text: case и punct — педагог делает строже', () => {
+  const c = textStep({ expected: { accept: ['London'], case: true } });
+  assert.equal(checkAnswer(c, 0, 'London.', 'ru').correct, true);
+  assert.equal(checkAnswer(c, 0, 'london', 'ru').correct, false);
+  const p = textStep({ expected: { accept: ['Yes, I do.'], punct: true } });
+  assert.equal(checkAnswer(p, 0, 'yes, i do.', 'ru').correct, true);
+  assert.equal(checkAnswer(p, 0, 'Yes, I do', 'ru').correct, false);
+});
+
+test('text: самостоятельная — эталон своего варианта', () => {
+  const s = textStep({ independent: true, variants: [{ prompt: 'Впиши: ___ hour', expected: { accept: ['an hour'] } }] });
+  assert.equal(checkAnswer(s, 1, 'An hour', 'ru').correct, true);
+  assert.equal(checkAnswer(s, 1, 'an apple', 'ru').correct, false);
+  assert.equal(checkAnswer(s, 0, 'an apple', 'ru').correct, true);
+});
+
+test('normalizeText: повторная нормализация ничего не меняет (в attempts — уже нормализованный ответ)', () => {
+  for (const x of ['  ( An  Apple ) !', '«Ёж» , да.', 'I’m   fine…', '"yes"']) assert.equal(normalizeText(normalizeText(x)), normalizeText(x), x);
+});
+
+test('text, ревью PR B: одинарные кавычки вокруг ответа, дефисы, невидимые знаки; ё = е и при case', () => {
+  const s = textStep();
+  for (const ans of ["'an apple'", 'an​ apple', '­an apple']) assert.equal(checkAnswer(s, 0, ans, 'ru').correct, true, ans);
+  assert.equal(checkAnswer(textStep({ expected: { accept: ['well-known'] } }), 0, 'well‑known', 'ru').correct, true); // неразрывный дефис
+  assert.equal(checkAnswer(textStep({ expected: { accept: ['Ёлка'], case: true } }), 0, 'Елка', 'ru').correct, true);
+  assert.equal(checkAnswer(textStep({ expected: { accept: ["students'"] } }), 0, "students'", 'ru').correct, true);
+});
+
+test('text, ревью PR B: русская буква в английском слове — подсказка про раскладку, а не «неверно»', () => {
+  const r = checkAnswer(textStep(), 0, 'an аpple', 'ru'); // «а» кириллицей
+  assert.equal(r.correct, false);
+  assert.match(r.feedback, /смешаны русские и латинские буквы/);
+  assert.match(checkAnswer(textStep(), 0, 'an аpple', 'kk').feedback, /пернетақта/);
+  assert.match(checkAnswer(textStep(), 0, 'an orange', 'ru').feedback, /^Пока не так/);
+});
+
+test('normalizeText, ревью PR B (2): невидимый знак перед диакритикой и лишняя U+0308 после ё — повтор ничего не меняет', () => {
+  for (const x of ['e​́', 'ё̈', 'Ё̈ж']) assert.equal(normalizeText(normalizeText(x)), normalizeText(x), JSON.stringify(x));
 });

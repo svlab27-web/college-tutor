@@ -26,6 +26,8 @@ import {
   type LessonProgress,
   type Lang,
 } from '../lessons';
+import { HIDDEN_TEXT, typedPii } from '../pii';
+import { loadPiiDict } from '../piiDict';
 import { CONSENT_DOC_VERSION, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
 import { tutorAllowed } from '../tutorAccess';
@@ -296,7 +298,7 @@ export async function postAnswer(req: Request): Promise<Response> {
     if (e instanceof BrowserCheck) throw new HttpError(422, 'browser_check', 'Этот ответ проверяется в приложении.');
     throw e;
   }
-  const { stored, ...check } = result;
+  const { stored: checked, typed, ...check } = result;
   // Таблица проверки и «напиши код» — только после верного ответа (они выдают ответ шага)
   const reveal = check.correct ? afterSolved(step) : undefined;
 
@@ -308,6 +310,12 @@ export async function postAnswer(req: Request): Promise<Response> {
     }
     return json(200, { ...check, ...(reveal ? { reveal } : {}), saved: false, progress: null });
   }
+
+  // Ответ словом с личными данными (паспорт, телефон, ИИН, фамилия из словаря) в attempts не пишем — только метку,
+  // как вопрос в чате (pii:…). Сначала проверка (верно ли, разбор), потом фильтр — по ответу целиком, до обрезки
+  // до 100 знаков (иначе хвост телефона или ИИН ушёл бы в базу). Верный ответ и частая ошибка педагога — текст урока,
+  // не личное: их храним как есть, даже если похожи («мне 16 лет» в уроке перевода). Ревью #103, п. 1.
+  const stored = typed && !typed.lessonText && typedPii(typed.full, await loadPiiDict()) ? { ...HIDDEN_TEXT } : checked;
 
   const userId = v.user.id;
   const hints = step.independent ? 0 : Math.min(3, Math.max(0, Number.isInteger(body.hints_used) ? (body.hints_used as number) : 0));

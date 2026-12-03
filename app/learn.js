@@ -16,7 +16,7 @@
     start:'Начать',cont:'Продолжить',done:'Пройден ✓',again:'Повторить',
     steps:(a,b)=>`${a} из ${b} шагов`,stepOf:(a,b)=>`Шаг ${a} из ${b}`,indep:'Самостоятельно — без подсказок',
     story:'Ситуация',theory:'Теория',check:'Проверить',hint:(a,b)=>`Подсказка ${a} из ${b}`,noHints:'Подсказки закончились',simple:'Объясни проще',
-    next:'Дальше →',finish:'Завершить урок',solved:'✓ Шаг пройден',pick:'Выберите вариант ответа.',num:'Введите число.',
+    next:'Дальше →',finish:'Завершить урок',solved:'✓ Шаг пройден',pick:'Выберите вариант ответа.',num:'Введите число.',txt:'Впишите ответ.',txtLabel:'Ваш ответ',
     browser:'Этот ответ проверяется в приложении — скоро.',fail:'Не удалось проверить. Проверьте интернет и нажмите ещё раз.',
     checks:'Проверка на значениях',input:'Значение',expect:'Должно получиться',
     code:'Напиши код сам',codeNote:'Код запускается прямо здесь. Это тренировка — в прогресс не идёт.',run:'▶ Запустить тесты',running:'Запускаем…',
@@ -49,7 +49,7 @@
     start:'Бастау',cont:'Жалғастыру',done:'Өтілді ✓',again:'Қайталау',
     steps:(a,b)=>`${a}/${b} қадам`,stepOf:(a,b)=>`Қадам ${a}/${b}`,indep:'Өз бетінше — кеңессіз',
     story:'Жағдай',theory:'Теория',check:'Тексеру',hint:(a,b)=>`Кеңес ${a}/${b}`,noHints:'Кеңестер бітті',simple:'Қарапайым түсіндір',
-    next:'Әрі қарай →',finish:'Сабақты аяқтау',solved:'✓ Қадам өтілді',pick:'Жауап нұсқасын таңдаңыз.',num:'Сан енгізіңіз.',
+    next:'Әрі қарай →',finish:'Сабақты аяқтау',solved:'✓ Қадам өтілді',pick:'Жауап нұсқасын таңдаңыз.',num:'Сан енгізіңіз.',txt:'Жауапты жазыңыз.',txtLabel:'Сіздің жауабыңыз',
     browser:'Бұл жауап қосымшада тексеріледі — жақында.',fail:'Тексеру мүмкін болмады. Интернетті тексеріп, қайта басыңыз.',
     checks:'Мәндер бойынша тексеру',input:'Мән',expect:'Болуы керек',
     code:'Кодты өзің жаз',codeNote:'Код осы жерде іске қосылады. Бұл жаттығу — прогреске кірмейді.',run:'▶ Тесттерді іске қосу',running:'Іске қосылуда…',
@@ -125,7 +125,7 @@ html[data-theme=dark] .lv-bar{background:#2a3530}.lv-go{font-size:12px;font-weig
 .lv-head{margin:16px 0 10px}.lv-head h1{font-size:24px;margin:6px 0}.lv-prompt{white-space:pre-wrap}.lv .code{margin:12px 0}
 .lv-opt pre{margin:0;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.lv-opt{min-width:0}
 .lv-opt.ok{border-color:#3a7d4f;background:#edf5e4}html[data-theme=dark] .lv-opt.ok{background:#1f3326}.lv-top .lang-switch{margin:0}.lv-opt.bad{border-color:#c05a32}
-.lv-num{display:block;margin:12px 0}.lv-num span{display:block;font-size:13px;margin-bottom:6px}.lv-num input{width:180px}
+.lv-num{display:block;margin:12px 0}.lv-num span{display:block;font-size:13px;margin-bottom:6px}.lv-num input{width:180px}.lv-text input{width:100%;max-width:420px}
 .lv-num input.bad{border-color:#c05a32}.lv-hints{margin-top:12px;display:grid;gap:8px}.lv-hints p{margin:0;padding:10px 12px;border-radius:9px;background:#eef2e7;font-size:13px}
 html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font-weight:700;font-size:13px}
 .lv-code textarea{width:100%;min-height:150px;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;border:1px solid var(--line);border-radius:10px;padding:12px;background:#1f302d;color:#dce9df;tab-size:4}
@@ -218,6 +218,9 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
         return `<button type="button" class="choice lv-opt${sel.choice===j?' selected':''}${mark}" role="radio" aria-checked="${sel.choice===j}" data-ch="${j}" ${solved&&!s.lab?'disabled':''}><span class="choice-label">${String.fromCharCode(65+j)}</span>${multi?`<pre>${esc(o)}</pre>`:`<span>${esc(o)}</span>`}</button>`}).join('')}</div>`;
     }else if(s.answer_type==='number'){
       body+=`<label class="lv-num"><input class="input${res&&parts.number===false?' bad':''}" inputmode="decimal" autocomplete="off" data-in="number" value="${esc(sel.number||'')}"></label>`;
+    }else if(s.answer_type==='text'){
+      // ответ словом / фразой — проверяет сервер; автозамена телефона не должна «исправлять» ответ за студента
+      body+=`<label class="lv-num lv-text"><input class="input${res&&res.correct===false?' bad':''}" type="text" maxlength="200" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="${T.txtLabel}" data-in="text" value="${esc(sel.text||'')}" ${solved?'disabled':''}></label>`;
     }
     if(s.lab&&!s.independent&&s.answer_type==='choice')body+=labHtml(s,sel);
     if(s.number_part){const k=s.answer_type==='number'?'part':'number';
@@ -386,6 +389,8 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
       const num=(sel.number||'').trim();if(!num){say(T.num);return}
       answer=s.number_part?{number:num,part:(sel.part||'').trim()}:num;
       if(s.number_part&&!answer.part){say(T.num);return}
+    }else if(s.answer_type==='text'){
+      answer=(sel.text||'').trim();if(!answer){say(T.txt);return}
     }else{say(T.browser);return}
     if(S.busy)return;S.busy=true;btn.disabled=true;
     const L=S.lesson,rid=uuid(); // обрыв сети — повторяем тем же request_id: сервер не запишет вторую попытку
