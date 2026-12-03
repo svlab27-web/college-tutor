@@ -8,7 +8,8 @@ import { HttpError, json } from '../http';
 import { kzDate } from '../profile';
 import { buildReport, dueReport, periodOf, type ReportKind } from '../report';
 import { reportsMode } from '../reportSend';
-import { requireIdentity } from '../session';
+import { DEFAULT_CRISIS_WINDOW, DEFAULT_WINDOW, parseWindow, windowOf } from '../notifyWindow';
+import { readJson, requireIdentity } from '../session';
 import { requireGroup, requireStaff, staffGroups } from '../staff';
 
 const SUBJECT = /^[a-z][a-z0-9_-]{0,40}$/;
@@ -59,18 +60,27 @@ function dateDaysAgo(days: number): string {
 //   connected — бот может писать: users.bot_write_at (ответ 403 при отправке его сбрасывает, reportSend.ts).
 // POST /api/teacher/telegram — педагог разрешил боту писать (Telegram.WebApp.requestWriteAccess → true).
 //   Проверить это на сервере нельзя; если разрешения на деле нет — следующая отправка получит 403 и снова «не подключены».
+// В ответе ещё windows — «Когда присылать» (#97): { report, crisis } — { from, to, custom }, часы по Казахстану;
+//   custom: false — сотрудник не задавал, действует утро по умолчанию (DEFAULT_WINDOW).
+// POST /api/teacher/notify { report?, crisis? } — своё окно: { from, to } (часы 0–23) или null — вернуть утро.
 
 async function telegramStatus(sql: ReturnType<typeof db>, staffId: string) {
   const mode = reportsMode();
   const all = mode === 'all';
-  const [r] = await sql<{ needed: boolean; connected: boolean }[]>`
+  const [r] = await sql<{ needed: boolean; connected: boolean; rf: number | null; rt: number | null; cf: number | null; ct: number | null }[]>`
     select (${mode !== 'off'} and exists (
               select 1 from staff_assignments a join groups g on g.id = a.group_id
                where a.user_id = u.id and a.role = 'teacher' and a.subject_id is not null and a.reports_on
                  and (${all} or g.reports_enabled))) as needed,
-           (u.bot_write_at is not null) as connected
+           (u.bot_write_at is not null) as connected,
+           u.notify_report_from as rf, u.notify_report_to as rt, u.notify_crisis_from as cf, u.notify_crisis_to as ct
       from users u where u.id = ${staffId}`;
-  return { needed: r.needed, connected: r.connected };
+  const win = (from: number | null, to: number | null, def = DEFAULT_WINDOW) => ({ ...windowOf(from, to, def), custom: from != null && to != null });
+  return {
+    needed: r.needed,
+    connected: r.connected,
+    windows: { report: win(r.rf, r.rt), crisis: win(r.cf, r.ct, DEFAULT_CRISIS_WINDOW), default: DEFAULT_WINDOW },
+  };
 }
 
 export async function getTeacherTelegram(req: Request): Promise<Response> {
@@ -85,5 +95,23 @@ export async function postTeacherTelegram(req: Request): Promise<Response> {
   const sql = db();
   const staff = await requireStaff(sql, identity.telegramUserId);
   await sql`update users set bot_write_at = now() where id = ${staff.id}`;
+  return json(200, await telegramStatus(sql, staff.id));
+}
+
+export async function postTeacherNotify(req: Request): Promise<Response> {
+  const identity = requireIdentity(req);
+  const sql = db();
+  const staff = await requireStaff(sql, identity.telegramUserId);
+  const body = await readJson(req);
+  const report = parseWindow(body.report);
+  const crisis = parseWindow(body.crisis);
+  if (report === undefined && crisis === undefined) throw new HttpError(400, 'bad_window', 'Нечего сохранять.');
+  // Только своё окно: строка сотрудника по его Telegram, без id в запросе
+  if (report !== undefined) {
+    await sql`update users set notify_report_from = ${report?.from ?? null}, notify_report_to = ${report?.to ?? null} where id = ${staff.id}`;
+  }
+  if (crisis !== undefined) {
+    await sql`update users set notify_crisis_from = ${crisis?.from ?? null}, notify_crisis_to = ${crisis?.to ?? null} where id = ${staff.id}`;
+  }
   return json(200, await telegramStatus(sql, staff.id));
 }

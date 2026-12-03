@@ -417,7 +417,9 @@ const RT={ru:{tab:'Отчёт',title:'Отчёт по группе',sub:'Тол�
   inactiveTitle:d=>`Не отвечали на задания ${d}+ дней`,never:'ни разу',lastAt:d=>`последний ответ ${d}`,
   unresTitle:'Не прояснили к концу недели',unresLine:n=>`${n} ${plural(n,['студент','студента','студентов'])}`,
   hidden:n=>`без согласия: ${n}`,emptyDay:'В этот день никто не занимался.',none:'—',
-  tgOn:'✓ Отчёты приходят в Telegram — утром за вчера, в понедельник за неделю.',tgOff:'Отчёты в Telegram не подключены',tgSub:'Бот присылает утром короткую сводку — только числа. Для этого Telegram должен разрешить боту писать вам.',
+  tgOn:'✓ Отчёты приходят в Telegram — за вчера, в понедельник за неделю.',
+  when:'Когда присылать',allDay:h=>`весь день, отчёт в ${h}`,wSave:'Сохранить',wDef:'Утро по умолчанию',wSaved:'Сохранено',
+  whenSub:(a,b)=>`Отчёт за вчерашний день приходит в начале выбранного времени, в остальные часы бот не пишет. По умолчанию — утром, ${a}–${b}.`,tgOff:'Отчёты в Telegram не подключены',tgSub:'Бот присылает короткую сводку — только числа, по умолчанию утром; время можно выбрать. Для этого Telegram должен разрешить боту писать вам.',
   tgBtn:'Подключить',tgNo:'Telegram не дал разрешения. Нажмите «Подключить» ещё раз и выберите «Разрешить».',tgOld:'Подключить отчёты можно только в Telegram (версия 6.9 и новее).',tgDone:'Готово: отчёты будут приходить в Telegram.',
   noPairs:'У вас нет назначений педагогом — отчёт строится по паре «группа × предмет».'},
  kk:{tab:'Есеп',title:'Топ бойынша есеп',sub:'Тек журналдағы деректер: кім оқыды, қай жерде кептелді, қандай терминдер мен қателер қайталанады. Студенттердің аты-жөні тек осында, Telegram-ға тек сандар келеді.',
@@ -431,7 +433,9 @@ const RT={ru:{tab:'Отчёт',title:'Отчёт по группе',sub:'Тол�
   inactiveTitle:d=>`${d}+ күн тапсырмаларға жауап бермегендер`,never:'бірде-бір рет',lastAt:d=>`соңғы жауап ${d}`,
   unresTitle:'Апта соңына дейін түсінбегендер',unresLine:n=>`${n} студент`,
   hidden:n=>`келісімсіз: ${n}`,emptyDay:'Бұл күні ешкім оқымады.',none:'—',
-  tgOn:'✓ Есептер Telegram-ға келеді — таңертең кешегі, дүйсенбіде апталық.',tgOff:'Telegram-дағы есептер қосылмаған',tgSub:'Бот таңертең қысқа есеп жібереді — тек сандар. Ол үшін Telegram ботқа сізге жазуға рұқсат беруі керек.',
+  tgOn:'✓ Есептер Telegram-ға келеді — кешегі, дүйсенбіде апталық.',
+  when:'Қашан жіберу',allDay:h=>`күні бойы, есеп сағат ${h}`,wSave:'Сақтау',wDef:'Әдепкі — таңертең',wSaved:'Сақталды',
+  whenSub:(a,b)=>`Кешегі күннің есебі таңдалған уақыттың басында келеді, басқа сағаттарда бот жазбайды. Әдепкі бойынша — таңертең, ${a}–${b}.`,tgOff:'Telegram-дағы есептер қосылмаған',tgSub:'Бот қысқа есеп жібереді — тек сандар, әдепкі бойынша таңертең; уақытты таңдауға болады. Ол үшін Telegram ботқа сізге жазуға рұқсат беруі керек.',
   tgBtn:'Қосу',tgNo:'Telegram рұқсат бермеді. «Қосу» батырмасын қайта басып, «Рұқсат беру» таңдаңыз.',tgOld:'Есептерді тек Telegram-да қосуға болады (6.9 нұсқасы және жаңасы).',tgDone:'Дайын: есептер Telegram-ға келеді.',
   noPairs:'Сізде оқытушы ретінде тағайындау жоқ — есеп «топ × пән» жұбы бойынша құрылады.'}}[lang];
 const kzToday=()=>new Date(Date.now()+5*36e5).toISOString().slice(0,10); // Казахстан — UTC+5
@@ -456,6 +460,13 @@ function loadReport(){const k=repKey();REP.data[k]='loading';
 // При первом открытии вкладки на этом устройстве: не подключены — сразу просим разрешение (docs/teacher-report.md, разд. 5);
 // после «Не разрешать» сами не переспрашиваем — только кнопкой «Подключить»
 const WA_KEY='my-college-write-asked';
+// «Когда присылать» (#97): часы по Казахстану, [с, до); с = до — круглосуточно. REP.win — правка до «Сохранить»
+const hh=h=>String(h).padStart(2,'0')+':00';
+function winCard(){const w=REP.tg.windows;if(!w)return '';const e=REP.win||w.report,d=w.default,opt=v=>Array.from({length:24},(_,h)=>`<option value="${h}"${h===v?' selected':''}>${hh(h)}</option>`).join('');
+  const changed=!REP.win||REP.win.from!==w.report.from||REP.win.to!==w.report.to;
+  return `<div style="margin-top:10px"><b>${RT.when}</b><div class="row" style="gap:6px;align-items:center"><select class="i" id="rwf" style="width:auto">${opt(e.from)}</select>—<select class="i" id="rwt" style="width:auto">${opt(e.to)}</select>${e.from===e.to?`<span class="muted">${RT.allDay(hh(e.from))}</span>`:''}</div>
+  <div class="muted">${RT.whenSub(hh(d.from),hh(d.to))}</div><div class="row" style="gap:6px;margin-top:6px">${REP.win&&changed?`<button class="btn primary" data-act="rwsave">${RT.wSave}</button>`:''}${w.report.custom?`<button class="btn secondary" data-act="rwdef">${RT.wDef}</button>`:''}</div></div>`}
+function saveWin(report){api('POST','/teacher/notify',{report}).then(r=>{REP.tg=r;REP.win=null;toast(RT.wSaved);if(tab==='report')render()}).catch(e=>toast(e.message||T.errGeneric))}
 function loadTg(){REP.tg='loading';api('GET','/teacher/telegram').then(r=>{REP.tg=r;let was=null;try{was=localStorage.getItem(WA_KEY)}catch(e){}
   if(r.needed&&!r.connected&&!REP.asked&&!was){REP.asked=true;try{localStorage.setItem(WA_KEY,'1')}catch(e){}askWrite(true)}if(tab==='report')render()}).catch(()=>{REP.tg='error'})}
 // Telegram покажет окно «Разрешить боту писать»; если уже разрешено — сразу true без окна
@@ -467,7 +478,7 @@ function report(){
   repFix();if(REP.tg===null)loadTg();
   const gs=repGroups();if(!REP.gid||!REP.subj)return `<h1>${RT.title}</h1><div class="card muted">${RT.noPairs}</div>`;
   const g=gs.find(x=>x.id===REP.gid);
-  const tgCard=REP.tg&&REP.tg.needed?`<div class="card">${REP.tg.connected?`<span class="muted">${RT.tgOn}</span>`:`<div class="row"><div class="grow"><b>${RT.tgOff}</b><div class="muted">${RT.tgSub}</div></div><button class="btn primary" data-act="rtg">${RT.tgBtn}</button></div>`}</div>`:'';
+  const tgCard=REP.tg&&REP.tg.needed?`<div class="card">${REP.tg.connected?`<span class="muted">${RT.tgOn}</span>${winCard()}`:`<div class="row"><div class="grow"><b>${RT.tgOff}</b><div class="muted">${RT.tgSub}</div></div><button class="btn primary" data-act="rtg">${RT.tgBtn}</button></div>`}</div>`:'';
   const head=`<h1>${RT.title}</h1><p class="sub">${RT.sub}</p>${tgCard}
   <div class="card"><div class="form rform">
     <div><label class="f" for="rgrp">${T.group}</label><select class="i" id="rgrp">${gs.map(x=>`<option value="${esc(x.id)}" ${x.id===REP.gid?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div>
@@ -499,10 +510,13 @@ function report(){
   return head+tiles+parts.join('')}
 document.getElementById('view').addEventListener('change',e=>{const id=e.target.id;
   if(id==='rgrp'){REP.gid=e.target.value;REP.subj=null}else if(id==='rsubj')REP.subj=e.target.value;
+  else if(id==='rwf'||id==='rwt'){const w=REP.win||{...REP.tg.windows.report};w[id==='rwf'?'from':'to']=+e.target.value;REP.win={from:w.from,to:w.to}}
   else if(id==='rper'){REP.period=e.target.value;REP.date=null}else if(id==='rdate'){if(!e.target.value)return;REP.date=e.target.value}else return;
   render()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
   if(b.dataset.act==='rtg')askWrite(false);
+  if(b.dataset.act==='rwsave'&&REP.win)saveWin(REP.win);
+  if(b.dataset.act==='rwdef')saveWin(null);
   if(b.dataset.act==='rretry'){delete REP.data[repKey()];render()}});
 
 const minorOf=s=>s.minor!==undefined&&s.minor!==null?s.minor:s.birth?ageOf(s.birth)<18:false;

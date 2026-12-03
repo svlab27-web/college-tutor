@@ -12,7 +12,8 @@
 import type postgres from 'postgres';
 import { env } from './env';
 import { kzDate } from './profile';
-import { buildReport, dueReport, type Period, type Report } from './report';
+import { mayDeliver, windowOf } from './notifyWindow';
+import { buildReport, dueReport, lastWeekReport, periodOf, type Period, type ReportKind, type Report } from './report';
 
 type Sql = postgres.Sql;
 type Tx = postgres.Sql | postgres.TransactionSql;
@@ -231,6 +232,8 @@ export interface RunResult {
   blocked: number;
   /** не успели за бюджет — дошлёт следующий запуск */
   left: number;
+  /** вне окна «Когда присылать» сотрудника — уйдут в начале окна (#97) */
+  waiting: number;
 }
 
 export async function runReports(
@@ -239,7 +242,7 @@ export async function runReports(
 ): Promise<RunResult> {
   const clock = o.clock ?? Date.now;
   const mode = reportsMode();
-  const res: RunResult = { mode, reserved: 0, sent: 0, empty: 0, skipped: 0, failed: 0, blocked: 0, left: 0 };
+  const res: RunResult = { mode, reserved: 0, sent: 0, empty: 0, skipped: 0, failed: 0, blocked: 0, left: 0, waiting: 0 };
   if (mode === 'off') return res; // ни строк, ни вызовов Telegram
   const period = dueReport(o.now);
   res.kind = period.kind;
@@ -255,14 +258,28 @@ export async function runReports(
     on conflict (staff_id, kind, period_start) do nothing`;
   res.reserved = reserved.count;
 
-  // 2. К отправке: новые и временно неудачные
-  const todo = await sql<{ id: string; staff_id: string }[]>`
-    select id, staff_id from report_deliveries
-     where kind = ${period.kind} and period_start = ${period.start}::date
-       and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))
-     order by created_at, id`;
+  // 2. К отправке: новые и временно неудачные — за этот отчёт, за прошлый дневной (у узкого окна одна попытка
+  //    в день: сорвалась — дошлём в окно следующего дня) и недельный, пока идёт неделя (понедельник мог выпасть
+  //    из окна или сорваться). Окно «Когда присылать» (#97): вне окна или до его начала строка ждёт.
+  const week = lastWeekReport(o.now);
+  const prev = dueReport(new Date(o.now.getTime() - 86_400_000));
+  const prevDay = prev.kind === 'day' ? prev.start : null; // во вторник «вчера» — понедельник: там недельный
+  const todo = await sql<{ id: string; staff_id: string; kind: ReportKind; period_start: string; wfrom: number | null; wto: number | null }[]>`
+    select d.id, d.staff_id, d.kind, d.period_start::text as period_start,
+           u.notify_report_from as wfrom, u.notify_report_to as wto
+      from report_deliveries d join users u on u.id = d.staff_id
+     where ((d.kind = ${period.kind} and d.period_start = ${period.start}::date)
+            or (d.kind = 'day' and d.period_start = ${prevDay}::date)
+            or (d.kind = 'week' and d.period_start = ${week.start}::date))
+       and (d.status = 'pending' or (d.status = 'failed' and d.attempts < ${MAX_ATTEMPTS}))
+     order by d.created_at, d.id`;
 
   for (const row of todo) {
+    const rowPeriod = periodOf(row.kind, row.period_start);
+    if (!mayDeliver(o.now, windowOf(row.wfrom, row.wto), rowPeriod.to.getTime())) {
+      res.waiting++;
+      continue;
+    }
     if (o.deadline - clock() < MIN_ROW_MS) {
       res.left++;
       continue;
@@ -281,7 +298,7 @@ export async function runReports(
            where id = ${row.id} and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))
            for update skip locked`;
         if (!locked) return null;
-        const out = await deliver(tx, row.staff_id, period, all, o, clock);
+        const out = await deliver(tx, row.staff_id, rowPeriod, all, o, clock);
         await tx`
           update report_deliveries
              set status = ${out.status}, error = ${out.code ?? null}, attempts = attempts + 1,
@@ -300,11 +317,14 @@ export async function runReports(
         continue;
       }
       // Сбой на одной строке (база, сборка отчёта, кривой APP_URL) не должен останавливать остальных педагогов:
-      // отдельным запросом — failed / internal / attempts + 1, после MAX_ATTEMPTS строка выходит из очереди
+      // отдельным запросом — failed / internal / attempts + 1, после MAX_ATTEMPTS строка выходит из очереди.
+      // skip locked: если сбой общий (пулер), а строку сейчас шлёт параллельный запуск — её не трогаем
       console.error('report delivery failed', row.id, e instanceof Error ? e.name : 'error');
       await sql`
         update report_deliveries set status = 'failed', error = 'internal', attempts = attempts + 1
-         where id = ${row.id} and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))`;
+         where id = (select id from report_deliveries
+                      where id = ${row.id} and (status = 'pending' or (status = 'failed' and attempts < ${MAX_ATTEMPTS}))
+                      for update skip locked)`;
       res.failed++;
       continue;
     }
