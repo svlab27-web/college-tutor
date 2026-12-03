@@ -3,7 +3,7 @@
 
 import { env } from './env';
 import { normalizeText, parseNumbers, textExpected, textMistake, type Lang, type Step } from './lessons';
-import { redactPii } from './pii';
+import { redactPii, type CompiledDict } from './pii';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -124,11 +124,27 @@ function typedNumber(raw: unknown): string {
   return Number.isFinite(n) ? `число ${n}` : 'не число';
 }
 
-/** Ответ словом для запроса: похожее на личные данные не уходит; теги экранированы, до 100 знаков (как в attempts). */
+/**
+ * Ответ словом с чем-то похожим на личные данные — как вопрос в чате, только строже: и блок, и замена (возраст, группа),
+ * со словарём фамилий; в attempts ответ в нижнем регистре, поэтому проверяем и в верхнем (паспорт N12345678).
+ * Вызывает маршрут (там словарь), до сборки запроса и записи в журнал. Ревью PR B, п. 1.
+ */
+export const TEXT_PII = '\u0000pii';
+export function hideTypedPii<T extends { answer: Obj; correct: boolean | null }>(attempt: T | undefined, dict?: CompiledDict): T | undefined {
+  const s = attempt?.answer.text;
+  if (!attempt || typeof s !== 'string') return attempt;
+  const pii = [s, s.toUpperCase()].some((x) => {
+    const r = redactPii(x, dict);
+    return r.block.length > 0 || r.replaced.length > 0;
+  });
+  return pii ? { ...attempt, answer: { ...attempt.answer, text: TEXT_PII } } : attempt;
+}
+
+/** Ответ словом для запроса: теги экранированы, до 100 знаков (как в attempts); личное скрыто (hideTypedPii + второй замок). */
 function typedText(raw: unknown): string {
   const s = String(raw ?? '');
-  if (redactPii(s).block.length) return 'данные, похожие на личные (скрыты)';
-  return `«${escapeTag(s).replace(/[«»]/g, '"').replace(/\s+/g, ' ').slice(0, 100)}»`;
+  if (s === TEXT_PII || hideTypedPii({ answer: { text: s }, correct: null })?.answer.text === TEXT_PII) return 'данные, похожие на личные (скрыты)';
+  return `«${Array.from(escapeTag(s).replace(/[«»]/g, '"').replace(/\s+/g, ' ')).slice(0, 100).join('')}»`;
 }
 
 function attemptText(step: Step, a: { answer: Obj; correct: boolean | null }): string {
@@ -450,7 +466,8 @@ export function leaksAnswer(replyRaw: string, lesson: Obj, step: Step, shown = '
     for (const a of te.accept) {
       const n = normalizeText(a, te);
       if (!n) continue;
-      const re = new RegExp(`(?<![\\p{L}\\p{N}_'])${escapeRe(n)}(?![\\p{L}\\p{N}_'])`, te.case ? 'u' : 'iu');
+      // апостроф — часть слова только между буквами (don't), а 'am' в кавычках — это am
+      const re = new RegExp(`(?<![\\p{L}\\p{N}_])(?<![\\p{L}\\p{N}]')${escapeRe(n)}(?![\\p{L}\\p{N}_])(?!'[\\p{L}\\p{N}])`, te.case ? 'u' : 'iu');
       if (!re.test(v) && re.test(r)) return 'text';
     }
   }

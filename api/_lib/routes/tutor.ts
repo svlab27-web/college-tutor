@@ -35,6 +35,7 @@ import {
   questionForLog,
   STUMBLE_MIN_CONFIDENCE,
   termsOf,
+  hideTypedPii,
   type Mode,
   type Reply,
 } from '../tutor';
@@ -171,7 +172,9 @@ export interface ExchangeInput {
 
 /** Один обмен с тьютором после проверки запроса — общий для POST /api/tutor и прогона проверки ИИ. */
 export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promise<Response> {
-  const { userId, row, content, step, mode, requestId, language, hintsUsed, attempt, terms, runId, caseId } = x;
+  const { userId, row, content, step, mode, requestId, language, hintsUsed, terms, runId, caseId } = x;
+  // Ответ словом с похожим на личные данные — ни в ИИ, ни в журнал (как вопрос в чате, со словарём фамилий)
+  const attempt = typeof x.attempt?.answer.text === 'string' ? hideTypedPii(x.attempt, await loadPiiDict()) : x.attempt;
   let { question } = x;
   const { term } = x;
   const base = {
@@ -286,7 +289,7 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   let kind: Reply['kind'] = 'explain';
   if (!parsed) {
     status = ai ? 'fallback' : 'error';
-  } else if (!answerOpen && leaksAnswer(parsed.reply, content, step, shownFeedback(step, attempt))) {
+  } else if (!answerOpen && leaksAnswer(parsed.reply, content, step, shownFeedback(step, x.attempt))) {
     status = 'fallback'; // ответ ИИ сохраняем для проверки педагогом
   } else {
     const out = redactPii(parsed.reply, await loadPiiDict());

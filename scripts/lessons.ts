@@ -205,7 +205,19 @@ export function validateLesson(c: unknown): string[] {
       }
     }
     if (type === 'number') checkNumberExpected(s.expected, `${at}.expected`, errors);
-    if (type === 'text') checkTextExpected(s.expected, `${at}.expected`, errors, s.common_mistakes);
+    if (type === 'text') {
+      checkTextExpected(s.expected, `${at}.expected`, errors, s.common_mistakes);
+      if ('number_part' in s) errors.push(`${at}.number_part: у ответа словом второй части нет`);
+      const o = isObj(s.expected) ? { case: s.expected.case === true, punct: s.expected.punct === true } : {};
+      const seen = new Set<string>();
+      for (const m of Array.isArray(s.common_mistakes) ? s.common_mistakes : []) {
+        if (!isObj(m) || typeof m.pattern !== 'string') continue;
+        const n = normalizeText(m.pattern, o);
+        if (!n) errors.push(`${at}.common_mistakes: «${m.pattern}» после нормализации пустой`);
+        else if (seen.has(n)) errors.push(`${at}.common_mistakes: «${m.pattern}» повторяет другой шаблон (регистр, пробелы и знаки по краям не важны)`);
+        seen.add(n);
+      }
+    }
     if (type === 'code' && 'tests' in s) checkTests(s.tests, `${at}.tests`, errors);
     if ('tests' in s && type !== 'code') checkTests(s.tests, `${at}.tests`, errors);
     if ('common_mistakes' in s) {
@@ -297,9 +309,24 @@ export function termLeaks(c: Obj): string[] {
       }
     }
   });
+  // Ответ словом — целым словом / фразой после той же нормализации, что у сервера («am» не в «example»)
+  const words: [RegExp, string, string][] = [];
+  steps.forEach((s, i) => {
+    if (s.answer_type !== 'text') return;
+    for (const src of [s, ...((Array.isArray(s.variants) ? s.variants : []) as Obj[])]) {
+      const e = (src.expected ?? s.expected) as Obj | undefined;
+      if (!isObj(e) || !Array.isArray(e.accept)) continue;
+      for (const a of e.accept) {
+        const n = typeof a === 'string' ? normalizeText(a) : '';
+        if (n.length >= 2) words.push([new RegExp(`(?<![\\p{L}\\p{N}_])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'u'), a as string, `steps[${i}]: верный ответ`]);
+      }
+    }
+  });
   const errors: string[] = [];
   terms.forEach((x, i) => {
     if (!isObj(x) || typeof x.definition !== 'string') return;
+    const word = words.find(([re]) => re.test(normalizeText(x.definition as string, { punct: true })));
+    if (word) return errors.push(`terms[${i}] «${x.term}»: в определении «${word[1]}» — из ${word[2]}; пример в термине не должен выдавать ответ, возьмите другой`);
     const d = norm(x.definition);
     const dNums = new Set(numsOf(x.definition));
     for (const [v, from] of forbidden) {

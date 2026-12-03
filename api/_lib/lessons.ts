@@ -148,14 +148,30 @@ const EDGE = /^[\s.,!?;:…"()[\]{}]+|[\s.,!?;:…"()[\]{}]+$/gu;
 export function normalizeText(raw: string, o: { case?: boolean; punct?: boolean } = {}): string {
   let t = raw
     .normalize('NFC')
+    .replace(/[\u200B-\u200D\u00AD\uFEFF]/g, '') // невидимые: нулевой ширины, мягкий перенос
     .replace(/[\u2018\u2019\u201B\u02BC\u02B9\u0060\u00B4\u2032]/g, "'") // ’ ‘ ʼ ` ´ ′ → '
     .replace(/[«»\u201C\u201D\u201E\u201F\u2033]/g, '"') // « » “ ” „ ″ → "
+    .replace(/[\u2010-\u2013]/g, '-') // дефисы и короткое тире → -
+    .replace(/ё/g, 'е')
+    .replace(/Ё/g, 'Е')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/ (?=[.,!?;:…])/g, ''); // «yes , i do» = «yes, i do»
-  if (!o.punct) t = t.replace(EDGE, '');
-  if (!o.case) t = t.toLowerCase().replace(/ё/g, 'е');
+  if (!o.punct) {
+    // знаки по краям и одиночные кавычки, обнимающие весь ответ ('an apple'), — до неподвижной точки (идемпотентно)
+    for (let prev = ''; prev !== t; ) {
+      prev = t;
+      t = t.replace(EDGE, '');
+      if (t.length > 2 && t.startsWith("'") && t.endsWith("'")) t = t.slice(1, -1);
+    }
+  }
+  if (!o.case) t = t.toLowerCase();
   return t;
+}
+
+/** Слово из латинских и кириллических букв сразу («an аpple» с русской «а») — на экране не отличить от верного. */
+export function mixedScripts(s: string): boolean {
+  return s.split(/[\s'-]+/).some((w) => /\p{Script=Latin}/u.test(w) && /\p{Script=Cyrillic}/u.test(w));
 }
 
 export function textExpected(v: unknown): TextExpected | null {
@@ -182,6 +198,7 @@ const TEXT = {
     wrongIndependent: 'Пока не так. Вернитесь к материалам урока и попробуйте ещё раз.',
     notNumber: 'Введите число — например, 1700.',
     notText: 'Введите ответ словом или фразой.',
+    mixed: 'В ответе смешаны русские и латинские буквы — проверьте раскладку клавиатуры.',
     hidden: 'Ответ принят. Самостоятельную проверим, когда включится сохранение прогресса.',
   },
   kk: {
@@ -190,6 +207,7 @@ const TEXT = {
     wrongIndependent: 'Әзірге дұрыс емес. Сабақ материалын қайта қарап, тағы байқап көріңіз.',
     notNumber: 'Санды енгізіңіз — мысалы, 1700.',
     notText: 'Жауапты сөзбен немесе сөз тіркесімен енгізіңіз.',
+    mixed: 'Жауапта орыс және латын әріптері араласып кеткен — пернетақта тілін тексеріңіз.',
     hidden: 'Жауап қабылданды. Өзіндік тапсырманы прогресс сақтала бастағанда тексереміз.',
   },
 };
@@ -286,13 +304,16 @@ export function checkAnswer(step: Step, variant: number, answer: unknown, lang: 
   if (step.answer_type === 'text') {
     const expected = textExpected(v && v.expected !== undefined ? v.expected : step.expected);
     if (!expected) throw new BrowserCheck(step.answer_type);
-    if (typeof answer !== 'string' || Array.from(answer).length > TEXT_ANSWER_MAX) throw new BadAnswer('text');
+    if (typeof answer !== 'string' || answer.length > TEXT_ANSWER_MAX * 2 || Array.from(answer).length > TEXT_ANSWER_MAX) {
+      throw new BadAnswer('text');
+    }
     const norm = normalizeText(answer, expected);
     // в attempts — нормализованный ответ (по нему отчёт ищет одинаковые ошибки), до 100 знаков
     const stored = { text: Array.from(norm).slice(0, 100).join('') };
     if (!norm) return { correct: false, feedback: t.notText, stored };
     const correct = expected.accept.some((a) => normalizeText(a, expected) === norm);
-    return { correct, feedback: correct ? t.correct : textMistake(step, norm, expected) ?? wrong, stored };
+    const feedback = correct ? t.correct : (textMistake(step, norm, expected) ?? (mixedScripts(norm) ? t.mixed : wrong));
+    return { correct, feedback, stored };
   }
 
   // formula / code — проверяет браузер (минимум к показу)

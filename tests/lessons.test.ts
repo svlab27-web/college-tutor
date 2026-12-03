@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { labResult, loadContent, loadPlans, structureDiff, structureOf, validateLesson, validatePlan, type Obj } from '../scripts/lessons';
+import { labResult, loadContent, loadPlans, structureDiff, structureOf, termLeaks, validateLesson, validatePlan, type Obj } from '../scripts/lessons';
 
 const CONTENT = resolve(__dirname, '..', '..', 'content');
 const read = (p: string) => JSON.parse(readFileSync(join(CONTENT, p), 'utf8')) as Obj;
@@ -164,4 +164,29 @@ test('ответ словом: accept обязателен; повторы и ч
   assert.match(withText({ accept: ['x'], case: 'yes' }), /case: true \/ false/);
   assert.match(withText({ accept: ['x'], typo: 1 }), /лишние поля typo/);
   assert.match(withText({ accept: ['an apple'] }, [{ pattern: 'An apple!', feedback: 'нет' }]), /частая ошибка «An apple!» совпадает с верным ответом/);
+});
+
+test('ответ словом, ревью PR B: второй части нет; шаблоны ошибок — не пустые и не повторяются; термин не выдаёт ответ', () => {
+  const c = read('python/01-skidka-v-kafe.json');
+  const x = structuredClone(c);
+  const s = (x.steps as Obj[])[0];
+  Object.assign(s, { answer_type: 'text', expected: { accept: ['an apple'] }, number_part: { label: 'Сколько', expected: { value: 1, tolerance: 0 } } });
+  delete s.options;
+  delete s.lab;
+  s.common_mistakes = [{ pattern: '?!', feedback: 'a' }, { pattern: 'a apple', feedback: 'b' }, { pattern: 'A Apple.', feedback: 'c' }];
+  const e = validateLesson(x).join('\n');
+  assert.match(e, /number_part: у ответа словом второй части нет/);
+  assert.match(e, /«\?!» после нормализации пустой/);
+  assert.match(e, /«A Apple\.» повторяет другой шаблон/);
+
+  const t = structuredClone(c);
+  const ts = (t.steps as Obj[])[0];
+  Object.assign(ts, { answer_type: 'text', expected: { accept: ['am'] } });
+  delete ts.options;
+  delete ts.lab;
+  delete ts.common_mistakes;
+  t.terms = [{ term: 'глагол to be', definition: 'Например, I AM a student.' }];
+  assert.match(termLeaks(t).join('\n'), /в определении «am» — из steps\[0\]: верный ответ/);
+  t.terms = [{ term: 'пример', definition: 'For example, a game.' }];
+  assert.deepEqual(termLeaks(t), []);
 });

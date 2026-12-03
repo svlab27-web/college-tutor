@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Step } from '../api/_lib/lessons';
-import { buildMessages, crisisText, escapeTag, fallbackReply, fitReply, isDistress, leaksAnswer, parseReply, questionForLog, shownFeedback } from '../api/_lib/tutor';
+import { compileDict } from '../api/_lib/pii';
+import { buildMessages, crisisText, escapeTag, hideTypedPii, TEXT_PII, fallbackReply, fitReply, isDistress, leaksAnswer, parseReply, questionForLog, shownFeedback } from '../api/_lib/tutor';
 
 const lesson = {
   title: 'Почини скидку', skill: 'Условия', story: 'Скидка 10% от суммы 1000 ₸ и больше.', material: 'if сравнивает значения.',
@@ -396,4 +397,25 @@ test('text: показанный разбор — тот, что нашёл chec
   assert.equal(shownFeedback(word, { answer: { text: 'a apple' }, correct: false }), 'Перед гласным звуком — an.');
   assert.equal(shownFeedback(word, { answer: { text: 'an aple' }, correct: false }), '');
   assert.equal(shownFeedback(word, { answer: { text: 'an apple' }, correct: true }), '');
+});
+
+test('text, ревью PR B: личное в ответе словом не уходит в ИИ — фамилия из словаря, паспорт в нижнем регистре, возраст, группа', () => {
+  const dict = compileDict({ names: ['Иванова Айгерим'], groups: ['ИС-21'] });
+  for (const t of ['иванова айгерим', 'n12345678', 'мне 16 лет', 'моя группа ис-21']) {
+    const a = hideTypedPii({ answer: { text: t }, correct: false }, dict)!;
+    assert.equal(a.answer.text, TEXT_PII, t);
+    const all = buildMessages({ lang: 'ru', subject: 'Английский язык', lesson, step: word, mode: 'explain', attempt: a, history: [] }).map((m) => m.content).join('\n');
+    assert.ok(!all.includes(t), t);
+    assert.match(all, /данные, похожие на личные \(скрыты\)/);
+  }
+  assert.equal(hideTypedPii({ answer: { text: 'a apple' }, correct: false }, dict)!.answer.text, 'a apple');
+});
+
+test('text, ревью PR B: ответ в одинарных кавычках — тоже утечка; часть слова с апострофом — нет', () => {
+  const am: Step = { ...word, prompt: 'I ___ a student.', expected: { accept: ['am'] }, common_mistakes: [] };
+  assert.equal(leaksAnswer("Попробуй 'am'.", lesson, am), 'text');
+  assert.equal(leaksAnswer('Попробуй ‘am’.', lesson, am), 'text');
+  assert.equal(leaksAnswer('Например, example или I’m — подумай, какая форма у I.', lesson, am), null);
+  const dont: Step = { ...word, expected: { accept: ['don'] }, common_mistakes: [] };
+  assert.equal(leaksAnswer("Сравни с don't.", lesson, dont), null);
 });

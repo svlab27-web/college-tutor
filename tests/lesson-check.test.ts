@@ -317,3 +317,19 @@ test('text: самостоятельная — эталон своего вар�
 test('normalizeText: повторная нормализация ничего не меняет (в attempts — уже нормализованный ответ)', () => {
   for (const x of ['  ( An  Apple ) !', '«Ёж» , да.', 'I’m   fine…', '"yes"']) assert.equal(normalizeText(normalizeText(x)), normalizeText(x), x);
 });
+
+test('text, ревью PR B: одинарные кавычки вокруг ответа, дефисы, невидимые знаки; ё = е и при case', () => {
+  const s = textStep();
+  for (const ans of ["'an apple'", 'an​ apple', '­an apple']) assert.equal(checkAnswer(s, 0, ans, 'ru').correct, true, ans);
+  assert.equal(checkAnswer(textStep({ expected: { accept: ['well-known'] } }), 0, 'well‑known', 'ru').correct, true); // неразрывный дефис
+  assert.equal(checkAnswer(textStep({ expected: { accept: ['Ёлка'], case: true } }), 0, 'Елка', 'ru').correct, true);
+  assert.equal(checkAnswer(textStep({ expected: { accept: ["students'"] } }), 0, "students'", 'ru').correct, true);
+});
+
+test('text, ревью PR B: русская буква в английском слове — подсказка про раскладку, а не «неверно»', () => {
+  const r = checkAnswer(textStep(), 0, 'an аpple', 'ru'); // «а» кириллицей
+  assert.equal(r.correct, false);
+  assert.match(r.feedback, /смешаны русские и латинские буквы/);
+  assert.match(checkAnswer(textStep(), 0, 'an аpple', 'kk').feedback, /пернетақта/);
+  assert.match(checkAnswer(textStep(), 0, 'an orange', 'ru').feedback, /^Пока не так/);
+});

@@ -285,6 +285,15 @@ function clipFeedback(feedback: string): string {
   return chars.length > 60 ? `${chars.slice(0, 59).join('').trimEnd()}…` : f;
 }
 
+// Скрытые ответы словом на одном шаге — одной строкой: иначе в отчёте две одинаковые «одинаковый ответ словом».
+// У каждого студента на шаге одна первая попытка — студенты разных групп не пересекаются, числа складываются.
+function mergeHidden(out: Report['mass_errors'], m: Report['mass_errors'][number]): Report['mass_errors'] {
+  const same = m.answer_hidden ? out.find((x) => x.answer_hidden && x.lesson_id === m.lesson_id && x.step_id === m.step_id) : undefined;
+  if (same) same.students += m.students;
+  else out.push(m);
+  return out;
+}
+
 export async function buildReport(
   sql: Sql,
   o: { groupId: string; subjectId: string; period: Period; today?: string },
@@ -450,7 +459,7 @@ export async function buildReport(
         answer,
         feedback: mistakeFeedback(step, part),
       };
-    }),
+    }).reduce(mergeHidden, [] as Report['mass_errors']),
     help_requests,
     empty: false,
   };

@@ -86,9 +86,10 @@ test('ответ словом: сервер проверяет, в attempts — 
 test('отчёт: массовая ошибка словом — из частых ошибок с текстом, свободный ввод без текста; «застряли» по слову', opts, async () => {
   const typed = 'мой ответ Иванова';
   const st = [];
-  for (let i = 0; i < 6; i++) st.push(await student());
+  for (let i = 0; i < 9; i++) st.push(await student());
   for (const s of st.slice(0, 3)) await answer(s.tg, 'a apple');
   for (const s of st.slice(3, 6)) await answer(s.tg, typed);
+  for (const s of st.slice(6, 9)) await answer(s.tg, 'the apples'); // ещё одна группа одинаковых — та же строка
   // застрял: ещё два неверных подряд у последнего
   await answer(st[5].tg, 'the apple');
   await answer(st[5].tg, 'apple');
@@ -99,10 +100,11 @@ test('отчёт: массовая ошибка словом — из часты
   const known = mine.find((m) => m.answer === 'a apple');
   assert.ok(known, 'частая ошибка — с текстом педагога');
   assert.equal(known.feedback, 'Перед гласным звуком — an.');
-  const free = mine.find((m) => m.answer_hidden);
-  assert.ok(free, 'свободный ввод — тоже массовая, но без текста');
-  assert.deepEqual([free.answer, free.value, free.students], ['', '', 3]);
+  const free = mine.filter((m) => m.answer_hidden);
+  assert.equal(free.length, 1, 'свободный ввод — одной строкой на шаг');
+  assert.deepEqual([free[0].answer, free[0].value, free[0].students], ['', '', 6]);
   assert.ok(!JSON.stringify(r).includes(typed) && !JSON.stringify(r).includes('иванова'), 'ввод студента в отчёт не попадает');
   const stuck = r.stuck.find((x) => x.lesson_id === lessonId && x.step_id === 't1');
   assert.deepEqual(stuck?.students.map((x) => x.id), [st[5].id]);
+  assert.ok(!JSON.stringify(r).includes('the apples'));
 });
