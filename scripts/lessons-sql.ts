@@ -27,13 +27,25 @@ const lessonRef = (subject: string, slug: string) =>
   `(select id from lessons where subject_id = ${lit(subject)} and slug = ${lit(slug)} and version = 1)`;
 
 export function syncSql(root: string): string {
-  const { lessons, errors } = loadContent(root);
+  const { subjects, lessons, errors } = loadContent(root);
   if (errors.length) throw new Error(`Ошибки в уроках — SQL не собран:\n${errors.join('\n')}`);
   const out = [
     '-- Уроки «Мой колледж» → база (то же, что npm run lessons:sync). Собрано: npm run lessons:sql',
     '-- Повторный запуск безопасен: те же записи обновляются, id уроков не меняются — прогресс сохраняется.',
+    '-- Нужна миграция 012_subject_titles.sql (колонка subjects.title_kk).',
     'begin;',
+    '',
+    '-- Предметы (content/subjects.json) — до уроков',
   ];
+  for (const s of subjects) {
+    out.push(`insert into subjects (id, title, title_kk, position)
+values (${lit(s.id)}, ${lit(s.title)}, ${lit(s.title_kk)}, ${s.position})
+on conflict (id) do update
+  set title = excluded.title, title_kk = excluded.title_kk, position = excluded.position
+  where subjects.title is distinct from excluded.title
+     or subjects.title_kk is distinct from excluded.title_kk
+     or subjects.position is distinct from excluded.position;`);
+  }
   for (const { base, translations } of lessons) {
     const c = base.content;
     out.push(`
@@ -89,9 +101,12 @@ select subject_id, slug, is_published as опубликован, approved_by as 
 
 // Проверка: содержимое каждого урока и перевода в базе равно файлу (сравнение jsonb, без контрольных сумм)
 export function verifySql(root: string): string {
-  const { lessons, errors } = loadContent(root);
+  const { subjects, lessons, errors } = loadContent(root);
   if (errors.length) throw new Error(`Ошибки в уроках — SQL не собран:\n${errors.join('\n')}`);
   const rows: string[] = [];
+  for (const s of subjects) {
+    rows.push(`('предмет', ${lit(s.id)}, ${json({ title: s.title, title_kk: s.title_kk, position: s.position })}, null)`);
+  }
   for (const { base, translations } of lessons) {
     rows.push(`('урок', ${lit(`${base.subject}/${base.slug}`)}, ${json(base.content)}, ${base.content.status === 'approved'})`);
     for (const t of translations) rows.push(`('перевод ${t.language}', ${lit(`${base.subject}/${base.slug}`)}, ${json(t.content)}, null)`);
@@ -100,7 +115,10 @@ export function verifySql(root: string): string {
 with expected(kind, lesson, content, published) as (values
   ${rows.join(',\n  ')}
 ), actual as (
-  select 'урок' as kind, subject_id || '/' || slug as lesson, content, is_published as published from lessons where version = 1
+  select 'предмет' as kind, id as lesson, jsonb_build_object('title', title, 'title_kk', title_kk, 'position', position) as content,
+         null::boolean as published from subjects
+  union all
+  select 'урок', subject_id || '/' || slug, content, is_published from lessons where version = 1
   union all
   select 'перевод ' || t.language, l.subject_id || '/' || l.slug, t.content, null from lesson_translations t join lessons l on l.id = t.lesson_id
 ), cmp as (

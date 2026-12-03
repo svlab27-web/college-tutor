@@ -64,7 +64,7 @@ erDiagram
 
 | Таблица | Что хранит | Ключевые поля |
 |---|---|---|
-| `subjects` | Предметы пилота | `id` = `python` / `math` |
+| `subjects` | Предметы: из `content/subjects.json` (`lessons:sync`) | `id` = имя папки уроков (`python`, `math`, …); `title`, `title_kk` (012), `position` — порядок вкладок |
 | `lessons` | Урок целиком из `content/*.json` на основном языке | `subject_id`, `slug`, `version`, `language` (003, по умолчанию `ru`), `content` (jsonb), `is_published`, `approved_by` |
 | `lesson_translations` | Урок на другом языке — из `*.kk.json` (003) | `(lesson_id, language)`, `content` (jsonb), `status` = `draft` / `review` / `approved`, `approved_by` |
 | `groups` | Учебные группы | `title`, `language` (`ru` / `kk`), `tutor_enabled` — включён ли ИИ-тьютор группе (009) |
@@ -177,7 +177,8 @@ Telegram без личной ссылки → демо, в базу ничего
 | `008_tutor_limits.sql` | Основа ИИ-диалога (`docs/ai-dialog.md`): таблица `rate_limits` (лимиты #58); в `ai_messages` — `mode` += `term`, `status` += `blocked` (фильтр ПД #65), `request_id` (+ уникальный индекс на студента), `run_id` (прогон 100 случаев), `prompt_version`, `ai_raw` (ответ ИИ, не показанный студенту), `reply_kind` (+ индекс по `crisis` — пометка куратору). Только добавляет; применять до выкладки `api/` из #71 | #68 | 01.12.2026 · `college-tutor` (сначала пробно `begin; … rollback;`, проверка: `rate_limits` есть, 5 новых колонок) |
 | `009_tutor_access.sql` | Выключатель ИИ-тьютора: `groups.tutor_enabled` (по умолчанию `false`); режим — `TUTOR_ACCESS` (off / groups / all). Только добавляет; до выкладки `api/` из того же PR — применить и включить тестовую группу (`update groups set tutor_enabled = true where title = 'Тест ИС-00'`), иначе тьютор пропадёт у тестового студента | #76 | — |
 | `010_teacher_reports.sql` | Отчёт педагогу (`docs/teacher-report.md`): `groups.reports_enabled` (по умолчанию `false`; режим — `REPORTS_ACCESS` off / groups / all), `staff_assignments.reports_on` (по умолчанию `true`), `users.bot_write_at`, таблица `report_deliveries` (одна строка на педагога и период; pending / sent / empty / failed / blocked / skipped). Только добавляет | PR 2 отчёта | — |
-| `011_notify_windows.sql` | «Когда присылать» (#97): `users.notify_report_from / _to` и `notify_crisis_from / _to` — часы по Казахстану 0–23, оба заданы или оба `null` (`null` — утро 07–09 по умолчанию). Только добавляет | #97 | — |
+| `011_notify_windows.sql` | «Когда присылать» (#97): `users.notify_report_from / _to` и `notify_crisis_from / _to` — часы по Казахстану 0–23, оба заданы или оба `null` (`null` — утро 07–09 по умолчанию). Только добавляет | #97 | 03.12.2026 · `college-tutor` (пробно `begin; … rollback;`, потом по-настоящему) |
+| `012_subject_titles.sql` | Предмет из базы: `subjects.title_kk`; названия `python` / `math` = прежние из кода тьютора (правила ИИ не меняются). Источник предметов — `content/subjects.json`. Новый `api/` читает `title_kk` — применять **до** слияния | предмет из базы | — |
 
 `seed.sql` в `college-tutor` не применялся.
 

@@ -38,7 +38,7 @@ import {
   type Mode,
   type Reply,
 } from '../tutor';
-import { contentOf, langOf, requireLesson, viewer, type LessonRow } from './lessons';
+import { contentOf, langOf, requireLesson, subjectTitle, viewer, type LessonRow } from './lessons';
 
 type Obj = Record<string, unknown>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -257,7 +257,7 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   const answerOpen = attempt?.correct === true || (await stepSolved(sql, userId, row.id, step.id));
 
   // ИИ
-  const messages = buildMessages({ lang: language, subject: row.subject_id, lesson: content, step, mode, question, term, attempt, history });
+  const messages = buildMessages({ lang: language, subject: subjectTitle(row, language), lesson: content, step, mode, question, term, attempt, history });
   const started = Date.now();
   let ai: AiResult | undefined;
   let parsed: Reply | null = null;

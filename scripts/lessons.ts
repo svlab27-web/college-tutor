@@ -4,6 +4,7 @@
 // Файлы (003_lesson_languages.sql):
 //   <subject>/<slug>.json     — основной язык (ru): структура + тексты + эталоны → lessons.content
 //   <subject>/<slug>.kk.json  — перевод (kk), тот же slug → lesson_translations
+//   subjects.json             — предметы (id = имя папки, названия ru/kk, порядок) → subjects (012_subject_titles.sql)
 // Перевод принимается, только если «нетекстовые» поля совпадают с основным файлом (правила в 003).
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -25,7 +26,19 @@ export interface LessonPair {
   translations: LessonFile[];
 }
 
-const SUBJECTS = ['python', 'math'];
+// Предмет — из content/subjects.json, не из кода: новый предмет преподаватель добавляет туда сам.
+export interface Subject {
+  id: string;
+  title: string;
+  title_kk: string | null;
+  position: number;
+}
+export const SUBJECTS_FILE = 'subjects.json';
+export const SUBJECT_ID = /^[a-z][a-z0-9_-]{0,40}$/;
+const TITLE_MAX = 80; // название уходит в правила ИИ-тьютора (api/_lib/tutor.ts — там тот же предел)
+// Название стоит в правилах ИИ внутри «…»: кавычки, угловые скобки и переносы дали бы дописать туда «инструкцию»
+const TITLE_CHARS = /^[\p{L}\p{N} ()+.,:'\/&-]+$/u;
+const POSITION_MAX = 10000;
 const STATUSES = ['draft', 'review', 'approved'];
 const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code'];
 const FREE_TYPES = ['number', 'formula', 'text', 'code'];
@@ -108,15 +121,71 @@ function checkLab(s: Obj, at: string, errors: string[]) {
   }
 }
 
+function checkSubject(c: Obj, subjects: readonly string[] | undefined, errors: string[]) {
+  if (!('subject' in c)) return;
+  if (!(typeof c.subject === 'string' && SUBJECT_ID.test(c.subject))) errors.push('subject: латиница, цифры, - и _ (как папка предмета)');
+  else if (subjects && !subjects.includes(c.subject)) {
+    errors.push(`subject «${c.subject}» нет в ${SUBJECTS_FILE} (есть: ${subjects.join(', ') || '—'})`);
+  }
+}
+
+// subjects.json: { subjects: [{ id, title, title_kk?, position? }] }. Порядок вкладок — position, потом порядок в файле.
+export function validateSubjects(c: unknown): { subjects: Subject[]; errors: string[] } {
+  const errors: string[] = [];
+  const list = isObj(c) ? c.subjects : undefined;
+  if (!Array.isArray(list) || list.length === 0) return { subjects: [], errors: ['subjects: хотя бы один предмет'] };
+  const subjects: Subject[] = [];
+  list.forEach((x, i) => {
+    const at = `subjects[${i}]`;
+    if (!isObj(x)) return errors.push(`${at}: объект`);
+    const before = errors.length;
+    if (!(typeof x.id === 'string' && SUBJECT_ID.test(x.id))) errors.push(`${at}.id: латиница, цифры, - и _, начинается с буквы (как папка предмета)`);
+    else if (x.id === PLANS_DIR) errors.push(`${at}.id: «${PLANS_DIR}» занято планами семестра`);
+    else if (subjects.some((s) => s.id === x.id)) errors.push(`${at}.id: «${x.id}» повторяется`);
+    for (const k of ['title', 'title_kk']) {
+      if (k === 'title_kk' && !(k in x)) continue;
+      const v = x[k];
+      if (!isStr(v)) errors.push(`${at}.${k}: непустая строка${k === 'title_kk' ? ' (или убрать поле)' : ''}`);
+      else if (Array.from(v.trim()).length > TITLE_MAX || !TITLE_CHARS.test(v.trim())) {
+        errors.push(`${at}.${k}: до ${TITLE_MAX} знаков, одной строкой — буквы, цифры, пробел и ( ) + . , : ' / & - (без кавычек)`);
+      }
+    }
+    if ('position' in x && !(Number.isInteger(x.position) && (x.position as number) >= 0 && (x.position as number) <= POSITION_MAX)) {
+      errors.push(`${at}.position: целое от 0 до ${POSITION_MAX}`);
+    }
+    if (errors.length > before) return;
+    subjects.push({
+      id: x.id as string,
+      title: (x.title as string).trim(),
+      title_kk: isStr(x.title_kk) ? x.title_kk.trim() : null,
+      position: Number.isInteger(x.position) ? (x.position as number) : i + 1,
+    });
+  });
+  return { subjects: errors.length ? [] : subjects, errors };
+}
+
+export function loadSubjects(root: string): { subjects: Subject[]; errors: string[] } {
+  let content: unknown;
+  try {
+    content = JSON.parse(readFileSync(join(root, SUBJECTS_FILE), 'utf8'));
+  } catch (e) {
+    const missing = (e as NodeJS.ErrnoException).code === 'ENOENT';
+    return { subjects: [], errors: [`${SUBJECTS_FILE}: ${missing ? 'нет файла — список предметов обязателен' : `не JSON (${(e as Error).message})`}`] };
+  }
+  const r = validateSubjects(content);
+  return { subjects: r.subjects, errors: r.errors.map((e) => `${SUBJECTS_FILE}: ${e}`) };
+}
+
 // Проверка по lesson.schema.json (то, что в ней сказано) + смысл: индекс ответа в пределах вариантов,
 // у самостоятельной задачи нет подсказок, id шагов не повторяются.
-export function validateLesson(c: unknown): string[] {
+// subjects — id из subjects.json (loadContent передаёт их); без списка проверяем только формат id.
+export function validateLesson(c: unknown, subjects?: readonly string[]): string[] {
   const errors: string[] = [];
   if (!isObj(c)) return ['урок должен быть объектом'];
   for (const k of ['subject', 'slug', 'title', 'skill', 'minutes', 'story', 'steps', 'status']) {
     if (!(k in c)) errors.push(`нет обязательного поля ${k}`);
   }
-  if ('subject' in c && !SUBJECTS.includes(c.subject as string)) errors.push(`subject: одно из ${SUBJECTS.join(', ')}`);
+  checkSubject(c, subjects, errors);
   if ('slug' in c && !(typeof c.slug === 'string' && SLUG.test(c.slug))) errors.push('slug: формат 01-latinica-cherez-defis');
   for (const k of ['title', 'skill', 'story']) if (k in c && !isStr(c[k])) errors.push(`${k}: непустая строка`);
   if ('minutes' in c && !(Number.isInteger(c.minutes) && (c.minutes as number) >= 1)) errors.push('minutes: целое ≥ 1');
@@ -344,18 +413,22 @@ function walk(dir: string, top = true): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory()
       ? top && e.name === PLANS_DIR ? [] : walk(join(dir, e.name), false)
-      : e.name.endsWith('.json') && e.name !== 'lesson.schema.json' ? [join(dir, e.name)] : [],
+      : e.name.endsWith('.json') && !(top && (e.name === 'lesson.schema.json' || e.name === SUBJECTS_FILE)) ? [join(dir, e.name)] : [],
   );
 }
 
 export interface LoadResult {
+  subjects: Subject[];
   lessons: LessonPair[];
   errors: string[]; // «файл: что не так»
 }
 
 // Читает content/, проверяет каждый файл и пары ru ↔ kk. Ошибка в любом файле — повод не синхронизировать.
 export function loadContent(root: string): LoadResult {
-  const errors: string[] = [];
+  const { subjects, errors } = loadSubjects(root);
+  // Без списка предметов уроки не проверить: subject каждого урока сверяется с ним
+  if (errors.length) return { subjects: [], lessons: [], errors };
+  const ids = subjects.map((s) => s.id);
   const files: LessonFile[] = [];
   for (const full of walk(root).sort()) {
     const path = relative(root, full);
@@ -366,7 +439,7 @@ export function loadContent(root: string): LoadResult {
       errors.push(`${path}: не JSON (${(e as Error).message})`);
       continue;
     }
-    const problems = validateLesson(content);
+    const problems = validateLesson(content, ids);
     if (problems.length) {
       errors.push(...problems.map((p) => `${path}: ${p}`));
       continue;
@@ -404,7 +477,7 @@ export function loadContent(root: string): LoadResult {
     }
     pair.translations.push(t);
   }
-  return { lessons: [...bases.values()], errors };
+  return { subjects, lessons: [...bases.values()], errors };
 }
 
 // ── План семестра (КТП): content/plans/<slug>.json ────────────────────────────
@@ -419,13 +492,13 @@ export interface PlanFile {
   content: Obj;
 }
 
-export function validatePlan(c: unknown, lessons: LessonPair[]): string[] {
+export function validatePlan(c: unknown, lessons: LessonPair[], subjects?: readonly string[]): string[] {
   const errors: string[] = [];
   if (!isObj(c)) return ['план должен быть объектом'];
   for (const k of ['subject', 'slug', 'title', 'semester', 'hours_total', 'weeks', 'status']) {
     if (!(k in c)) errors.push(`нет обязательного поля ${k}`);
   }
-  if ('subject' in c && !SUBJECTS.includes(c.subject as string)) errors.push(`subject: одно из ${SUBJECTS.join(', ')}`);
+  checkSubject(c, subjects, errors);
   if ('status' in c && !STATUSES.includes(c.status as string)) errors.push(`status: одно из ${STATUSES.join(', ')}`);
   for (const k of ['semester', 'hours_total']) if (k in c && !(Number.isInteger(c[k]) && (c[k] as number) >= 1)) errors.push(`${k}: целое ≥ 1`);
   const weeks = c.weeks;
@@ -465,7 +538,7 @@ export function validatePlan(c: unknown, lessons: LessonPair[]): string[] {
   return errors;
 }
 
-export function loadPlans(root: string, lessons: LessonPair[]): { plans: PlanFile[]; errors: string[] } {
+export function loadPlans(root: string, lessons: LessonPair[], subjects?: readonly string[]): { plans: PlanFile[]; errors: string[] } {
   const dir = join(root, PLANS_DIR);
   let names: string[];
   try {
@@ -484,7 +557,7 @@ export function loadPlans(root: string, lessons: LessonPair[]): { plans: PlanFil
       errors.push(`${path}: не JSON (${(e as Error).message})`);
       continue;
     }
-    const problems = validatePlan(content, lessons);
+    const problems = validatePlan(content, lessons, subjects);
     if (isObj(content) && content.slug !== n.replace(/\.json$/, '')) problems.push(`slug «${content.slug}» не совпадает с именем файла`);
     if (problems.length) errors.push(...problems.map((p) => `${path}: ${p}`));
     else plans.push({ path, content: content as Obj });

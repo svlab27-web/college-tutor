@@ -447,7 +447,7 @@ const REP={gid:null,subj:null,period:'day',date:null,data:{},tg:null,asked:false
   if(q.get('period')==='week')REP.period='week';const d=q.get('date')||'';if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d&&d<=kzToday())REP.date=d})();
 const repAll=()=>!!(LIVE&&(LIVE.admin||LIVE.methodist));
 const repGroups=()=>LIVE?LIVE.groups.filter(g=>repAll()||(g.subjects||[]).length):[];
-const repSubjects=g=>{const all=LIVE.subjects||[];const ids=repAll()?all.map(s=>s.id):(g&&g.subjects)||[];return ids.map(id=>({id,title:(all.find(s=>s.id===id)||{}).title||T.subjects[id]||id}))};
+const repSubjects=g=>{const all=LIVE.subjects||[];const ids=repAll()?all.map(s=>s.id):(g&&g.subjects)||[];return ids.map(id=>{const x=all.find(s=>s.id===id)||{};return{id,title:(lang==='kk'&&x.title_kk)||x.title||T.subjects[id]||id}})};
 function repFix(){const gs=repGroups();if(!gs.find(g=>g.id===REP.gid))REP.gid=(gs.find(g=>g.id===LIVE.gid)||gs[0]||{}).id||null;
   const ss=repSubjects(gs.find(g=>g.id===REP.gid));if(!ss.find(s=>s.id===REP.subj))REP.subj=(ss[0]||{}).id||null;
   if(!REP.date)REP.date=shiftDate(kzToday(),REP.period==='week'?-7:-1)}

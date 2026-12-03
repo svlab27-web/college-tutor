@@ -74,6 +74,9 @@ export function langOf(req: Request, body?: Obj): Lang {
 export interface LessonRow {
   id: string;
   subject_id: string;
+  subject_title: string | null; // subjects.title / title_kk (012) — null, если предмета в subjects нет
+  subject_title_kk: string | null;
+  subject_position: number | null;
   slug: string;
   title: string;
   is_published: boolean;
@@ -81,10 +84,16 @@ export interface LessonRow {
   translation: Obj | null;
 }
 
-// Порядок плана семестра: предмет, неделя, номер в неделе, slug (#49: week / order в уроке)
+// Название предмета на языке студента: kk — title_kk, если есть; иначе русское; иначе id
+export function subjectTitle(row: Pick<LessonRow, 'subject_id' | 'subject_title' | 'subject_title_kk'>, lang: Lang): string {
+  return (lang === 'kk' ? row.subject_title_kk : null) ?? row.subject_title ?? row.subject_id;
+}
+
+// Порядок плана семестра: предмет (position из subjects.json), неделя, номер в неделе, slug (#49: week / order в уроке)
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 999);
 function byPlan(a: LessonRow, b: LessonRow): number {
   return (
+    (a.subject_position ?? 999) - (b.subject_position ?? 999) ||
     a.subject_id.localeCompare(b.subject_id) ||
     num(a.content.week) - num(b.content.week) ||
     num(a.content.order) - num(b.content.order) ||
@@ -95,10 +104,12 @@ function byPlan(a: LessonRow, b: LessonRow): number {
 // Последняя версия каждого урока; перевод — только утверждённый
 async function loadLessons(sql: Sql, v: Viewer, lang: Lang, id?: string): Promise<LessonRow[]> {
   const rows = await sql<LessonRow[]>`
-    select l.id, l.subject_id, l.slug, l.title, l.is_published, l.content,
+    select l.id, l.subject_id, s.title as subject_title, s.title_kk as subject_title_kk, s.position as subject_position,
+           l.slug, l.title, l.is_published, l.content,
            (select t.content from lesson_translations t
              where t.lesson_id = l.id and t.language = ${lang} and t.status = 'approved') as translation
       from (select distinct on (subject_id, slug) * from lessons order by subject_id, slug, version desc) l
+      left join subjects s on s.id = l.subject_id
      where (${v.staff} or l.is_published)
        and (${id ?? null}::uuid is null or l.id = ${id ?? null}::uuid)`;
   return [...rows].sort(byPlan);
@@ -181,6 +192,7 @@ export async function getLessons(req: Request): Promise<Response> {
     return {
       id: row.id,
       subject: row.subject_id,
+      subject_title: subjectTitle(row, lang),
       slug: row.slug,
       title: typeof content.title === 'string' ? content.title : row.title,
       skill: content.skill ?? null,

@@ -331,7 +331,7 @@ async function loadGroups(sql: postgres.Sql, onlyId?: string) {
 
 export async function getAdminGroups(req: Request): Promise<Response> {
   const { sql } = await admin(req);
-  const subjects = await sql`select id, title from subjects order by position, id`;
+  const subjects = await sql`select id, title, title_kk from subjects order by position, id`;
   return json(200, { groups: await loadGroups(sql), subjects });
 }
 

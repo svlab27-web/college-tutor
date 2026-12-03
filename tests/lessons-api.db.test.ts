@@ -134,6 +134,26 @@ test('демо (Telegram не заведён): уроки и проверка е
   assert.equal(n, 0);
 });
 
+test('предмет из базы: название вкладки по языку, без title_kk — русское; порядок по position', opts, async () => {
+  const sql = db();
+  const subj = `t${run}`;
+  await sql`insert into subjects (id, title, position) values (${subj}, 'Тестовый предмет', -1)`;
+  const draft = await lesson(subj, { ...python, subject: subj }, false); // неопубликованный — видит только сотрудник
+  try {
+    const ru = await call('GET', '/api/lessons', curatorTg);
+    const kk = await call('GET', '/api/lessons?lang=kk', curatorTg);
+    const title = (r: typeof ru, id: string) => r.body.lessons.find((l: any) => l.id === id)?.subject_title;
+    assert.equal(title(ru, pyId), 'Программирование на Python');
+    assert.equal(title(kk, pyId), 'Python тілінде бағдарламалау');
+    assert.equal(title(kk, mathId), 'Жоғары математика');
+    assert.equal(title(kk, draft), 'Тестовый предмет', 'нет title_kk — русское название');
+    assert.equal(ru.body.lessons[0].subject, subj, 'position -1 — первая вкладка');
+  } finally {
+    await sql`delete from lessons where id = ${draft}`;
+    await sql`delete from subjects where id = ${subj}`;
+  }
+});
+
 test('урок для браузера: без эталонов; неопубликованный студенту — 404', opts, async () => {
   const s = await student();
   const r = await call('GET', `/api/lessons/${pyId}`, s.tg);
