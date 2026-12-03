@@ -47,27 +47,30 @@ function initData(telegramId: number) {
   const f = { auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: telegramId, first_name: 'Т' }) };
   return new URLSearchParams({ ...f, hash: signInitData(f, BOT_TOKEN) }).toString();
 }
-async function call(method: string, path: string, k?: string) {
+async function call(method: string, path: string, k?: string, body?: unknown) {
   const headers: Record<string, string> = k ? { 'x-telegram-init-data': initData(who[k].tg) } : {};
-  const res = await route(new Request(`http://localhost${path}`, { method, headers }));
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  const res = await route(new Request(`http://localhost${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }));
   return { status: res.status, body: (await res.json()) as any };
 }
+/** needed / connected без окон «Когда присылать» (#97) */
+const nc = (b: { needed: boolean; connected: boolean }) => ({ needed: b.needed, connected: b.connected });
 const writeAt = async (k: string) =>
   (await db()<{ at: Date | null }[]>`select bot_write_at as at from users where id = ${who[k].id}`)[0].at;
 
 test('педагог: не подключён → «Подключить» записывает bot_write_at только ему → подключён', opts, async () => {
-  assert.deepEqual((await call('GET', '/api/teacher/telegram', 'teacher')).body, { needed: true, connected: false });
+  assert.deepEqual(nc((await call('GET', '/api/teacher/telegram', 'teacher')).body), { needed: true, connected: false });
   const r = await call('POST', '/api/teacher/telegram', 'teacher');
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body, { needed: true, connected: true });
+  assert.deepEqual(nc(r.body), { needed: true, connected: true });
   assert.ok(await writeAt('teacher'));
   assert.equal(await writeAt('teacher2'), null); // другой педагог той же группы не тронут
 });
 
 test('403 при отправке сбрасывает bot_write_at → «не подключены»; снова «Подключить» → подключены', opts, async () => {
   await db()`update users set bot_write_at = null where id = ${who.teacher.id}`; // так делает runReports на blocked
-  assert.deepEqual((await call('GET', '/api/teacher/telegram', 'teacher')).body, { needed: true, connected: false });
-  assert.deepEqual((await call('POST', '/api/teacher/telegram', 'teacher')).body, { needed: true, connected: true });
+  assert.deepEqual(nc((await call('GET', '/api/teacher/telegram', 'teacher')).body), { needed: true, connected: false });
+  assert.deepEqual(nc((await call('POST', '/api/teacher/telegram', 'teacher')).body), { needed: true, connected: true });
 });
 
 test('отчёт не положен — needed: false (REPORTS_ACCESS=off, группа без отчётов, reports_on=false); all — положен', opts, async () => {
@@ -108,4 +111,34 @@ test('/api/curator/groups отдаёт предметы колледжа с на
   const g = r.body.groups.find((x: { id: string }) => x.id === groupId);
   assert.deepEqual(g.subjects, ['python']);
   assert.ok(r.body.subjects.some((s: { id: string; title: string }) => s.id === 'python' && s.title));
+});
+
+test('«Когда присылать»: по умолчанию утро 07–09; своё окно сохраняется только себе; null — снова утро', opts, async () => {
+  const win = async (k: string) => (await call('GET', '/api/teacher/telegram', k)).body.windows;
+  assert.deepEqual(await win('teacher'), {
+    report: { from: 7, to: 9, custom: false },
+    crisis: { from: 7, to: 9, custom: false },
+    default: { from: 7, to: 9 },
+  });
+  const r = await call('POST', '/api/teacher/notify', 'teacher', { report: { from: 22, to: 6 } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.windows.report, { from: 22, to: 6, custom: true });
+  assert.deepEqual(r.body.windows.crisis, { from: 7, to: 9, custom: false }); // не передали — не тронут
+  assert.deepEqual((await win('teacher2')).report, { from: 7, to: 9, custom: false }); // другой педагог не тронут
+  const c = await call('POST', '/api/teacher/notify', 'curator', { crisis: { from: 8, to: 8 } }); // 8 → 8 — круглосуточно
+  assert.deepEqual(c.body.windows.crisis, { from: 8, to: 8, custom: true });
+  assert.deepEqual((await call('POST', '/api/teacher/notify', 'teacher', { report: null })).body.windows.report, { from: 7, to: 9, custom: false });
+});
+
+test('«Когда присылать»: неверное время — 400; студент — 403; без initData — 401', opts, async () => {
+  for (const report of [{ from: 24, to: 6 }, { from: -1, to: 6 }, { from: 7.5, to: 9 }, { from: '7', to: 9 }, { from: 7 }, 7, [7, 9]]) {
+    const r = await call('POST', '/api/teacher/notify', 'teacher', { report });
+    assert.equal(r.status, 400, JSON.stringify(report));
+    assert.equal(r.body.error, 'bad_window');
+  }
+  assert.equal((await call('POST', '/api/teacher/notify', 'teacher', {})).status, 400); // нечего сохранять
+  assert.equal((await call('POST', '/api/teacher/notify', 'student', { report: { from: 7, to: 9 } })).status, 403);
+  assert.equal((await call('POST', '/api/teacher/notify', undefined, { report: { from: 7, to: 9 } })).status, 401);
+  const [u] = await db()<{ f: number | null }[]>`select notify_report_from as f from users where id = ${who.teacher.id}`;
+  assert.equal(u.f, null); // после отказов окно не изменилось
 });
