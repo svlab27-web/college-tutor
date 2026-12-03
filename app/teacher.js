@@ -342,7 +342,10 @@ function liveHelp(){
   if(REP.tg===null)loadTg();
   // #88: куратору группы с тьютором — тревожные вопросы в Telegram (подключить и «Когда присылать»)
   const cc=REP.tg&&REP.tg.crisis_needed?`<div class="card">${REP.tg.connected?`<span class="muted">${CT.on}</span>${winCard('crisis')}`:`<div class="row"><div class="grow"><b>${CT.off}</b><div class="muted">${CT.sub}</div>${REP.tg.crisis_waiting?`<div class="muted"><b>${CT.waiting(REP.tg.crisis_waiting)}</b></div>`:''}</div><button class="btn primary" data-act="rtg">${RT.tgBtn}</button></div>`}</div>`:'';
-  const head=`<h1>${T.helpTitle}</h1><p class="sub">${TH.sub}</p>${cc}<div class="row" style="margin-bottom:10px"><div class="grow">${sel}</div></div><p><span class="tag t-ok">● ${T.live}</span></p>`;
+  // администратору колледжа — кто не получит тревожные (ревью Эльвиры #104)
+  if(LIVE.admin&&!CV.busy&&Date.now()-CV.at>60000)loadCov(); // раз в минуту, пока открыта вкладка: куратор мог подключиться
+  const cv=LIVE.admin&&CV.data&&CV.data.mode==='on'?covCard(CV.data):'';
+  const head=`<h1>${T.helpTitle}</h1><p class="sub">${TH.sub}</p>${cc}${cv}<div class="row" style="margin-bottom:10px"><div class="grow">${sel}</div></div><p><span class="tag t-ok">● ${T.live}</span></p>`;
   const H=LIVE.help[LIVE.gid];
   if(H===undefined)loadHelp(LIVE.gid);
   if(H==='error')return head+`<div class="card"><p class="muted">${T.errGeneric}</p><button class="btn secondary" data-act="lretry">${TP.retry}</button></div>`;
@@ -444,10 +447,14 @@ const RT={ru:{tab:'Отчёт',title:'Отчёт по группе',sub:'Тол�
 // Тревожные вопросы студентов тьютору — куратору в Telegram (#88): карточка на вкладке «Обращения»
 const CT={ru:{on:'✓ Тревожные вопросы студентов тьютору приходят вам в Telegram: имя студента и время, без текста вопроса.',
   off:'Тревожные вопросы не подключены',sub:'Если студент напишет тьютору что-то тревожное, бот сообщит вам имя и время (без текста вопроса), чтобы вы связались со студентом. Для этого Telegram должен разрешить боту писать вам.',
-  allDay:'круглосуточно',whenSub:(a,b)=>`Накопленное приходит в начале выбранного времени, а внутри него — в течение часа. По умолчанию — утром, ${a}–${b}.`,done:'Готово: бот сможет писать вам в Telegram.',waiting:n=>`Ждут отправки: ${n}. Подключите — и бот пришлёт их в ваше время.`},
+  allDay:'круглосуточно',whenSub:(a,b)=>`Накопленное приходит в начале выбранного времени, а внутри него — в течение часа. По умолчанию — утром, ${a}–${b}.`,done:'Готово: бот сможет писать вам в Telegram.',waiting:n=>`Ждут отправки: ${n}. Подключите — и бот пришлёт их в ваше время.`,
+  covTitle:'Тревожные вопросы: кто не получит',covSub:'Кураторы групп с тьютором, не подключившие бота: тревожные вопросы их студентов им не придут. Попросите открыть вкладку «Обращения» и нажать «Подключить».',
+  covWait:n=>`ждут: ${n}`,covNoTg:'нет Telegram',covGroups:'Группы с тьютором без куратора — тревожные вопросы не получит никто. Назначьте куратора.',covCrises:n=>`тревожных за 7 дней: ${n}`,covOk:'✓ Все кураторы групп с тьютором подключили тревожные вопросы.',noName:'без ФИО'},
  kk:{on:'✓ Студенттердің тьюторға алаңдатарлық сұрақтары сізге Telegram-ға келеді: студенттің аты-жөні мен уақыты, сұрақ мәтінінсіз.',
   off:'Алаңдатарлық сұрақтар қосылмаған',sub:'Студент тьюторға алаңдатарлық бірдеңе жазса, бот сізге оның аты-жөні мен уақытын (сұрақ мәтінінсіз) жібереді — студентпен байланысу үшін. Ол үшін Telegram ботқа сізге жазуға рұқсат беруі керек.',
-  allDay:'тәулік бойы',whenSub:(a,b)=>`Жиналғандары таңдалған уақыттың басында келеді, ал оның ішінде — бір сағат ішінде. Әдепкі бойынша — таңертең, ${a}–${b}.`,done:'Дайын: бот сізге Telegram-да жаза алады.',waiting:n=>`Жіберуді күтуде: ${n}. Қосыңыз — бот оларды сіз таңдаған уақытта жібереді.`}}[lang];
+  allDay:'тәулік бойы',whenSub:(a,b)=>`Жиналғандары таңдалған уақыттың басында келеді, ал оның ішінде — бір сағат ішінде. Әдепкі бойынша — таңертең, ${a}–${b}.`,done:'Дайын: бот сізге Telegram-да жаза алады.',waiting:n=>`Жіберуді күтуде: ${n}. Қосыңыз — бот оларды сіз таңдаған уақытта жібереді.`,
+  covTitle:'Алаңдатарлық сұрақтар: кім алмайды',covSub:'Тьюторы бар топтардың ботты қоспаған кураторлары: студенттерінің алаңдатарлық сұрақтары оларға келмейді. «Өтініштер» бөлімін ашып, «Қосу» батырмасын басуды сұраңыз.',
+  covWait:n=>`күтуде: ${n}`,covNoTg:'Telegram жоқ',covGroups:'Тьюторы бар, бірақ кураторы жоқ топтар — алаңдатарлық сұрақтарды ешкім алмайды. Куратор тағайындаңыз.',covCrises:n=>`7 күндегі алаңдатарлық: ${n}`,covOk:'✓ Тьюторы бар топтардың барлық кураторлары алаңдатарлық сұрақтарды қосты.',noName:'аты-жөні жоқ'}}[lang];
 const kzToday=()=>new Date(Date.now()+5*36e5).toISOString().slice(0,10); // Казахстан — UTC+5
 const shiftDate=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
 const ddmm=d=>d.slice(8,10)+'.'+d.slice(5,7);
@@ -477,6 +484,12 @@ function winCard(kind){const w=REP.tg.windows;if(!w||!w[kind])return '';const c=
   return `<div style="margin-top:10px"><b>${RT.when}</b><div class="row" style="gap:6px;align-items:center"><select class="i" id="${p}wf" style="width:auto">${opt(e.from)}</select>—<select class="i" id="${p}wt" style="width:auto">${opt(e.to)}</select>${e.from===e.to?`<span class="muted">${c?CT.allDay:RT.allDay(hh(e.from))}</span>`:''}</div>
   <div class="muted">${(c?CT:RT).whenSub(hh(d.from),hh(d.to))}</div><div class="row" style="gap:6px;margin-top:6px">${W&&changed?`<button class="btn primary" data-act="${p}wsave">${RT.wSave}</button>`:''}${cur.custom?`<button class="btn secondary" data-act="${p}wdef">${RT.wDef}</button>`:''}</div></div>`}
 const tgTab=()=>tab==='report'||tab==='help';
+const CV={at:0,busy:false,data:null};
+function loadCov(){CV.busy=true;api('GET','/admin/crisis-coverage').then(r=>{CV.data=r;CV.at=Date.now();CV.busy=false;if(tab==='help')render()}).catch(()=>{CV.busy=false;CV.at=Date.now()})}
+function covCard(d){if(!d.curators.length&&!d.groups.length)return `<div class="card"><span class="muted">${CT.covOk}</span></div>`;
+  const cur=d.curators.map(c=>`<div class="topic"><div class="grow"><b>${esc(c.name||CT.noName)}</b><div class="muted">${esc(c.groups.join(', '))}${c.reason==='no_telegram'?` · ${CT.covNoTg}`:''}${c.waiting?` · <b>${CT.covWait(c.waiting)}</b>`:''}</div></div></div>`).join('');
+  const gr=d.groups.length?`<div style="margin-top:8px"><div class="muted">${CT.covGroups}</div>${d.groups.map(g=>`<div class="topic"><div class="grow"><b>${esc(g.title)}</b>${g.crises?`<div class="muted"><b>${CT.covCrises(g.crises)}</b></div>`:''}</div></div>`).join('')}</div>`:'';
+  return `<div class="card"><b>⚠️ ${CT.covTitle}</b>${cur?`<div class="muted">${CT.covSub}</div>${cur}`:''}${gr}</div>`}
 function saveWin(kind,v){api('POST','/teacher/notify',{[kind]:v?{from:v.from,to:v.to}:null}).then(r=>{REP.tg=r;REP.win=null;toast(RT.wSaved);if(tgTab())render()}).catch(e=>toast(e.message||T.errGeneric))}
 function loadTg(){REP.tg='loading';api('GET','/teacher/telegram').then(r=>{REP.tg=r;let was=null;try{was=localStorage.getItem(WA_KEY)}catch(e){}
   if((r.needed||r.crisis_needed)&&!r.connected&&!REP.asked&&!was){REP.asked=true;try{localStorage.setItem(WA_KEY,'1')}catch(e){}askWrite(true)}if(tgTab())render()}).catch(()=>{REP.tg='error'})}

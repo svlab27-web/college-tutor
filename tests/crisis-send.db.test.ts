@@ -2,7 +2,7 @@
 // Время фиксированное и в прошлом (ноябрь 2026): тревожные обмены других тестовых файлов (сейчас) в бронь не попадают.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { runCrisisAlerts } from '../api/_lib/crisisSend';
+import { crisisCoverage, runCrisisAlerts } from '../api/_lib/crisisSend';
 import { closeDb, db } from '../api/_lib/db';
 import { MAX_ATTEMPTS, type SendResult, type Sender } from '../api/_lib/reportSend';
 
@@ -258,4 +258,39 @@ test('ревью #88, A: 502, потом 403 — строка снова pending
   assert.ok(r.not_connected >= 1);
   assert.equal(tg.to('cx').length, 2);
   assert.deepEqual((await alerts('cx')).map((x) => [x.status, x.attempts]), [['pending', 1]]);
+});
+
+test('ревью #104: «кто не получит» — неподключённые кураторы с числом ждущих, группы без действующего куратора; отключённый — не куратор', opts, async () => {
+  for (const g of ['y', 'z', 'q']) {
+    [{ id: groups[g] }] = await db()<{ id: string }[]>`insert into groups (title, tutor_enabled) values (${`ИС-${g.toUpperCase()} ${run}`}, ${g !== 'q'}) returning id`;
+  }
+  await curator('cy', 'y', { write: false });
+  await curator('cz', 'z', { write: false }); // не подключён — в списке был бы, если бы не отключён
+  await db()`update users set disabled_at = now() where id = ${who.cz.id}`; // уволен — в группе Z куратора нет
+  await student('s9', 'y');
+  await student('s10', 'z');
+  await crisis('s9', kz('2026-12-02T10:00:00'));
+  await crisis('s10', kz('2026-12-02T10:05:00'));
+  const r = await runCrisisAlerts(db(), { now: kz('2026-12-02T11:07:00'), send: fakeTelegram().send, deadline: far() });
+  assert.ok(r.no_curator >= 1, 'отключённый куратор — как нет куратора');
+  assert.equal((await alerts('cz')).length, 0, 'отключённому не бронируем');
+
+  const c = await crisisCoverage(db(), kz('2026-12-02T12:00:00'));
+  assert.equal(c.mode, 'on');
+  const cy = c.curators.find((x) => x.id === who.cy.id);
+  assert.deepEqual(cy && [cy.groups, cy.waiting, cy.reason], [[`ИС-Y ${run}`], 1, 'no_write_access']);
+  assert.ok(!c.curators.some((x) => x.id === who.cz.id));
+  assert.ok(!c.curators.some((x) => x.id === who.c1.id), 'подключённый — не в списке');
+  const gz = c.groups.find((g) => g.id === groups.z);
+  assert.deepEqual(gz && gz.crises, 1);
+  assert.ok(!c.groups.some((g) => g.id === groups.q), 'группа без тьютора — не нужна');
+  assert.ok(!JSON.stringify(c).includes(`s9 ${run}`) && !JSON.stringify(c).includes(`s10 ${run}`), 'имён студентов нет');
+  const was = process.env.TUTOR_ACCESS;
+  try {
+    process.env.TUTOR_ACCESS = 'off';
+    assert.deepEqual(await crisisCoverage(db()), { mode: 'tutor_off', curators: [], groups: [] });
+  } finally {
+    if (was === undefined) delete process.env.TUTOR_ACCESS;
+    else process.env.TUTOR_ACCESS = was;
+  }
 });

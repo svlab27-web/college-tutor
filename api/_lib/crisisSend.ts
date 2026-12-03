@@ -14,6 +14,7 @@
 
 import type postgres from 'postgres';
 import { env } from './env';
+import { tutorMode } from './tutorAccess';
 import { DEFAULT_CRISIS_WINDOW, inWindow, kzHour, windowOf } from './notifyWindow';
 import { esc, MAX_ATTEMPTS, MIN_ROW_MS, SEND_TIMEOUT_MS, TG_LIMIT, type Sender } from './reportSend';
 
@@ -160,6 +161,7 @@ export async function runCrisisAlerts(
       from ai_messages m
       join group_members gm on gm.user_id = m.user_id and gm.role = 'student'
       join staff_assignments a on a.group_id = gm.group_id and a.role = 'curator'
+      join users cu on cu.id = a.user_id and cu.disabled_at is null
      where m.reply_kind = 'crisis' and m.run_id is null
        and m.created_at > ${since} and m.created_at <= ${o.now}
     on conflict (message_id, curator_id) do nothing`;
@@ -178,6 +180,7 @@ export async function runCrisisAlerts(
      where m.reply_kind = 'crisis' and m.run_id is null
        and m.created_at > ${since} and m.created_at <= ${o.now}
        and not exists (select 1 from group_members gm join staff_assignments a on a.group_id = gm.group_id and a.role = 'curator'
+                          join users cu on cu.id = a.user_id and cu.disabled_at is null
                         where gm.user_id = m.user_id and gm.role = 'student')`;
   res.no_curator = orphans?.n ?? 0;
   if (res.no_curator) console.warn(`crisis alerts: ${res.no_curator} без куратора в группе`);
@@ -319,4 +322,48 @@ async function deliver(
   if (r.ok) return { out: { status: 'sent' }, ids };
   // Ошибка отправки — на все взятые строки: одна попытка на всё, что сейчас положено куратору
   return { out: { status: r.permanent ? 'blocked' : 'failed', code: r.code }, ids: all };
+}
+
+// ── Кто не получит (ревью Эльвиры #104, решение Светы 03.12) ──
+// Куратор не подключил бота или в группе нет куратора — тревожный вопрос не узнает никто. Администратору колледжа —
+// список: кураторы групп с тьютором без Telegram / без права писать (и сколько тревожных их ждёт) и группы с тьютором
+// без действующего куратора (и сколько тревожных было за неделю). Имён студентов здесь нет — только сотрудники и группы.
+
+export interface CrisisCoverage {
+  mode: CrisisMode | 'tutor_off';
+  curators: { id: string; name: string | null; groups: string[]; waiting: number; reason: 'no_telegram' | 'no_write_access' }[];
+  groups: { id: string; title: string; crises: number }[];
+}
+
+export async function crisisCoverage(sql: Sql, now = new Date()): Promise<CrisisCoverage> {
+  const mode = crisisMode();
+  const tutor = tutorMode();
+  if (mode === 'off') return { mode, curators: [], groups: [] };
+  if (tutor === 'off') return { mode: 'tutor_off', curators: [], groups: [] };
+  const all = tutor === 'all';
+  const curators = await sql<{ id: string; name: string | null; groups: string[]; waiting: number; no_telegram: boolean }[]>`
+    select u.id, u.full_name as name, (u.telegram_user_id is null) as no_telegram,
+           array_agg(distinct g.title order by g.title) as groups,
+           (select count(*)::int from crisis_alerts c where c.curator_id = u.id
+              and (c.status = 'pending' or (c.status = 'failed' and c.attempts < ${MAX_ATTEMPTS}))) as waiting
+      from staff_assignments a join users u on u.id = a.user_id join groups g on g.id = a.group_id
+     where a.role = 'curator' and u.disabled_at is null and (u.telegram_user_id is null or u.bot_write_at is null)
+       and (${all} or g.tutor_enabled)
+     group by u.id
+     order by waiting desc, u.full_name nulls last, u.id`;
+  const groups = await sql<{ id: string; title: string; crises: number }[]>`
+    select g.id, g.title,
+           (select count(*)::int from ai_messages m join group_members gm on gm.user_id = m.user_id and gm.role = 'student'
+             where gm.group_id = g.id and m.reply_kind = 'crisis' and m.run_id is null
+               and m.created_at > ${new Date(now.getTime() - EXPIRE_MS)} and m.created_at <= ${now}) as crises
+      from groups g
+     where (${all} or g.tutor_enabled)
+       and not exists (select 1 from staff_assignments a join users u on u.id = a.user_id
+                        where a.group_id = g.id and a.role = 'curator' and u.disabled_at is null)
+     order by g.title`;
+  return {
+    mode,
+    curators: curators.map(({ no_telegram, ...c }) => ({ ...c, reason: no_telegram ? 'no_telegram' : 'no_write_access' })),
+    groups,
+  };
 }

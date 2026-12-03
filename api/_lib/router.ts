@@ -6,6 +6,7 @@ import { ConfigError } from './env';
 import { HttpError, json } from './http';
 import {
   deleteAdminAssignment,
+  getAdminCrisisCoverage,
   getAdminGroups,
   getAdminStaff,
   patchAdminGroup,
@@ -65,6 +66,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/admin/ai-cases': { GET: getAiCasesRun, POST: postAiCasesRun },
   '/api/admin/staff': { GET: getAdminStaff, POST: postAdminStaff },
   '/api/admin/groups': { GET: getAdminGroups, POST: postAdminGroup },
+  '/api/admin/crisis-coverage': { GET: getAdminCrisisCoverage },
 };
 
 // Пути с id (студента, урока): обработчик сам достаёт id из URL и проверяет доступ

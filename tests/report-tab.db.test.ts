@@ -34,6 +34,7 @@ before(async () => {
   await sql`insert into staff_assignments (user_id, group_id, role, subject_id) values (${await user('teacher2', 'teacher')}, ${groupId}, 'teacher', 'python')`;
   await sql`insert into staff_assignments (user_id, group_id, role) values (${await user('curator', 'teacher')}, ${groupId}, 'curator')`;
   await sql`insert into staff_roles (user_id, role) values (${await user('methodist', 'teacher')}, 'methodist')`;
+  await sql`insert into staff_roles (user_id, role) values (${await user('admin', 'teacher')}, 'admin')`;
   await user('student', 'student');
 });
 
@@ -136,6 +137,15 @@ test('#88: crisis_needed — куратору группы с тьютором; 
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.windows.crisis, { from: 8, to: 23, custom: true });
   assert.equal(r.body.windows.report.custom, false);
+});
+
+test('#104: /api/admin/crisis-coverage — только администратору колледжа', opts, async () => {
+  for (const k of ['curator', 'teacher', 'methodist']) assert.equal((await call('GET', '/api/admin/crisis-coverage', k)).status, 403, k);
+  assert.equal((await call('GET', '/api/admin/crisis-coverage', 'student')).status, 403);
+  assert.equal((await call('GET', '/api/admin/crisis-coverage')).status, 401);
+  const r = await call('GET', '/api/admin/crisis-coverage', 'admin');
+  assert.equal(r.status, 200);
+  assert.ok(Array.isArray(r.body.curators) && Array.isArray(r.body.groups));
 });
 
 test('/api/curator/groups отдаёт предметы колледжа с названиями (для выбора на вкладке «Отчёт»)', opts, async () => {
