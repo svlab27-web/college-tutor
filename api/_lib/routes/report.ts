@@ -8,7 +8,7 @@ import { HttpError, json } from '../http';
 import { kzDate } from '../profile';
 import { buildReport, dueReport, periodOf, type ReportKind } from '../report';
 import { crisisMode } from '../crisisSend';
-import { reportsMode } from '../reportSend';
+import { MAX_ATTEMPTS, reportsMode } from '../reportSend';
 import { tutorMode } from '../tutorAccess';
 import { DEFAULT_CRISIS_WINDOW, DEFAULT_WINDOW, parseWindow, windowOf } from '../notifyWindow';
 import { readJson, requireIdentity } from '../session';
@@ -81,7 +81,8 @@ async function telegramStatus(sql: ReturnType<typeof db>, staffId: string) {
            (${crisisMode() !== 'off' && tutor !== 'off'} and exists (
               select 1 from staff_assignments a join groups g on g.id = a.group_id
                where a.user_id = u.id and a.role = 'curator' and (${tutor === 'all'} or g.tutor_enabled))) as crisis_needed,
-           (select count(*)::int from crisis_alerts c where c.curator_id = u.id and c.status = 'pending') as crisis_waiting,
+           (select count(*)::int from crisis_alerts c where c.curator_id = u.id
+             and (c.status = 'pending' or (c.status = 'failed' and c.attempts < ${MAX_ATTEMPTS}))) as crisis_waiting,
            (u.bot_write_at is not null) as connected,
            u.notify_report_from as rf, u.notify_report_to as rt, u.notify_crisis_from as cf, u.notify_crisis_to as ct
       from users u where u.id = ${staffId}`;

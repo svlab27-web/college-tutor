@@ -165,9 +165,12 @@ export async function runCrisisAlerts(
     on conflict (message_id, curator_id) do nothing`;
   res.reserved = reserved.count;
 
+  // Не ушло за неделю от самого обмена (ждали «Подключить» или сбои) — закрываем: «свяжитесь» уже не помощь
   const expired = await sql`
-    update crisis_alerts set status = 'skipped', error = 'expired'
-     where status = 'pending' and created_at < ${new Date(o.now.getTime() - EXPIRE_MS)}`;
+    update crisis_alerts c set status = 'skipped', error = 'expired'
+      from ai_messages m
+     where m.id = c.message_id and m.created_at < ${new Date(o.now.getTime() - EXPIRE_MS)}
+       and (c.status = 'pending' or (c.status = 'failed' and c.attempts < ${MAX_ATTEMPTS}))`;
   res.expired = expired.count;
 
   const [orphans] = await sql<{ n: number }[]>`
@@ -179,15 +182,21 @@ export async function runCrisisAlerts(
   res.no_curator = orphans?.n ?? 0;
   if (res.no_curator) console.warn(`crisis alerts: ${res.no_curator} без куратора в группе`);
 
-  // 2. Кураторы с неотправленным: давнее — первым
-  const todo = await sql<{ curator_id: string; wfrom: number | null; wto: number | null }[]>`
-    select c.curator_id, u.notify_crisis_from as wfrom, u.notify_crisis_to as wto
+  // 2. Кураторы с неотправленным: подключённые — первыми (неподключённые не съедают бюджет), среди них давнее — первым
+  const todo = await sql<{ curator_id: string; wfrom: number | null; wto: number | null; reachable: boolean }[]>`
+    select c.curator_id, u.notify_crisis_from as wfrom, u.notify_crisis_to as wto,
+           (u.telegram_user_id is not null and u.bot_write_at is not null) as reachable
       from crisis_alerts c join users u on u.id = c.curator_id
      where c.status = 'pending' or (c.status = 'failed' and c.attempts < ${MAX_ATTEMPTS})
-     group by c.curator_id, u.notify_crisis_from, u.notify_crisis_to
-     order by min(c.created_at), c.curator_id`;
+     group by c.curator_id, u.notify_crisis_from, u.notify_crisis_to, u.telegram_user_id, u.bot_write_at
+     order by (u.telegram_user_id is not null and u.bot_write_at is not null) desc, min(c.created_at), c.curator_id`;
 
   for (const row of todo) {
+    // Некуда писать — строки ждут «Подключить» (до EXPIRE_MS), без транзакции и без попыток
+    if (!row.reachable) {
+      res.not_connected++;
+      continue;
+    }
     // Тревожное — сразу, если сейчас окно куратора (не «с начала окна», как отчёт); вне окна копится до его начала
     if (!inWindow(kzHour(o.now), windowOf(row.wfrom, row.wto, DEFAULT_CRISIS_WINDOW))) {
       res.waiting++;
@@ -229,7 +238,7 @@ export async function runCrisisAlerts(
           if (out.status === 'not_connected' || out.status === 'blocked') {
             // Некуда писать (нет Telegram, нет права, 403) — строки ждут «Подключить», а не закрываются: подключится —
             // получит в своё окно; не подключится за EXPIRE_MS — «expired». В кабинете — «ждут отправки: N».
-            await tx`update crisis_alerts set error = ${out.code ?? null} where id in ${tx(ids)}`;
+            await tx`update crisis_alerts set status = 'pending', error = ${out.code ?? null} where id in ${tx(ids)}`;
             if (out.status === 'blocked') {
               await tx`update users set bot_write_at = null where id = ${row.curator_id} and bot_write_at < now()`;
             }

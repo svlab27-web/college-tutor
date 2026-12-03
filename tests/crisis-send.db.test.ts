@@ -130,7 +130,7 @@ test('своё окно куратора: «днём и ночью» — сра�
   assert.equal(tg.to('c20').length, 0);
   assert.equal(tg.to('cnw').length, 0);
   // не подключён — строка не закрывается: ждёт «Подключить» (ревью #88, п. 3)
-  assert.deepEqual((await alerts('cnw')).map((x) => [x.status, x.error, x.attempts]), [['pending', 'no_write_access', 0]]);
+  assert.deepEqual((await alerts('cnw')).map((x) => [x.status, x.attempts]), [['pending', 0]]);
   assert.ok(r.not_connected >= 1);
   assert.deepEqual((await alerts('c20')).map((x) => x.status), ['pending']);
   assert.ok(r.no_curator >= 1);
@@ -163,14 +163,13 @@ test('ошибки Telegram: 429 — повтор в следующий запу
   }
   assert.deepEqual((await alerts('c429')).map((x) => [x.status, x.attempts]), [['sent', 2]]);
   assert.equal(tg.to('c429').length, 2);
-  // после 403 право писать сброшено: дальше строка ждёт с причиной «нет права» (сначала была 403)
-  assert.deepEqual((await alerts('c403')).map((x) => [x.status, x.error]), [['pending', 'no_write_access']]);
+  // после 403 право писать сброшено: строка ждёт «Подключить», будильник её больше не трогает
+  assert.deepEqual((await alerts('c403')).map((x) => [x.status, x.error, x.attempts]), [['pending', '403', 0]]);
   assert.equal(tg.to('c403').length, 1, 'после 403 не долбим Telegram — ждём «Подключить»');
   const [u] = await db()<{ at: Date | null }[]>`select bot_write_at as at from users where id = ${who.c403.id}`;
   assert.equal(u.at, null);
-  // неделю не подключался — закрываем (expired)
-  await db()`update crisis_alerts set created_at = ${kz('2026-11-19T10:00:00')} where curator_id = ${who.c403.id}`;
-  const rx = await runCrisisAlerts(db(), { now: kz('2026-11-27T18:07:00'), send: tg.send, deadline: far() });
+  // неделю от обмена (27.11 10:00) не подключался — закрываем (expired); строки 502 после MAX_ATTEMPTS не трогаем
+  const rx = await runCrisisAlerts(db(), { now: kz('2026-12-04T11:07:00'), send: tg.send, deadline: far() });
   assert.ok(rx.expired >= 1);
   assert.deepEqual((await alerts('c403')).map((x) => [x.status, x.error]), [['skipped', 'expired']]);
   assert.deepEqual((await alerts('c502')).map((x) => [x.status, x.attempts, x.error]), [['failed', MAX_ATTEMPTS, '502']]);
@@ -241,4 +240,22 @@ test('много студентов — несколько сообщений з
   }
   assert.ok(msgs[0].text.includes('>44 Ф'), 'самый давний — в первом сообщении');
   assert.ok((await alerts('cm')).every((x) => x.status === 'sent'));
+});
+
+test('ревью #88, A: 502, потом 403 — строка снова pending (видна в «Ждут отправки»), не висит failed', opts, async () => {
+  [{ id: groups.x }] = await db()<{ id: string }[]>`insert into groups (title, tutor_enabled) values (${`ИС-X ${run}`}, true) returning id`;
+  await curator('cx', 'x');
+  await db()`update users set notify_crisis_from = 0, notify_crisis_to = 0 where id = ${who.cx.id}`;
+  await student('s8', 'x');
+  await crisis('s8', kz('2026-12-01T10:00:00'));
+  const tg = fakeTelegram({ [who.cx.tg]: [{ ok: false, permanent: false, code: '502' }, { ok: false, permanent: true, code: '403' }] });
+  await runCrisisAlerts(db(), { now: kz('2026-12-01T10:07:00'), send: tg.send, deadline: far() });
+  assert.deepEqual((await alerts('cx')).map((x) => [x.status, x.attempts]), [['failed', 1]]);
+  await runCrisisAlerts(db(), { now: kz('2026-12-01T11:07:00'), send: tg.send, deadline: far() });
+  assert.deepEqual((await alerts('cx')).map((x) => [x.status, x.error]), [['pending', '403']]);
+  // неподключённого пропускаем без попыток
+  const r = await runCrisisAlerts(db(), { now: kz('2026-12-01T12:07:00'), send: tg.send, deadline: far() });
+  assert.ok(r.not_connected >= 1);
+  assert.equal(tg.to('cx').length, 2);
+  assert.deepEqual((await alerts('cx')).map((x) => [x.status, x.attempts]), [['pending', 1]]);
 });
