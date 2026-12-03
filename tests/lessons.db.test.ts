@@ -80,15 +80,22 @@ test('предметы из subjects.json: новый предмет и его �
   lesson.base.subject = id;
   (lesson.base.content as Obj).subject = id;
   lesson.translations = [];
-  const r = await syncLessons(sql, [lesson], [subject]);
-  assert.deepEqual(r.subjects, [id]);
-  assert.deepEqual(r.inserted, [`${id}/01-skidka-v-kafe`]);
-  assert.deepEqual((await syncLessons(sql, [lesson], [subject])).subjects, [], 'повтор ничего не меняет');
-  const r2 = await syncLessons(sql, [lesson], [{ ...subject, title_kk: 'Ағылшын тілі' }]);
-  assert.deepEqual(r2.subjects, [id]);
-  const [row] = await sql<{ title: string; title_kk: string; position: number }[]>`select title, title_kk, position from subjects where id = ${id}`;
-  assert.deepEqual({ ...row }, { title: 'Английский язык', title_kk: 'Ағылшын тілі', position: 9 });
-  // в content/subjects.json — те же названия, что были в коде тьютора: правила ИИ не изменились
-  const [py] = await sql<{ title: string; title_kk: string }[]>`select title, title_kk from subjects where id = 'python'`;
-  assert.deepEqual({ ...py }, { title: 'Программирование на Python', title_kk: 'Python тілінде бағдарламалау' });
+  try {
+    const r = await syncLessons(sql, [lesson], [subject]);
+    assert.deepEqual(r.subjects, [id]);
+    assert.deepEqual(r.inserted, [`${id}/01-skidka-v-kafe`]);
+    assert.deepEqual((await syncLessons(sql, [lesson], [subject])).subjects, [], 'повтор ничего не меняет');
+    const r2 = await syncLessons(sql, [lesson], [{ ...subject, title_kk: 'Ағылшын тілі' }]);
+    assert.deepEqual(r2.subjects, [id]);
+    const [row] = await sql<{ title: string; title_kk: string; position: number }[]>`select title, title_kk, position from subjects where id = ${id}`;
+    assert.deepEqual({ ...row }, { title: 'Английский язык', title_kk: 'Ағылшын тілі', position: 9 });
+    // в content/subjects.json — те же названия, что были в коде тьютора: правила ИИ не изменились
+    const [py] = await sql<{ title: string; title_kk: string }[]>`select title, title_kk from subjects where id = 'python'`;
+    assert.deepEqual({ ...py }, { title: 'Программирование на Python', title_kk: 'Python тілінде бағдарламалау' });
+  } finally {
+    // чужой предмет с опубликованным уроком в общей тестовой базе мешал бы другим тестам
+    await sql`delete from topics where subject_id = ${id}`;
+    await sql`delete from lessons where subject_id = ${id}`;
+    await sql`delete from subjects where id = ${id}`;
+  }
 });

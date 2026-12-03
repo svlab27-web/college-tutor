@@ -36,6 +36,9 @@ export interface Subject {
 export const SUBJECTS_FILE = 'subjects.json';
 export const SUBJECT_ID = /^[a-z][a-z0-9_-]{0,40}$/;
 const TITLE_MAX = 80; // название уходит в правила ИИ-тьютора (api/_lib/tutor.ts — там тот же предел)
+// Название стоит в правилах ИИ внутри «…»: кавычки, угловые скобки и переносы дали бы дописать туда «инструкцию»
+const TITLE_CHARS = /^[\p{L}\p{N} ()+.,:'\/&-]+$/u;
+const POSITION_MAX = 10000;
 const STATUSES = ['draft', 'review', 'approved'];
 const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code'];
 const FREE_TYPES = ['number', 'formula', 'text', 'code'];
@@ -143,9 +146,13 @@ export function validateSubjects(c: unknown): { subjects: Subject[]; errors: str
       if (k === 'title_kk' && !(k in x)) continue;
       const v = x[k];
       if (!isStr(v)) errors.push(`${at}.${k}: непустая строка${k === 'title_kk' ? ' (или убрать поле)' : ''}`);
-      else if (v.trim().length > TITLE_MAX || /[<>\n\r]/.test(v)) errors.push(`${at}.${k}: до ${TITLE_MAX} знаков, одной строкой, без < и >`);
+      else if (Array.from(v.trim()).length > TITLE_MAX || !TITLE_CHARS.test(v.trim())) {
+        errors.push(`${at}.${k}: до ${TITLE_MAX} знаков, одной строкой — буквы, цифры, пробел и ( ) + . , : ' / & - (без кавычек)`);
+      }
     }
-    if ('position' in x && !Number.isInteger(x.position)) errors.push(`${at}.position: целое число`);
+    if ('position' in x && !(Number.isInteger(x.position) && (x.position as number) >= 0 && (x.position as number) <= POSITION_MAX)) {
+      errors.push(`${at}.position: целое от 0 до ${POSITION_MAX}`);
+    }
     if (errors.length > before) return;
     subjects.push({
       id: x.id as string,

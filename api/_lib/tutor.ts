@@ -37,8 +37,9 @@ export function termsOf(content: Obj): Term[] {
 // T, PII_*_MESSAGE, ответы /api/tutor и подписи тьютора в app/learn.js.
 // subject — название предмета на языке студента: из subjects (content/subjects.json → lessons:sync), не из кода.
 export function rules(subject: string, lang: Lang): string {
-  // Название пишет преподаватель — как и текст урока, без угловых скобок и переносов, не длиннее 80 знаков
-  const name = escapeTag(subject).replace(/\s+/g, ' ').trim().slice(0, 80);
+  // Название пишет преподаватель (content/subjects.json; lessons:check пускает только буквы, цифры и простые знаки).
+  // Здесь — второй замок: без угловых скобок, кавычек и переносов, не длиннее 80 знаков. Смена названия = смена правил ИИ.
+  const name = Array.from(escapeTag(subject).replace(/[«»"“”„]/g, "'").replace(/\s+/g, ' ').trim()).slice(0, 80).join('');
   const language = lang === 'kk' ? 'казахском' : 'русском';
   return `Ты — тьютор студента колледжа по предмету «${name}».
 Отвечай на ${language} языке, просто и по-доброму. Обращайся к студенту на «ты» (по-казахски — на «сен»).
