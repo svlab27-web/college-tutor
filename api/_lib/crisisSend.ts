@@ -17,6 +17,7 @@ import { env } from './env';
 import { tutorMode } from './tutorAccess';
 import { DEFAULT_CRISIS_WINDOW, inWindow, kzHour, windowOf } from './notifyWindow';
 import { esc, MAX_ATTEMPTS, MIN_ROW_MS, SEND_TIMEOUT_MS, TG_LIMIT, type Sender } from './reportSend';
+import { crisisWords } from './terms';
 
 type Sql = postgres.Sql;
 type Tx = postgres.TransactionSql;
@@ -55,16 +56,12 @@ const T = {
     title: (n: number) => (n > 1 ? 'Тревожные вопросы тьютору' : 'Тревожный вопрос тьютору'),
     at: (d: string, t: string) => `${d} в ${t}`,
     more: (n: number, last: string) => `, всего ${n}, последний ${last}`,
-    noName: 'Студент без ФИО',
-    footer: 'Текста вопроса нет. Тьютор ответил бережно и посоветовал обратиться к куратору или близким. Свяжитесь со студентом.',
     cut: '…остальные — следующим сообщением',
   },
   kk: {
     title: (n: number) => (n > 1 ? 'Тьюторға алаңдатарлық сұрақтар' : 'Тьюторға алаңдатарлық сұрақ'),
     at: (d: string, t: string) => `${d}, ${t}`,
     more: (n: number, last: string) => `, барлығы ${n}, соңғысы ${last}`,
-    noName: 'Аты-жөні жоқ студент',
-    footer: 'Сұрақ мәтіні жоқ. Тьютор жұмсақ жауап беріп, кураторға немесе жақындарына жүгінуге кеңес берді. Студентпен байланысыңыз.',
     cut: '…қалғандары — келесі хабарламада',
   },
 } as const;
@@ -87,7 +84,7 @@ const clipText = (s: string, n: number) => (Array.from(s).length > n ? `${Array.
 /** Строка одного студента: ФИО (группы) — дата и время; несколько обменов — сколько и когда последний */
 export function crisisLine(x: CrisisItem, lang: Lang): string {
   const t = T[lang];
-  const name = `<b>${esc(clipText((x.name ?? '').trim() || t.noName, NAME_MAX))}</b>`;
+  const name = `<b>${esc(clipText((x.name ?? '').trim() || crisisWords(lang).noName, NAME_MAX))}</b>`;
   const groups = x.groups ? ` (${esc(clipText(x.groups, GROUPS_MAX))})` : '';
   const last = ddmm(x.last) === ddmm(x.first) ? hhmm(x.last) : t.at(ddmm(x.last), hhmm(x.last));
   return `${name}${groups} — ${t.at(ddmm(x.first), hhmm(x.first))}${x.count > 1 ? t.more(x.count, last) : ''}`;
@@ -101,7 +98,7 @@ export function formatCrisis(items: CrisisItem[], lang: Lang, limit = TG_LIMIT):
   const t = T[lang];
   const lines = items.map((x) => crisisLine(x, lang));
   const head = `⚠️ <b>${t.title(items.length)}</b>`;
-  const foot = ['', t.footer];
+  const foot = ['', crisisWords(lang).footer];
   const full = [head, ...lines, ...foot].join('\n');
   if (full.length <= limit) return { text: full, used: items.length };
   const out: string[] = [];

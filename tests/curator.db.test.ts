@@ -86,6 +86,7 @@ test('куратор видит свои группы, админ — все', o
   const mine = await call('GET', '/api/curator/groups', curatorTg);
   assert.equal(mine.status, 200);
   assert.deepEqual(mine.body.groups.map((g: any) => g.id), [groupId]);
+  assert.deepEqual([mine.body.edition, mine.body.school_name], ['college', 'Мой колледж'], '#108: режим — для кабинета');
   const all = await call('GET', '/api/curator/groups', adminTg);
   const ids = all.body.groups.map((g: any) => g.id);
   assert.ok(ids.includes(groupId) && ids.includes(otherGroupId));

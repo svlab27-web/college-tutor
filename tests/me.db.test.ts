@@ -91,6 +91,19 @@ test('без личной ссылки — демо, в базу ничего н
   assert.equal(me.status, 200);
   assert.equal(me.body.registered, false);
   assert.equal(me.body.can_save_progress, false);
+  assert.deepEqual([me.body.edition, me.body.school_name], ['college', 'Мой колледж'], '#108: режим — и в демо');
+  const was = [process.env.EDITION, process.env.SCHOOL_NAME];
+  try {
+    process.env.EDITION = 'expert';
+    process.env.SCHOOL_NAME = 'Школа Анны';
+    const ex = await call('GET', '/api/me', tg);
+    assert.deepEqual([ex.body.edition, ex.body.school_name], ['expert', 'Школа Анны']);
+  } finally {
+    if (was[0] === undefined) delete process.env.EDITION;
+    else process.env.EDITION = was[0];
+    if (was[1] === undefined) delete process.env.SCHOOL_NAME;
+    else process.env.SCHOOL_NAME = was[1];
+  }
   const sql = db();
   const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from users where telegram_user_id = ${tg}`;
   assert.equal(n, 0);

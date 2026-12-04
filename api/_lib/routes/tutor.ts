@@ -30,7 +30,7 @@ import {
   limitText,
   MODES,
   parseReply,
-  PROMPT_VERSION,
+  promptVersion,
   QUESTION_MAX,
   questionForLog,
   STUMBLE_MIN_CONFIDENCE,
@@ -40,6 +40,7 @@ import {
   type Reply,
 } from '../tutor';
 import { contentOf, langOf, requireLesson, subjectTitle, viewer, type LessonRow } from './lessons';
+import { say } from '../terms';
 
 type Obj = Record<string, unknown>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,7 +76,7 @@ export async function postTutor(req: Request): Promise<Response> {
   const userId = v.user.id;
   // Выключатель (миграция 009, TUTOR_ACCESS): до проверки на 100 случаях — только тестовые группы
   if (!(await tutorAllowed(sql, userId))) {
-    throw new HttpError(403, 'tutor_off', 'Тьютор пока не включён для твоей группы. Пользуйся подсказками урока.');
+    throw new HttpError(403, 'tutor_off', say('tutorOff'));
   }
 
   const mode = body.mode as Mode;
@@ -191,7 +192,7 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   // Выключатель — и здесь (ревью Эльвиры 02.12, п. 5): любой путь в ИИ его уважает. Прогон проверки ИИ
   // (runId, педагог не в группе) — только экстренное off; студент — как в postTutor.
   if (runId ? tutorMode() === 'off' : !(await tutorAllowed(sql, userId))) {
-    throw new HttpError(403, 'tutor_off', 'Тьютор пока не включён для твоей группы. Пользуйся подсказками урока.');
+    throw new HttpError(403, 'tutor_off', say('tutorOff'));
   }
 
   // Дистресс — ПЕРВЫМ (ревью Эльвиры 02.12, п. 1): раньше его проверяли после лимита, блока личных данных и
@@ -375,7 +376,7 @@ async function logMessage(sql: postgres.Sql, r: LogRow): Promise<string> {
     values (${r.userId}, ${r.lessonId}, ${r.stepId}, ${r.mode}, ${r.question}, ${r.answer}, ${r.aiRaw ?? null}, ${r.replyKind ?? null},
             ${r.materialRef}, ${r.status},
             ${r.ai?.provider ?? null}, ${r.ai?.model ?? null}, ${r.ai?.inputTokens ?? null}, ${r.ai?.outputTokens ?? null},
-            ${r.ai?.costUsd ?? null}, ${r.ai?.latencyMs ?? null}, ${r.language}, ${r.requestId}, ${PROMPT_VERSION}, ${r.runId ?? null})
+            ${r.ai?.costUsd ?? null}, ${r.ai?.latencyMs ?? null}, ${r.language}, ${r.requestId}, ${promptVersion()}, ${r.runId ?? null})
     returning id`;
   return id;
 }

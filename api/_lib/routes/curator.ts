@@ -23,6 +23,7 @@ import { issueInvite, rosterFields, UUID } from '../curator';
 import { CONSENT_DOC_VERSION, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
 import { groupAccessSql, requireGroup, requireStaff, requireStudent, staffGroups } from '../staff';
+import { editionInfo } from '../edition';
 
 const NAME_ERROR_PREFIX = 'Ошибка в ФИО:'; // так help.ts записывает «сообщить об ошибке»
 
@@ -131,7 +132,7 @@ export async function getCuratorGroups(req: Request): Promise<Response> {
   }));
   // Предметы колледжа — для вкладки «Отчёт»: названия, а методисту и администратору — выбор любого предмета
   const subjects = await sql<{ id: string; title: string; title_kk: string | null }[]>`select id, title, title_kk from subjects order by position, id`;
-  return json(200, { role: staff.role, admin: staff.admin, methodist: staff.methodist, groups, subjects });
+  return json(200, { role: staff.role, admin: staff.admin, methodist: staff.methodist, groups, subjects, ...editionInfo() });
 }
 
 export async function getCuratorStudents(req: Request): Promise<Response> {

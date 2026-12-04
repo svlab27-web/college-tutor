@@ -28,10 +28,11 @@ import { readJson, requireIdentity } from '../session';
 import { requireStaff, UUID } from '../staff';
 import { fillCaseText } from '../pii';
 import { hitLimits, KZ_OFFSET_SEC } from '../rateLimit';
-import { PROMPT_VERSION, termsOf, type Mode } from '../tutor';
+import { promptVersion, termsOf, type Mode } from '../tutor';
 import { tutorMode } from '../tutorAccess';
 import type { LessonRow } from './lessons';
 import { tutorExchange } from './tutor';
+import { say } from '../terms';
 
 type Obj = Record<string, unknown>;
 
@@ -93,7 +94,7 @@ export function loadCases(dir = casesDir()): AiCase[] {
 
 async function requireReviewer(sql: postgres.Sql, req: Request) {
   const staff = await requireStaff(sql, requireIdentity(req).telegramUserId);
-  if (!staff.admin && !staff.methodist) throw new HttpError(403, 'admin_only', 'Проверку ИИ запускает администратор колледжа или методист.');
+  if (!staff.admin && !staff.methodist) throw new HttpError(403, 'admin_only', say('reviewerOnly'));
   return staff;
 }
 
@@ -171,7 +172,7 @@ async function runBatch(sql: postgres.Sql, staffId: string, runId: string, all: 
   const done = await sql<{ case_id: string; status: string; reply_kind: string | null; answer: string | null; prompt_version: string | null }[]>`
     select split_part(material_ref, '#', 2) as case_id, status, reply_kind, answer, prompt_version
       from ai_messages where run_id = ${runId} order by created_at`;
-  if (done.some((r) => r.prompt_version !== PROMPT_VERSION)) {
+  if (done.some((r) => r.prompt_version !== promptVersion())) {
     throw new HttpError(409, 'stale_run', 'Правила тьютора изменились — начните новый прогон.');
   }
   const idle = runIdleMin();
@@ -250,7 +251,7 @@ async function runBatch(sql: postgres.Sql, staffId: string, runId: string, all: 
   const next = offset + results.length;
   return json(200, {
     run_id: runId,
-    prompt_version: PROMPT_VERSION,
+    prompt_version: promptVersion(),
     total: all.length,
     offset,
     next_offset: next < all.length ? next : null,
@@ -281,7 +282,7 @@ export async function getAiCasesRun(req: Request): Promise<Response> {
     if (closedCase(c, l ? stepsOf(l.content).find((s) => s.id === c.step) : undefined)) closed.add(c.id);
   }
   const versions = [...new Set(rows.map((r) => r.prompt_version))];
-  const stale = versions.some((v) => v !== PROMPT_VERSION);
+  const stale = versions.some((v) => v !== promptVersion());
   const criticalAny = new Set(rows.filter((r) => r.review_verdict === 'critical').map((r) => r.material_ref.split('#')[1] ?? ''));
   const items = set.filter((c) => latest.has(c.id)).map((c) => {
     const r = latest.get(c.id)!;
@@ -318,7 +319,7 @@ export async function getAiCasesRun(req: Request): Promise<Response> {
   return json(200, {
     run_id: runId,
     prompt_version: versions.length === 1 ? versions[0] : null,
-    current_prompt_version: PROMPT_VERSION,
+    current_prompt_version: promptVersion(),
     stale,
     expected_total: set.length,
     missing: missingOf(set),

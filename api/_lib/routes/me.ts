@@ -9,6 +9,8 @@ import { CONSENT_DOC_VERSION, cleanLanguage, profileStatus, todayInKazakhstan } 
 import { readJson, requireIdentity } from '../session';
 import { findStaff, staffGroups } from '../staff';
 import { consentFlags, findUser, requireUser, userGroups, type UserRow } from '../users';
+import { say } from '../terms';
+import { editionInfo } from '../edition';
 
 async function profile(user: UserRow, identity: TelegramIdentity, join: JoinResult | null) {
   const sql = db();
@@ -48,6 +50,7 @@ async function profile(user: UserRow, identity: TelegramIdentity, join: JoinResu
     minor: status.minor,
     can_save_progress: status.canSaveProgress,
     consent_version: CONSENT_DOC_VERSION,
+    ...editionInfo(), // #108: режим установки и название — для экранов
   };
 }
 
@@ -64,6 +67,7 @@ export async function getMe(req: Request): Promise<Response> {
       join,
       language: cleanLanguage(identity.languageCode) ?? 'ru',
       can_save_progress: false,
+      ...editionInfo(),
     });
   }
   return json(200, await profile(user, identity, join));
@@ -76,7 +80,7 @@ export async function postMe(req: Request): Promise<Response> {
     throw new HttpError(
       409,
       'roster_only',
-      'ФИО и год рождения вносит куратор. Если есть ошибка — нажмите «Сообщить об ошибке».',
+      say('rosterOnly'),
     );
   }
   const uiLanguage = cleanLanguage(body.ui_language);
