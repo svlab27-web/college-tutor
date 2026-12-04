@@ -128,11 +128,12 @@ export const VIDEO_TEXT_MAX = 20000;
 export function videoText(lesson: Obj, stepId: string): string {
   const steps = (Array.isArray(lesson.steps) ? lesson.steps : []) as Obj[];
   const at = steps.findIndex((s) => isObj(s) && s.id === stepId);
+  if (at < 0) return '';
   const v = steps
     .slice(0, at + 1)
     .reverse()
     .find((s) => isObj(s) && s.answer_type === 'video' && isObj(s.video) && str((s.video as Obj).transcript));
-  if (at < 0 || !v) return '';
+  if (!v) return '';
   const t = Array.from(str((v.video as Obj).transcript)); // по символам: не режем пару суррогатов
   const text = t.length > VIDEO_TEXT_MAX ? `${t.slice(0, VIDEO_TEXT_MAX).join('')}…` : t.join('');
   return `Текст видео «${str(v.title)}» (что говорит педагог в ролике):\n${text}`;

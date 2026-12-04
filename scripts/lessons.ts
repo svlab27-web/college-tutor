@@ -427,7 +427,8 @@ function checkVideo(s: Obj, at: string, errors: string[]) {
     errors.push(`${at}.video.minutes: целое число минут, 1…600`);
   }
   if (!isStr(v.transcript)) errors.push(`${at}.video.transcript: текст видео — ученик видит его свёрнутым, тьютор опирается на него`);
-  else if ((v.transcript as string).length > TRANSCRIPT_MAX) errors.push(`${at}.video.transcript: не длиннее ${TRANSCRIPT_MAX} знаков`);
+  // по символам, как схема и тьютор (эмодзи — один знак)
+  else if (Array.from(v.transcript as string).length > TRANSCRIPT_MAX) errors.push(`${at}.video.transcript: не длиннее ${TRANSCRIPT_MAX} знаков`);
   if (s.independent === true) errors.push(`${at}.independent: видео не бывает самостоятельной задачей`);
   if (Array.isArray(s.hints) && s.hints.length) errors.push(`${at}.hints: у видео подсказок нет — hints: []`);
   const wrong = NOT_FOR_VIDEO.filter((k) => k in s);
