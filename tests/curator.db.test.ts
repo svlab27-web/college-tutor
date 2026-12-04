@@ -23,6 +23,7 @@ before(async () => {
   if (!url) return;
   process.env.DATABASE_URL = url;
   process.env.BOT_TOKEN = BOT_TOKEN;
+  delete process.env.EDITION; // #108: тесты — про режим college, даже если в окружении задан expert
   const sql = db();
   [{ id: groupId }] = await sql<{ id: string }[]>`insert into groups (title) values ('ИС-21 кабинет') returning id`;
   [{ id: otherGroupId }] = await sql<{ id: string }[]>`insert into groups (title) values ('ПР-22 кабинет') returning id`;
