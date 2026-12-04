@@ -197,19 +197,17 @@ test('анкета: без ссылки в initData, без согласия, с
   assert.equal(n, 0);
 });
 
-test('младше 18: записан, но до отметки согласия родителя прогресс не сохраняется', opts, async () => {
+test('младше 18 по ссылке курса не записываем — курс для взрослых, ребёнок через родителя; ничего не пишем', opts, async () => {
   const token = await newLink();
-  const year = new Date().getUTCFullYear() - 15;
-  const r = await register(token, { full_name: 'Омарова Дана', birth_year: year });
-  assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.minor, true);
-  assert.deepEqual(r.body.needs, ['parental_consent']);
-  assert.equal(r.body.can_save_progress, false);
-  // Полная дата: 18 исполнилось в этом году — уже взрослый (по одному году весь год 18-летия — несовершеннолетний)
-  const adult = await register(token, { full_name: 'Ермеков Олжас', birth_date: `${new Date().getUTCFullYear() - 18}-01-01` });
+  const y = new Date().getUTCFullYear();
+  const child = await register(token, { full_name: 'Омарова Дана', birth_year: y - 15 });
+  assert.deepEqual([child.status, child.body.error], [400, 'adults_only']);
+  const [{ n }] = await db()<{ n: number }[]>`select count(*)::int as n from users where telegram_user_id = ${child.tg}`;
+  assert.equal(n, 0);
+  // 18 в этом году: по одному году — отказ (весь год 18-летия — несовершеннолетний), с полной датой — взрослый
+  assert.equal((await register(token, { full_name: 'Ермекова Сабина', birth_year: y - 18 })).body.error, 'adults_only');
+  const adult = await register(token, { full_name: 'Ермеков Олжас', birth_date: `${y - 18}-01-01` });
   assert.deepEqual([adult.status, adult.body.minor, adult.body.can_save_progress], [200, false, true]);
-  const byYear = await register(token, { full_name: 'Ермекова Сабина', birth_year: new Date().getUTCFullYear() - 18 });
-  assert.equal(byYear.body.minor, true);
 });
 
 test('ученик в базе открыл ссылку другого потока — сразу в поток, без анкеты; повторно — «уже ваш»', opts, async () => {

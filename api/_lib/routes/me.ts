@@ -6,7 +6,7 @@ import type { TelegramIdentity } from '../auth';
 import { db } from '../db';
 import { HttpError, json } from '../http';
 import { bindInvite, isInviteToken, type JoinResult } from '../invites';
-import { consentVersion, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
+import { consentVersion, cleanLanguage, isMinor, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
 import { findStaff, staffGroups } from '../staff';
 import { consentFlags, findUser, requireUser, userGroups, type UserRow } from '../users';
@@ -126,6 +126,14 @@ export async function postJoin(req: Request): Promise<Response> {
   if (body.birth_date !== undefined) fields.birth_date = body.birth_date; // нет ключа — по году (rosterFields смотрит на ключ)
   const f = rosterFields(fields, true);
   if (f.birth_year === undefined) throw new HttpError(400, 'bad_birth_year', 'Год рождения: с 1950 по 2020.');
+  // Курсы экспертов — для взрослых (решение Светланы 04.12): младше 18 занимается через родителя. Ничего не пишем.
+  if (isMinor({ date: f.birth_date ?? null, year: f.birth_year }, todayInKazakhstan()) !== false) {
+    throw new HttpError(
+      400,
+      'adults_only',
+      'Курс — для взрослых (18+). Если вам меньше 18, заниматься можно через родителя: пусть он запишется по этой ссылке. Если 18 исполняется в этом году — укажите полную дату рождения.',
+    );
+  }
   const sql = db();
   const r = await registerByCourse(sql, token, {
     telegramUserId: identity.telegramUserId,
