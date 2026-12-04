@@ -13,7 +13,9 @@ export type JoinStatus =
   | 'already_registered' // этот Telegram уже привязан к другому человеку
   | 'invalid'
   | 'expired'
-  | 'revoked';
+  | 'revoked'
+  | 'course' // ссылка курса (#108 ②): Telegram не в базе — экран попросит ФИО, год и согласие (POST /api/join)
+  | 'full'; // ссылка курса: входов больше, чем разрешил автор
 
 export interface JoinResult {
   status: JoinStatus;
@@ -25,7 +27,7 @@ const TOKEN_FORMAT = /^[A-Za-z0-9_-]{16,64}$/; // как invites_token_format в
 
 // start_param бывает и не приглашением (демо-ссылки startapp=student / teacher)
 export function isInviteToken(value: string | undefined): value is string {
-  return value !== undefined && TOKEN_FORMAT.test(value);
+  return value !== undefined && TOKEN_FORMAT.test(value) && !value.startsWith('c_'); // c_ — ссылка курса (courseLinks.ts)
 }
 
 interface InviteRow {

@@ -7,10 +7,13 @@
 //
 // Незаведённый Telegram (демо) получает уроки и проверку, но в базу ничего не пишется.
 // Студент видит только предметы своей группы, если в ней назначен педагог с предметом (api/_lib/groupSubjects.ts);
-// урок чужого предмета — 404, как неопубликованный. Сотрудник — все уроки.
+// урок чужого предмета — 404, как неопубликованный. Сотрудник — все уроки. В режиме «эксперт» — только курсы
+// потоков с действующим «доступ до» и без педагога (курса) в потоке — ничего.
 
 import type postgres from 'postgres';
 import { db } from '../db';
+import { accessEnded } from '../courseLinks';
+import { isExpert } from '../edition';
 import { studentSubjects } from '../groupSubjects';
 import { HttpError, json } from '../http';
 import {
@@ -31,8 +34,9 @@ import {
 } from '../lessons';
 import { HIDDEN_TEXT, typedPii } from '../pii';
 import { loadPiiDict } from '../piiDict';
-import { CONSENT_DOC_VERSION, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
+import { consentVersion, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
+import { say } from '../terms';
 import { tutorAllowed } from '../tutorAccess';
 import { consentFlags, findUser, type UserRow } from '../users';
 
@@ -50,14 +54,17 @@ export interface Viewer {
   user: UserRow | undefined;
   staff: boolean;
   canSave: boolean;
+  /** Доступ закончился (#108 ②) — только при viewer(…, { allowEnded: true }); тьютор ставит и для тревожного вопроса:
+   *  уроки ищем по всем потокам, включая истёкшие (заготовка тревожного доходит всегда) */
+  ended?: boolean;
 }
 
-export async function viewer(sql: Sql, req: Request): Promise<Viewer> {
+export async function viewer(sql: Sql, req: Request, opts: { allowEnded?: boolean } = {}): Promise<Viewer> {
   const identity = requireIdentity(req);
   const user = await findUser(sql, identity.telegramUserId);
   let canSave = false;
   if (user) {
-    const flags = await consentFlags(sql, user.id, CONSENT_DOC_VERSION);
+    const flags = await consentFlags(sql, user.id, consentVersion());
     canSave = profileStatus({
       fullName: user.full_name,
       birth: { date: user.birth_date, year: user.birth_year },
@@ -66,13 +73,19 @@ export async function viewer(sql: Sql, req: Request): Promise<Viewer> {
     }).canSaveProgress;
   }
   const staff = user?.role === 'teacher' || user?.role === 'admin';
-  return { telegramUserId: identity.telegramUserId, user, staff, canSave };
+  // #108 ②: «доступ до» прошёл во всех потоках — уроки, ответы и тьютор закрыты, прогресс остаётся в базе
+  const ended = !!user && !staff && (await accessEnded(sql, user.id));
+  if (ended && !opts.allowEnded) throw new HttpError(403, 'access_ended', say('accessEnded'));
+  // Эксперт: демо нет — уроки только ученикам потока (иначе второй аккаунт или посторонний обходит покупку и «доступ до»)
+  if (!user && isExpert()) throw new HttpError(403, 'not_registered', say('notRegistered'));
+  return { telegramUserId: identity.telegramUserId, user, staff, canSave, ...(ended ? { ended } : {}) };
 }
 
 // Вариант самостоятельной задачи — по записи студента; в демо — по Telegram
 const seedOf = (v: Viewer) => v.user?.id ?? `tg:${v.telegramUserId}`;
 
 export function langOf(req: Request, body?: Obj): Lang {
+  if (isExpert()) return 'ru'; // эксперт — только русский, и для старого экрана с ?lang=kk (решение Светланы 04.12)
   return cleanLanguage(body?.lang ?? new URL(req.url).searchParams.get('lang')) ?? 'ru';
 }
 
@@ -108,7 +121,7 @@ function byPlan(a: LessonRow, b: LessonRow): number {
 
 // Последняя версия каждого урока; перевод — только утверждённый
 async function loadLessons(sql: Sql, v: Viewer, lang: Lang, id?: string): Promise<LessonRow[]> {
-  const only = !v.staff && v.user ? await studentSubjects(sql, v.user.id) : null;
+  const only = !v.staff && v.user ? await studentSubjects(sql, v.user.id, v.ended === true) : null;
   const rows = await sql<LessonRow[]>`
     select l.id, l.subject_id, s.title as subject_title, s.title_kk as subject_title_kk, s.position as subject_position,
            l.slug, l.title, l.is_published, l.content,

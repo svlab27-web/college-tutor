@@ -10,6 +10,7 @@
 //   не задан — groups; опечатка — off и предупреждение в лог.
 
 import type postgres from 'postgres';
+import { isExpert } from './edition';
 import { env } from './env';
 import { kzDate } from './profile';
 import { mayDeliver, windowOf } from './notifyWindow';
@@ -365,7 +366,7 @@ async function deliver(
      order by s.position nulls last, s.title, g.title`;
   if (!pairs.length) return { status: 'skipped', code: 'reports_off' };
 
-  const lang: Lang = u.ui_language ?? (pairs[0].group_language === 'kk' ? 'kk' : 'ru');
+  const lang: Lang = isExpert() ? 'ru' : (u.ui_language ?? (pairs[0].group_language === 'kk' ? 'kk' : 'ru')); // Эксперт — только русский (решение Светланы 04.12)
   const kkTitles = lang === 'kk' ? await approvedKkTitles(sql) : new Map<string, string>();
   const today = kzDate(new Date(clock()));
   const sections: Section[] = [];

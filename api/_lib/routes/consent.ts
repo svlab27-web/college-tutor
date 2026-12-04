@@ -4,7 +4,7 @@
 
 import { db } from '../db';
 import { HttpError, json } from '../http';
-import { CONSENT_DOC_VERSION } from '../profile';
+import { consentVersion } from '../profile';
 import { readJson, requireIdentity } from '../session';
 import { requireUser } from '../users';
 
@@ -13,7 +13,7 @@ export async function postConsent(req: Request): Promise<Response> {
   const body = await readJson(req);
 
   // Студент соглашается с тем текстом, который видел. Текст поменялся — показать заново.
-  if (body.doc_version !== CONSENT_DOC_VERSION) {
+  if (body.doc_version !== consentVersion()) {
     throw new HttpError(409, 'consent_outdated', 'Текст согласия обновился. Прочитайте его ещё раз.');
   }
 
@@ -22,9 +22,9 @@ export async function postConsent(req: Request): Promise<Response> {
   // Повторное «Согласен» не создаёт дубль — уникальный индекс consents_one_active (005)
   await sql`
     insert into consents (user_id, telegram_user_id, kind, doc_version, granted_via)
-    values (${user.id}, ${identity.telegramUserId}, 'personal_data', ${CONSENT_DOC_VERSION}, 'telegram')
+    values (${user.id}, ${identity.telegramUserId}, 'personal_data', ${consentVersion()}, 'telegram')
     on conflict (user_id, kind, doc_version) where revoked_at is null and kind = 'personal_data'
     do nothing`;
 
-  return json(200, { ok: true, consent_version: CONSENT_DOC_VERSION });
+  return json(200, { ok: true, consent_version: consentVersion() });
 }

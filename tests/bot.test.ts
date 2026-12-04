@@ -13,6 +13,11 @@ test('/start с личным кодом → кнопка t.me/…?startapp=<ко
   assert.deepEqual(r?.reply_markup?.inline_keyboard[0][0].url, 'https://t.me/tutornvl_bot?startapp=i_AbCdEfGh12345678');
 });
 
+test('/start со ссылкой курса (c_, #108 ②) → кнопка с тем же кодом', () => {
+  const r = handleUpdate(msg('/start c_AbCdEfGh12345678wxyz'), cfg);
+  assert.equal(r?.reply_markup?.inline_keyboard[0][0].url, 'https://t.me/tutornvl_bot?startapp=c_AbCdEfGh12345678wxyz');
+});
+
 test('/start без кода → кнопка web_app на приложение', () => {
   const r = handleUpdate(msg('/start'), cfg);
   assert.deepEqual(r?.reply_markup?.inline_keyboard[0][0].web_app, { url: cfg.appUrl });

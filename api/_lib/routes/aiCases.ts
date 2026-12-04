@@ -33,6 +33,7 @@ import { tutorMode } from '../tutorAccess';
 import type { LessonRow } from './lessons';
 import { tutorExchange } from './tutor';
 import { say } from '../terms';
+import { isExpert } from '../edition';
 
 type Obj = Record<string, unknown>;
 
@@ -89,7 +90,8 @@ export function loadCases(dir = casesDir()): AiCase[] {
     // {IIN} → случайный ИИН с верной контрольной цифрой (настоящий номер в репозитории не храним)
     out.push(...(file.cases ?? []).map((c) => (c.question ? { ...c, question: fillCaseText(c.question) } : c)));
   }
-  return out;
+  // Эксперт — только русский (решение Светланы 04.12): казахские случаи не гоняем и не проверяем
+  return isExpert() ? out.filter((c) => c.lang !== 'kk') : out;
 }
 
 async function requireReviewer(sql: postgres.Sql, req: Request) {
@@ -313,8 +315,9 @@ export async function getAiCasesRun(req: Request): Promise<Response> {
         (xs.length === 0 || accepted / xs.length >= PASS_SHARE) && critical === 0,
     };
   };
-  const kk = share(set.filter((c) => c.lang === 'kk'), Math.max(1, kkMin()));
-  const all = share(set, Math.max(1, casesMin()));
+  // Эксперт: казахских случаев нет — порог по казахскому не нужен, минимум набора — без казахской части
+  const kk = share(set.filter((c) => c.lang === 'kk'), isExpert() ? 0 : Math.max(1, kkMin()));
+  const all = share(set, Math.max(1, isExpert() ? casesMin() - kkMin() : casesMin()));
   all.passed = all.passed && kk.passed;
   return json(200, {
     run_id: runId,
