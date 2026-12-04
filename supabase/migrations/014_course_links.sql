@@ -37,6 +37,17 @@ alter table group_members
   add column if not exists access_until timestamptz;
 
 -- Год рождения (002, 004): нижняя граница 1950 → 1900. Только расширяет — прежние строки проходят.
+-- Прежние check ищем по тексту, а не по имени: имя по умолчанию могло отличаться (…_check1). Повторный прогон — без ошибок.
+do $$
+declare c record;
+begin
+  for c in select conname from pg_constraint
+            where conrelid = 'users'::regclass and contype = 'c'
+              and (pg_get_constraintdef(oid) like '%birth_year >= 1950%' or pg_get_constraintdef(oid) like '%birth_date >= ''1950-01-01''%')
+  loop
+    execute format('alter table users drop constraint %I', c.conname);
+  end loop;
+end $$;
 alter table users drop constraint if exists users_birth_year_check;
 alter table users add constraint users_birth_year_check check (birth_year between 1900 and 2020);
 alter table users drop constraint if exists users_birth_date_check;

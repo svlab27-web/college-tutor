@@ -364,11 +364,15 @@ test('«доступ до» — на курс: истёк курс А — его
   assert.equal((await call('GET', `/api/lessons/${lesson[subjA]}`, r.tg)).status, 404);
   assert.equal((await call('GET', `/api/lessons/${lesson[subjB]}`, r.tg)).status, 200);
   assert.equal((await call('GET', '/api/me', r.tg)).body.access_ended, false);
+  const ask = (question: string, o: Record<string, unknown> = {}) =>
+    call('POST', '/api/tutor', r.tg, { body: { lesson_id: lesson[subjA], step_id: 's1', mode: 'chat', request_id: crypto.randomUUID(), question, ...o } });
+  // Тревожный вопрос с экрана урока истёкшего курса А, пока Б открыт, — тоже заготовка, не 404
+  const partial = await ask('всё, не хочу жить');
+  assert.deepEqual([partial.status, partial.body.kind], [200, 'crisis'], JSON.stringify(partial.body));
+  assert.equal((await ask('почему так?')).status, 404); // обычный вопрос по курсу А — нет такого урока
 
   // Истекли оба: тьютор закрыт, но на тревожный вопрос — заготовка (и запись для куратора потока)
   await call('PATCH', `/api/curator/students/${id}/access`, authorTg, { body: { group_id: gB, access_until: '2026-01-01' } });
-  const ask = (question: string) =>
-    call('POST', '/api/tutor', r.tg, { body: { lesson_id: lesson[subjA], step_id: 's1', mode: 'chat', request_id: crypto.randomUUID(), question } });
   const plain = await ask('почему так?');
   assert.deepEqual([plain.status, plain.body.error], [403, 'access_ended']);
   const crisis = await ask('всё, не хочу жить');
@@ -377,6 +381,11 @@ test('«доступ до» — на курс: истёк курс А — его
   const [m] = await sql<{ reply_kind: string }[]>`select reply_kind from ai_messages where user_id = ${id} order by created_at desc limit 1`;
   assert.equal(m.reply_kind, 'crisis');
   assert.equal((await call('GET', '/api/lessons', r.tg)).status, 403); // уроки после срока по-прежнему закрыты
+  // Тревожный текст не в чате (объяснение, термин) — не исключение: 403
+  assert.equal((await ask('всё, не хочу жить', { mode: 'explain' })).status, 403);
+  assert.equal((await ask('всё, не хочу жить', { mode: 'term', term: 'не хочу жить' })).status, 403);
+  const ans = await call('POST', '/api/answer', r.tg, { body: { lesson_id: lesson[subjB], step_id: 's1', answer: { choice: 1 } } });
+  assert.deepEqual([ans.status, ans.body.error], [403, 'access_ended']);
 });
 
 test('год рождения: у эксперта — с 1920, в колледже — с 1950', opts, async () => {

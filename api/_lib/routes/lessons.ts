@@ -54,7 +54,8 @@ export interface Viewer {
   user: UserRow | undefined;
   staff: boolean;
   canSave: boolean;
-  /** Доступ закончился (#108 ②) — только при viewer(…, { allowEnded: true }): тьютор отдаёт заготовку тревожного */
+  /** Доступ закончился (#108 ②) — только при viewer(…, { allowEnded: true }); тьютор ставит и для тревожного вопроса:
+   *  уроки ищем по всем потокам, включая истёкшие (заготовка тревожного доходит всегда) */
   ended?: boolean;
 }
 
