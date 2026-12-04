@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { handleUpdate } from '../api/_lib/bot';
 import { formatCrisis } from '../api/_lib/crisisSend';
 import { brand, edition, editionInfo } from '../api/_lib/edition';
+import { piiBlockMessage, piiHiddenMessage, PII_BLOCK_MESSAGE, PII_HIDDEN_MESSAGE } from '../api/_lib/pii';
 import { say } from '../api/_lib/terms';
 import { crisisText, enoughText, fallbackReply, PROMPT_VERSION, promptVersion, rules } from '../api/_lib/tutor';
 
@@ -55,6 +56,7 @@ test('college: тексты прежние дословно — бот, ошиб
     assert.equal(crisisText('ru', undefined), 'Если тебе сейчас тяжело — не нужно оставаться с этим в одиночку. Напиши своему куратору или близкому человеку.');
     assert.equal(crisisText('kk', undefined), 'Қазір саған қиын болса — сен жалғыз емессің. Кураторыңа немесе жақын адамыңа жаз.');
     assert.equal(promptVersion(), PROMPT_VERSION);
+    for (const l of ['ru', 'kk'] as const) assert.deepEqual([piiBlockMessage(l), piiHiddenMessage(l)], [PII_BLOCK_MESSAGE[l], PII_HIDDEN_MESSAGE[l]]);
     assert.match(formatCrisis([crisisItem], 'ru').text, /<b>Студент без ФИО<\/b>[\s\S]*обратиться к куратору или близким\. Свяжитесь со студентом\.$/);
   });
 });
@@ -82,6 +84,9 @@ test('expert: название школы и «автор курса» — бо�
     assert.equal(enoughText('ru'), 'Давайте попробуем ответить — потом разберём.');
     assert.equal(say('tutorOff'), 'Тьютор пока не включён для вашего потока. Пользуйтесь подсказками урока.');
     assert.equal(promptVersion(), `${PROMPT_VERSION}-expert`);
+    assert.match(piiBlockMessage('ru'), /^Уберите из вопроса .* Пишите только вопрос по уроку\.$/);
+    assert.match(piiHiddenMessage('kk'), /жазыңыз\.$/);
+    for (const l of ['ru', 'kk'] as const) assert.ok(!/(?:Убери |пиши |жаз\.|алып таста —)/.test(piiBlockMessage(l) + piiHiddenMessage(l)), l);
     const c = formatCrisis([crisisItem], 'ru').text;
     assert.match(c, /<b>Ученик без ФИО<\/b>/);
     assert.match(c, /к близким или к автору курса\. Свяжитесь с учеником\.$/);

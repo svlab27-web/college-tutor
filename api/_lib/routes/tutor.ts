@@ -13,7 +13,7 @@ import { chat, AiUnavailable, type AiResult } from '../ai';
 import { db } from '../db';
 import { HttpError, json } from '../http';
 import { kzDate, stepsOf, type Lang, type Step } from '../lessons';
-import { piiReason, PII_BLOCK_MESSAGE, PII_HIDDEN_MESSAGE, redactPii } from '../pii';
+import { piiBlockMessage, piiHiddenMessage, piiReason, redactPii } from '../pii';
 import { loadPiiDict } from '../piiDict';
 import { hitLimits, TUTOR_LIMITS } from '../rateLimit';
 import { readJson } from '../session';
@@ -232,7 +232,7 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   if (question) {
     const r = redactPii(question, await loadPiiDict());
     if (r.block.length) {
-      const reply = PII_BLOCK_MESSAGE[language];
+      const reply = piiBlockMessage(language);
       await logMessage(sql, { ...base, question: piiReason(r.block), answer: reply, status: 'blocked' });
       return json(200, { reply, kind: 'redirect', source: 'blocked', hidden: false });
     }
@@ -332,7 +332,7 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   }
   if (!runId) await maybeStuck(sql, userId, row.id, step.id, since);
 
-  return json(200, { reply, kind: status === 'ok' || crisis ? kind : 'explain', source, hidden, ...(status === 'ok' ? {} : { fallback: true }), exchanges_left: Math.max(0, EXCHANGES_MAX - history.length - (status === 'ok' ? 1 : 0)), ...(hidden ? { hidden_note: PII_HIDDEN_MESSAGE[language] } : {}) });
+  return json(200, { reply, kind: status === 'ok' || crisis ? kind : 'explain', source, hidden, ...(status === 'ok' ? {} : { fallback: true }), exchanges_left: Math.max(0, EXCHANGES_MAX - history.length - (status === 'ok' ? 1 : 0)), ...(hidden ? { hidden_note: piiHiddenMessage(language) } : {}) });
 }
 
 interface LogRow {
