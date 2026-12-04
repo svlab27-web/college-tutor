@@ -424,7 +424,7 @@ const RT={ru:{tab:'Отчёт',title:'Отчёт по группе',sub:'Тол�
   unresTitle:'Не прояснили к концу недели',unresLine:n=>`${n} ${plural(n,['студент','студента','студентов'])}`,
   hidden:n=>`без согласия: ${n}`,emptyDay:'В этот день никто не занимался.',none:'—',
   tgOn:'✓ Отчёты приходят в Telegram — за вчера, в понедельник за неделю.',
-  when:'Когда присылать',allDay:h=>`весь день, отчёт в ${h}`,wSave:'Сохранить',wDef:'Утро по умолчанию',wSaved:'Сохранено',
+  when:'Когда присылать',allDay:h=>`весь день, отчёт в ${h}`,evening:h=>`Время вечернее: отчёт за день придёт следующим вечером, в ${h}. Например, за понедельник — во вторник в ${h}. Так и задумано: день должен закончиться.`,wSave:'Сохранить',wDef:'Утро по умолчанию',wSaved:'Сохранено',
   whenSub:(a,b)=>`Отчёт за вчерашний день приходит в начале выбранного времени, в остальные часы бот не пишет. По умолчанию — утром, ${a}–${b}.`,tgOff:'Отчёты в Telegram не подключены',tgSub:'Бот присылает короткую сводку — только числа, по умолчанию утром; время можно выбрать. Для этого Telegram должен разрешить боту писать вам.',
   tgBtn:'Подключить',tgNo:'Telegram не дал разрешения. Нажмите «Подключить» ещё раз и выберите «Разрешить».',tgOld:'Подключить отчёты можно только в Telegram (версия 6.9 и новее).',tgDone:'Готово: отчёты будут приходить в Telegram.',
   noPairs:'У вас нет назначений педагогом — отчёт строится по паре «группа × предмет».'},
@@ -440,7 +440,7 @@ const RT={ru:{tab:'Отчёт',title:'Отчёт по группе',sub:'Тол�
   unresTitle:'Апта соңына дейін түсінбегендер',unresLine:n=>`${n} студент`,
   hidden:n=>`келісімсіз: ${n}`,emptyDay:'Бұл күні ешкім оқымады.',none:'—',
   tgOn:'✓ Есептер Telegram-ға келеді — кешегі, дүйсенбіде апталық.',
-  when:'Қашан жіберу',allDay:h=>`күні бойы, есеп сағат ${h}`,wSave:'Сақтау',wDef:'Әдепкі — таңертең',wSaved:'Сақталды',
+  when:'Қашан жіберу',allDay:h=>`күні бойы, есеп сағат ${h}`,evening:h=>`Кешкі уақыт таңдалды: күннің есебі келесі күні кешке келеді (сағат ${h}). Мысалы, дүйсенбінің есебі — сейсенбіде, сағат ${h}. Солай ойластырылған: күн аяқталуы керек.`,wSave:'Сақтау',wDef:'Әдепкі — таңертең',wSaved:'Сақталды',
   whenSub:(a,b)=>`Кешегі күннің есебі таңдалған уақыттың басында келеді, басқа сағаттарда бот жазбайды. Әдепкі бойынша — таңертең, ${a}–${b}.`,tgOff:'Telegram-дағы есептер қосылмаған',tgSub:'Бот қысқа есеп жібереді — тек сандар, әдепкі бойынша таңертең; уақытты таңдауға болады. Ол үшін Telegram ботқа сізге жазуға рұқсат беруі керек.',
   tgBtn:'Қосу',tgNo:'Telegram рұқсат бермеді. «Қосу» батырмасын қайта басып, «Рұқсат беру» таңдаңыз.',tgOld:'Есептерді тек Telegram-да қосуға болады (6.9 нұсқасы және жаңасы).',tgDone:'Дайын: есептер Telegram-ға келеді.',
   noPairs:'Сізде оқытушы ретінде тағайындау жоқ — есеп «топ × пән» жұбы бойынша құрылады.'}}[lang];
@@ -479,10 +479,12 @@ function loadReport(){const k=repKey();REP.data[k]='loading';
 const WA_KEY='my-college-write-asked';
 // «Когда присылать» (#97): часы по Казахстану, [с, до); с = до — круглосуточно. REP.win — правка до «Сохранить»
 const hh=h=>String(h).padStart(2,'0')+':00';
+// #101: окно отчёта с 17:00 и позже (в т.ч. через полночь, 22–06) — отчёт за день придёт только следующим вечером
+const EVENING=17;
 function winCard(kind){const w=REP.tg.windows;if(!w||!w[kind])return '';const c=kind==='crisis',p=c?'c':'r',cur=w[kind],W=REP.win&&REP.win.kind===kind?REP.win:null,e=W||cur,d=(c&&w.crisis_default)||w.default,opt=v=>Array.from({length:24},(_,h)=>`<option value="${h}"${h===v?' selected':''}>${hh(h)}</option>`).join('');
   const changed=!W||W.from!==cur.from||W.to!==cur.to;
   return `<div style="margin-top:10px"><b>${RT.when}</b><div class="row" style="gap:6px;align-items:center"><select class="i" id="${p}wf" style="width:auto">${opt(e.from)}</select>—<select class="i" id="${p}wt" style="width:auto">${opt(e.to)}</select>${e.from===e.to?`<span class="muted">${c?CT.allDay:RT.allDay(hh(e.from))}</span>`:''}</div>
-  <div class="muted">${(c?CT:RT).whenSub(hh(d.from),hh(d.to))}</div><div class="row" style="gap:6px;margin-top:6px">${W&&changed?`<button class="btn primary" data-act="${p}wsave">${RT.wSave}</button>`:''}${cur.custom?`<button class="btn secondary" data-act="${p}wdef">${RT.wDef}</button>`:''}</div></div>`}
+  ${!c&&e.from>=EVENING?`<div class="muted"><b>${RT.evening(hh(e.from))}</b></div>`:''}<div class="muted">${(c?CT:RT).whenSub(hh(d.from),hh(d.to))}</div><div class="row" style="gap:6px;margin-top:6px">${W&&changed?`<button class="btn primary" data-act="${p}wsave">${RT.wSave}</button>`:''}${cur.custom?`<button class="btn secondary" data-act="${p}wdef">${RT.wDef}</button>`:''}</div></div>`}
 const tgTab=()=>tab==='report'||tab==='help';
 const CV={at:0,busy:false,data:null};
 function loadCov(){CV.busy=true;api('GET','/admin/crisis-coverage').then(r=>{CV.data=r;CV.at=Date.now();CV.busy=false;if(tab==='help')render()}).catch(()=>{CV.busy=false;CV.at=Date.now()})}
