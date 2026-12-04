@@ -1,5 +1,5 @@
 // Режим установки на экранах (#108, ①б): app/terms.js (словарь expert поверх таблиц экранов), GET /api/edition,
-// слова ученика и автора курса в правилах тьютора. college — всё дословно как было.
+// слова участника и автора курса в правилах тьютора. college — всё дословно как было.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,12 +31,14 @@ function loadEd(): { Ed: Obj; doc: Obj } {
     return e;
   };
   const cls = new Set<string>();
+  const heads: Obj[] = [];
   const doc: Obj = {
     title: 'Мой колледж',
-    documentElement: { classList: { add: (c: string) => cls.add(c), contains: (c: string) => cls.has(c) } },
+    documentElement: { style: {}, classList: { add: (c: string) => cls.add(c), remove: (c: string) => cls.delete(c), contains: (c: string) => cls.has(c) } },
+    head: { appendChild: (n: Obj) => heads.push(n), nodes: heads },
     body: { appendChild: (n: Obj) => nodes.push(n) },
     createElement: el,
-    getElementById: (id: string) => nodes.find((n) => n.id === id) ?? null,
+    getElementById: (id: string) => [...nodes, ...heads].find((n) => n.id === id) ?? null,
     addEventListener: () => undefined,
     nodes,
   };
@@ -67,7 +69,7 @@ test('terms.js: expert — замены поверх, вложенные сли�
   Ed.apply('cab', T, 'ru', 'T');
   assert.equal(T.brand, 'Школа Анны');
   assert.equal(T.docTitle, 'Школа Анны — кабинет автора курса');
-  assert.deepEqual(T.tabs, { groups: 'Мои группы', roster: 'Ученики', aicheck: 'Проверка ИИ', progress: 'Прогресс', help: 'Обращения' });
+  assert.deepEqual(T.tabs, { groups: 'Мои группы', roster: 'Участники', aicheck: 'Проверка ИИ', progress: 'Прогресс', help: 'Обращения' });
   assert.equal(T.other, 'как было');
   T.brand = 'изменено';
   Ed.apply('cab', T, 'ru', 'T');
@@ -75,7 +77,7 @@ test('terms.js: expert — замены поверх, вложенные сли�
   const RT: Obj = { title: 'Отчёт по группе' };
   Ed.apply('cab', RT, 'kk', 'RT');
   assert.equal(RT.title, 'Ағын бойынша есеп');
-  assert.equal(RT.unresLine(3), '3 оқушы');
+  assert.equal(RT.unresLine(3), '3 қатысушы');
   const L: Obj = {};
   Ed.apply('learn', L, 'ru');
   assert.equal(L.week(2), 'Модуль 2');
@@ -105,17 +107,21 @@ test('terms.js: экран-заглушка — все виды на ru и kk, �
       assert.equal(g.id, 'ed-gate');
       assert.equal(g.h1.textContent, 'Школа Анны');
       assert.ok(g.p.textContent.length > 20, `${lang}/${kind}`);
+      // Остальное на странице скрыто от экранного диктора (ревью Эльвиры 63174, п. 4); стиль — один раз
+      assert.ok(doc.documentElement.classList.contains('ed-gated'));
+      assert.deepEqual(doc.head.nodes.map((n: Obj) => n.id), ['ed-gate-css']);
+      assert.match(doc.head.nodes[0].textContent, /html\.ed-gated body>\*:not\(#ed-gate\)\{display:none!important\}/);
     }
   }
 });
 
-test('terms.js: русское число — 1 ученик, 2 ученика, 5/11/12 учеников, 21 ученик', () => {
+test('terms.js: русское число — 1 участник, 2 участника, 5/11/12 участников, 21 участник', () => {
   const { Ed } = loadEd();
   Ed.set({ edition: 'expert', school_name: 'Школа' });
   const RT: Obj = {};
   Ed.apply('cab', RT, 'ru', 'RT');
   assert.deepEqual([1, 2, 4, 5, 11, 12, 14, 21, 22, 111].map((n) => RT.unresLine(n)), [
-    '1 ученик', '2 ученика', '4 ученика', '5 учеников', '11 учеников', '12 учеников', '14 учеников', '21 ученик', '22 ученика', '111 учеников',
+    '1 участник', '2 участника', '4 участника', '5 участников', '11 участников', '12 участников', '14 участников', '21 участник', '22 участника', '111 участников',
   ]);
 });
 
@@ -185,13 +191,13 @@ test('GET /api/edition: без входа и без базы; college по ум�
   });
 });
 
-test('pupilWords: college — дословно; expert — ученик и автор курса, падежи, не трогает другие слова', async () => {
+test('pupilWords: college — дословно; expert — участник и автор курса, падежи, не трогает другие слова', async () => {
   const s = 'Студент спросил. Ответь студенту, похвали студента, рядом со студентом, о студенте. Решение педагога; педагог помог. Педагог — так. Студентам и студентка — как есть.';
   await withEnv({ EDITION: undefined }, () => assert.equal(pupilWords(s), s));
   await withEnv({ EDITION: 'expert' }, () =>
     assert.equal(
       pupilWords(s),
-      'Ученик спросил. Ответь ученику, похвали ученика, рядом с учеником, о ученике. Решение автора курса; автор курса помог. Автор курса — так. Студентам и студентка — как есть.',
+      'Участник спросил. Ответь участнику, похвали участника, рядом с участником, о участнике. Решение автора курса; автор курса помог. Автор курса — так. Студентам и студентка — как есть.',
     ),
   );
 });
@@ -204,4 +210,14 @@ test('правила тьютора: в expert нет «студент» и «п
     }
   });
   await withEnv({ EDITION: undefined }, () => assert.match(rules('python', 'ru'), /студент/i));
+});
+
+test('roster-import.js: год рождения — у эксперта с 1920, в колледже с 1950 (как на сервере)', () => {
+  for (const [expert, birth] of [[false, null], [true, { year: 1940 }]] as const) {
+    const w: Obj = { Ed: { expert } };
+    vm.runInNewContext(app('roster-import.js'), { window: w, document: {}, console });
+    const [row] = w.RosterImport.parseText('Ахметова Роза 1940');
+    assert.equal(row.name, 'Ахметова Роза');
+    assert.equal(JSON.stringify(row.birth), JSON.stringify(birth)); // объект из vm — сравниваем по значению
+  }
 });

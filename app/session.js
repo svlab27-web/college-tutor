@@ -11,12 +11,19 @@
   // Режим установки (#108): из ответа /api/me; нет ответа или вне Telegram — из /api/edition (без входа)
   const Ed=window.Ed;
   // /api/edition — сразу, параллельно с /api/me: без базы отвечает быстрее, и прототип колледжа не мелькнёт в expert
-  const ED=Ed?fetch('/api/edition').then(r=>r.ok?r.json():null).then(info=>{Ed.set(info);return info}).catch(()=>null):Promise.resolve(null);
+  // Не дольше 4 с: завис — считаем college, как раньше (MeReady и таймеры показа не ждут его дольше; ревью Эльвиры 63174, п. 3)
+  const ctl=window.AbortController?new AbortController():null;if(ctl)setTimeout(()=>ctl.abort(),4000);
+  const ED=Ed?fetch('/api/edition',ctl?{signal:ctl.signal}:{}).then(r=>r.ok?r.json():null).then(info=>{Ed.set(info);return info}).catch(()=>null):Promise.resolve(null);
+  window.EdReady=ED; // role.js, learn.js: прежде чем показать прототип колледжа по таймеру — дождаться режима
   window.MeReady=!initData?Promise.resolve(null):
     fetch('/api/me',{headers:window.ApiHeaders()})
       .then(r=>r.ok?r.json():null)
       .catch(()=>null)
       .then(me=>me?(Ed&&Ed.set(me),me):ED.then(()=>null));
+  // Эксперт: /api/me молчит 12 с (база не отвечает) — заглушка «нет связи», как в кабинете автора (ревью Эльвиры 63174, п. 1).
+  // В college — как раньше: через 4 с прототип, ответ сервера подхватывается, когда придёт.
+  if(initData&&Ed){let answered=false;window.MeReady.then(()=>{answered=true});
+    setTimeout(()=>{if(!answered&&Ed.expert)Ed.gate('offline',lang)},12000)}
 
   let lang=null;try{lang=localStorage.getItem('my-college-lang')}catch(e){}
   if(lang!=='ru'&&lang!=='kk'){const u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;lang=u&&/^kk/i.test(u.language_code||'')?'kk':'ru'}
