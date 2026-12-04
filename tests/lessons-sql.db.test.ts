@@ -7,7 +7,7 @@ import { after, before, test } from 'node:test';
 import { closeDb, db } from '../api/_lib/db';
 import { loadContent } from '../scripts/lessons';
 import { syncSql, verifySql } from '../scripts/lessons-sql';
-import { syncLessons } from '../scripts/sync-lessons';
+import { RENAMED_HINT, syncLessons } from '../scripts/sync-lessons';
 
 const url = process.env.TEST_DATABASE_URL;
 const opts = { skip: url ? false : 'нет TEST_DATABASE_URL' };
@@ -59,4 +59,23 @@ test('SQL Editor: проверка называет испорченный ур�
     .catch((e: Error) => {
       if (e.message !== 'rollback') throw e;
     });
+});
+
+test('#102 SQL Editor: сменилось название предмета — «внимание» у его уроков, повтор — пусто', opts, async () => {
+  const sql = db();
+  await runScript(syncSql(CONTENT));
+  const conn = await db().reserve();
+  try {
+    await conn`update subjects set title = 'Старое название' where id = 'python'`;
+    const res = await conn.unsafe(syncSql(CONTENT));
+    const rows = res[res.length - 1] as unknown as { subject_id: string; внимание: string | null }[];
+    assert.ok(rows.some((r) => r.subject_id === 'python'));
+    for (const r of rows) assert.equal(r.внимание, r.subject_id === 'python' ? RENAMED_HINT : null, r.subject_id);
+    const again = await conn.unsafe(syncSql(CONTENT));
+    assert.ok((again[again.length - 1] as unknown as { внимание: string | null }[]).every((r) => r.внимание === null), 'повтор: названия совпадают');
+  } finally {
+    conn.release();
+  }
+  const [py] = await sql<{ title: string }[]>`select title from subjects where id = 'python'`;
+  assert.equal(py.title, 'Программирование на Python', 'название из файла вернулось');
 });

@@ -85,8 +85,15 @@ test('предметы из subjects.json: новый предмет и его �
     assert.deepEqual(r.subjects, [id]);
     assert.deepEqual(r.inserted, [`${id}/01-skidka-v-kafe`]);
     assert.deepEqual((await syncLessons(sql, [lesson], [subject])).subjects, [], 'повтор ничего не меняет');
+    assert.deepEqual(r.renamed, [], 'новый предмет — не переименование');
     const r2 = await syncLessons(sql, [lesson], [{ ...subject, title_kk: 'Ағылшын тілі' }]);
     assert.deepEqual(r2.subjects, [id]);
+    assert.deepEqual(r2.renamed, [`${id}: kk — → «Ағылшын тілі»`], '#102: kk-название появилось — правила ИИ у kk другие');
+    const r3 = await syncLessons(sql, [lesson], [{ ...subject, title_kk: 'Ағылшын тілі', position: 10 }]);
+    assert.deepEqual([r3.subjects, r3.renamed], [[id], []], 'сменился только порядок — правила ИИ прежние');
+    const r4 = await syncLessons(sql, [lesson], [{ ...subject, title: 'Английский язык (B1)', title_kk: 'Ағылшын тілі', position: 9 }]);
+    assert.deepEqual(r4.renamed, [`${id}: «Английский язык» → «Английский язык (B1)»`]);
+    await syncLessons(sql, [lesson], [{ ...subject, title_kk: 'Ағылшын тілі' }]);
     const [row] = await sql<{ title: string; title_kk: string; position: number }[]>`select title, title_kk, position from subjects where id = ${id}`;
     assert.deepEqual({ ...row }, { title: 'Английский язык', title_kk: 'Ағылшын тілі', position: 9 });
     // в content/subjects.json — те же названия, что были в коде тьютора: правила ИИ не изменились
