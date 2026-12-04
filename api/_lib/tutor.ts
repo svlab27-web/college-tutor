@@ -120,21 +120,22 @@ export interface DialogInput {
 }
 
 /**
- * Тексты видео урока (шаги answer_type video, #110) — тьютору как материал: вопросы после ролика — о нём.
- * Педагог пишет до 8000 знаков на ролик (lessons:check); всего в запрос — не больше VIDEO_TEXT_MAX: каждому ролику
- * поровну, чтобы второе видео не отрезалось целиком из-за первого.
+ * Текст видео тьютору (#110): текущего шага, а если шаг не видео — ближайшего видео перед ним; иначе ничего.
+ * Один ролик, а не все видео урока: текст уходит в каждый запрос (расход ИИ, ревью Эльвиры к #111).
+ * Педагог пишет до VIDEO_TEXT_MAX знаков на ролик (lessons:check, TRANSCRIPT_MAX) — здесь тот же предел, по символам.
  */
-export const VIDEO_TEXT_MAX = 12000;
-export function videoTexts(lesson: Obj): string {
+export const VIDEO_TEXT_MAX = 20000;
+export function videoText(lesson: Obj, stepId: string): string {
   const steps = (Array.isArray(lesson.steps) ? lesson.steps : []) as Obj[];
-  const videos = steps.filter((s) => isObj(s) && s.answer_type === 'video' && isObj(s.video) && str((s.video as Obj).transcript));
-  if (!videos.length) return '';
-  const each = Math.floor(VIDEO_TEXT_MAX / videos.length);
-  const parts = videos.map((s) => {
-    const t = Array.from(str((s.video as Obj).transcript)); // по символам: не режем пару суррогатов
-    return `Видео «${str(s.title)}»:\n${t.length > each ? `${t.slice(0, each).join('')}…` : t.join('')}`;
-  });
-  return `Текст видео урока (что говорит педагог в ролике):\n${parts.join('\n\n')}`;
+  const at = steps.findIndex((s) => isObj(s) && s.id === stepId);
+  const v = steps
+    .slice(0, at + 1)
+    .reverse()
+    .find((s) => isObj(s) && s.answer_type === 'video' && isObj(s.video) && str((s.video as Obj).transcript));
+  if (at < 0 || !v) return '';
+  const t = Array.from(str((v.video as Obj).transcript)); // по символам: не режем пару суррогатов
+  const text = t.length > VIDEO_TEXT_MAX ? `${t.slice(0, VIDEO_TEXT_MAX).join('')}…` : t.join('');
+  return `Текст видео «${str(v.title)}» (что говорит педагог в ролике):\n${text}`;
 }
 
 function optionsText(step: Step): string {
@@ -213,7 +214,7 @@ export function buildMessages(d: DialogInput): { role: 'system' | 'user' | 'assi
     `Урок: «${str(d.lesson.title)}». Навык: ${str(d.lesson.skill)}.`,
     str(d.lesson.story) && `Сюжет урока: ${str(d.lesson.story)}`,
     str(d.lesson.material) && `Материал урока:\n${str(d.lesson.material)}`,
-    videoTexts(d.lesson),
+    videoText(d.lesson, d.step.id),
     terms.length ? `Термины урока (определения педагога):\n${terms.map((t) => `- ${t.term}: ${t.definition}`).join('\n')}` : '',
   ];
   if (d.mode === 'term' && d.step.independent) {

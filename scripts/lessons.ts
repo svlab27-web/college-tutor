@@ -45,7 +45,7 @@ const STATUSES = ['draft', 'review', 'approved'];
 const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code', 'video'];
 const FREE_TYPES = ['number', 'formula', 'text', 'code'];
 const SLUG = /^[0-9]{2}-[a-z0-9-]+$/;
-export const TRANSCRIPT_MAX = 8000; // текст видео уходит в правила ИИ-тьютора вместе с материалом урока
+export const TRANSCRIPT_MAX = 20000; // текст видео уходит тьютору (api/_lib/tutor.ts, videoText — тот же предел); МК на 16 минут — больше 8000
 const VIDEO_KEYS = ['url', 'minutes', 'transcript'];
 // У шага «видео» ответа нет: студент отмечает «посмотрел». Всё, что относится к проверке ответа, — ошибка.
 const NOT_FOR_VIDEO = ['options', 'expected', 'variants', 'number_part', 'common_mistakes', 'free_input', 'lab', 'tests', 'checks', 'starter_code', 'solution'];

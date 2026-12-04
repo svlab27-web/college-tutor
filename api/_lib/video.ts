@@ -4,7 +4,7 @@
 // «Смотреть видео ↗» (откроется в браузере телефона). Кнопка есть и под плеером: Google Диск на части Android
 // играет звук без картинки, а не каждая площадка разрешает встраивание.
 
-export type VideoKind = 'youtube' | 'drive' | 'kinescope' | 'vimeo' | 'file' | 'link';
+export type VideoKind = 'youtube' | 'drive' | 'kinescope' | 'vimeo' | 'xl' | 'file' | 'link';
 export interface VideoEmbed {
   kind: VideoKind;
   src: string | null; // адрес плеера (iframe) или файла (<video>); у link — null
@@ -15,6 +15,7 @@ const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 const DRIVE_ID = /^[A-Za-z0-9_-]{10,100}$/;
 const KINESCOPE_ID = /^[A-Za-z0-9_-]{4,60}$/;
 const VIMEO_ID = /^\d{5,12}$/;
+const XL_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const FILE = /\.(mp4|webm|m4v)$/i;
 const TOKEN = /^[A-Za-z0-9_-]{1,64}$/; // ключ закрытой ссылки: Vimeo h=, Диск resourcekey=
 const tok = (v: string | null | undefined) => (v && TOKEN.test(v) ? v : null);
@@ -76,6 +77,11 @@ export function videoEmbed(raw: unknown): VideoEmbed {
     const id = host === 'vimeo.com' ? path[0] : path[0] === 'video' ? path[1] : null;
     const h = tok(host === 'vimeo.com' ? path[1] : u.searchParams.get('h')) ?? tok(u.searchParams.get('h'));
     if (id && VIMEO_ID.test(id)) return { kind: 'vimeo', src: `https://player.vimeo.com/video/${id}${h ? `?h=${h}` : ''}` };
+  }
+  // Аксель: адрес плеера v.xlsite.ai/v/ID (Контент → Видео → «Встроить видео»). Открывается без входа только при
+  // «Доступно везде», иначе — «Access Denied». Страницы курса и app.xlcrm.ai — кнопкой (ниже, kind link).
+  if (host === 'v.xlsite.ai' && path.length === 2 && path[0] === 'v' && XL_ID.test(path[1])) {
+    return { kind: 'xl', src: `https://v.xlsite.ai/v/${path[1]}` };
   }
   if (FILE.test(u.pathname)) return { kind: 'file', src: u.href };
   return { kind: 'link', src: null };

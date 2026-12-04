@@ -213,6 +213,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
 
   // Перерисовка шага с видео не должна перезапускать ролик (вопрос тьютору, «Что значит», отметка «посмотрел»):
   // оставляем живой плеер на месте и заменяем всё вокруг него — iframe, вынутый из страницы, загрузился бы заново.
+  // У предков [data-vbox] (.lv-video, section.card) переносим все атрибуты нового дерева, не только class.
   function keepPlayer(html){
     const old=root.querySelector('[data-vbox]');if(!old)return false;
     const tpl=document.createElement('template');tpl.innerHTML=html;
@@ -225,7 +226,9 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
       while(o.previousSibling)o.previousSibling.remove();while(o.nextSibling)o.nextSibling.remove();
       while(n.previousSibling)op.insertBefore(n.previousSibling,op.firstChild);while(n.nextSibling)op.appendChild(n.nextSibling);
       if(op===root)return true;
-      op.className=np.className;o=op;n=np;
+      for(const a of [...op.attributes])if(!np.hasAttribute(a.name))op.removeAttribute(a.name);
+      for(const a of [...np.attributes])if(op.getAttribute(a.name)!==a.value)op.setAttribute(a.name,a.value);
+      o=op;n=np;
     }
   }
   function videoHtml(s){

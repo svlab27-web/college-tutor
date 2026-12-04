@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { BadAnswer, checkAnswer, publicStep, type Step } from '../api/_lib/lessons';
-import { buildMessages, VIDEO_TEXT_MAX, videoTexts } from '../api/_lib/tutor';
+import { buildMessages, VIDEO_TEXT_MAX, videoText } from '../api/_lib/tutor';
 import { videoEmbed } from '../api/_lib/video';
 import { structureDiff, structureOf, validateLesson, type Obj } from '../scripts/lessons';
 
@@ -49,6 +49,12 @@ test('ссылка → плеер: YouTube, Google Диск, Kinescope, Vimeo, �
   assert.equal(videoEmbed('https://vimeo.com/123456789/a"b').src, 'https://player.vimeo.com/video/123456789');
   assert.equal(videoEmbed('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQ/view?resourcekey=0-xYz').src, `${drive}?resourcekey=0-xYz`);
   assert.equal(videoEmbed('https://drive.google.com/file/u/0/d/1AbCdEfGhIjKlMnOpQ/view').src, drive);
+  // Аксель: адрес плеера — плеер; страница курса и app.xlcrm.ai — кнопкой
+  assert.deepEqual(videoEmbed('https://v.xlsite.ai/v/AbC_12-x'), { kind: 'xl', src: 'https://v.xlsite.ai/v/AbC_12-x' });
+  assert.deepEqual(videoEmbed('https://v.xlsite.ai/v/AbC?autoplay=1'), { kind: 'xl', src: 'https://v.xlsite.ai/v/AbC' });
+  for (const u of ['https://app.xlcrm.ai/video/AbC', 'https://v.xlsite.ai/v/AbC/extra', 'https://v.xlsite.ai/x/AbC', `https://v.xlsite.ai/v/${'a'.repeat(41)}`, 'https://xlsite.ai/v/AbC']) {
+    assert.equal(videoEmbed(u).kind, 'link', u);
+  }
   // хитрые хосты — не YouTube
   assert.equal(videoEmbed('https://youtube.com.evil.kz/watch?v=dQw4w9WgXcQ').kind, 'link');
   assert.equal(videoEmbed('https://notyoutube.com/watch?v=dQw4w9WgXcQ').kind, 'link');
@@ -82,7 +88,7 @@ test('lessons:check — ошибки шага «видео»', () => {
   assert.match(errs(video({ video: { url: 'https://youtu.be/x', transcript: 't', minutes: 0 } })), /video\.minutes/);
   assert.match(errs(video({ video: { url: 'https://youtu.be/x', transcript: 't', minutes: 2.5 } })), /video\.minutes/);
   assert.match(errs(video({ video: { url: 'https://youtu.be/x' } })), /video\.transcript: текст видео/);
-  assert.match(errs(video({ video: { url: 'https://youtu.be/x', transcript: 'я'.repeat(8001) } })), /не длиннее 8000/);
+  assert.match(errs(video({ video: { url: 'https://youtu.be/x', transcript: 'я'.repeat(20001) } })), /не длиннее 20000/);
   assert.match(errs(video({ video: { url: 'https://youtu.be/x', transcript: 't', poster: 'p' } })), /лишние поля poster/);
   assert.match(errs(video({ independent: true })), /видео не бывает самостоятельной/);
   assert.match(errs(video({ hints: ['смотри внимательно'] })), /у видео подсказок нет/);
@@ -127,18 +133,23 @@ test('отметка «посмотрел»: { watched: true } — засчит�
   }
 });
 
-test('тьютор: текст видео урока — в материале; длинный обрезан; без видео — ничего', () => {
-  const lesson = { title: 'Цена', skill: 'Ценообразование', story: 'Эксперт выбирает цену.', steps: [video(), { id: 'q', title: 'Вопрос', prompt: 'Какую цену назвали?', answer_type: 'text', hints: [] }] };
-  const q = (lesson.steps as Obj[])[1] as Step;
-  const sys = buildMessages({ lang: 'ru', subject: 'Маркетинг', lesson, step: q, mode: 'chat', question: 'что говорили в видео?', history: [] })[1].content;
-  assert.match(sys, /Текст видео урока \(что говорит педагог в ролике\):\nВидео «Мастер-класс»:\nСегодня разберём, как назначить цену\./);
-  assert.equal(videoTexts({ steps: [] }), '');
-  const long = videoTexts({ steps: [video({ video: { url: 'https://youtu.be/x', transcript: 'а'.repeat(8000) } }), video({ id: 'v2', video: { url: 'https://youtu.be/x', transcript: 'б'.repeat(8000) } })] });
-  assert.ok(long.length < VIDEO_TEXT_MAX + 200, String(long.length));
+test('тьютор: текст одного видео — своего шага или ближайшего перед ним; длинный обрезан; без видео — ничего', () => {
+  const q = (id: string): Obj => ({ id, title: 'Вопрос', prompt: 'Какую цену назвали?', answer_type: 'text', hints: [] });
+  const v2 = video({ id: 'v2', title: 'Второй ролик', video: { url: 'https://youtu.be/x', transcript: 'Второе видео: скидки.' } });
+  const lesson = { title: 'Цена', skill: 'Ценообразование', story: 'Эксперт выбирает цену.', steps: [q('q0'), video(), q('q1'), v2, q('q2')] };
+  const sys = (id: string) =>
+    buildMessages({ lang: 'ru', subject: 'Маркетинг', lesson, step: (lesson.steps as Obj[]).find((s) => s.id === id) as Step, mode: 'chat', question: 'что говорили в видео?', history: [] })[1].content;
+  // после первого видео — его текст, второго нет
+  assert.match(sys('q1'), /Текст видео «Мастер-класс» \(что говорит педагог в ролике\):\nСегодня разберём, как назначить цену\./);
+  assert.ok(!sys('q1').includes('Второе видео'));
+  // после второго — только второе (расход ИИ: один ролик на запрос)
+  assert.ok(sys('q2').includes('Второе видео: скидки.') && !sys('q2').includes('Сегодня разберём'));
+  // на самом шаге «видео» — его текст; до первого видео — ничего
+  assert.ok(sys('v2').includes('Второе видео') && !sys('v2').includes('Сегодня разберём'));
+  assert.ok(!sys('q0').includes('Текст видео'));
+  assert.equal(videoText({ steps: [] }, 'x'), '');
+  assert.equal(videoText(lesson, 'нет-такого'), '');
+  const long = videoText({ steps: [video({ video: { url: 'https://youtu.be/x', transcript: '😀'.repeat(VIDEO_TEXT_MAX + 5) } })] }, 'v1');
   assert.ok(long.endsWith('…'));
-  // каждому ролику поровну: второе видео не отрезано из-за первого
-  assert.ok(long.includes('б'.repeat(100)), 'второе видео есть');
-  // на самом шаге «видео» тьютор тоже видит текст
-  const own = buildMessages({ lang: 'ru', subject: 'Маркетинг', lesson, step: video() as Step, mode: 'chat', question: 'о чём видео?', history: [] })[1].content;
-  assert.match(own, /Сегодня разберём/);
+  assert.equal(Array.from(long.split('\n')[1]).length, VIDEO_TEXT_MAX + 1); // по символам, пара суррогатов не разрезана
 });
