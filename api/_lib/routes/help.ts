@@ -4,7 +4,7 @@
 
 import { db } from '../db';
 import { HttpError, json } from '../http';
-import { CONSENT_DOC_VERSION, profileStatus, todayInKazakhstan } from '../profile';
+import { consentVersion, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
 import { consentFlags, requireUser } from '../users';
 
@@ -28,7 +28,7 @@ export async function postHelp(req: Request): Promise<Response> {
   // Свободный текст — это тоже данные студента: пока нет согласия (а у младше 18 —
   // согласия родителя), принимаем только «ошибку в ФИО» — её нужно исправить до согласия
   if (kind === 'help') {
-    const flags = await consentFlags(sql, user.id, CONSENT_DOC_VERSION);
+    const flags = await consentFlags(sql, user.id, consentVersion());
     const status = profileStatus({
       fullName: user.full_name,
       birth: { date: user.birth_date, year: user.birth_year },

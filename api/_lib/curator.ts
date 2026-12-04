@@ -7,6 +7,7 @@
 
 import { randomInt } from 'node:crypto';
 import type postgres from 'postgres';
+import { isExpert } from './edition';
 import { HttpError } from './http';
 
 export { UUID } from './staff';
@@ -51,6 +52,11 @@ export interface RosterFields {
 
 const NAME = /^[\p{L}][\p{L}\p{M}' .-]{1,118}[\p{L}.]$/u;
 
+// Год рождения: в колледже — с 1950 (студенты и взрослые на курсах); у эксперта покупатели бывают и старше
+// (ревью Эльвиры 63174) — с 1920. Верх — 2020 у обоих (check в базе: 002, 004, расширены в 014).
+export const birthMinYear = () => (isExpert() ? 1920 : 1950);
+export const birthRangeText = () => `с ${birthMinYear()} по 2020`;
+
 export function rosterFields(body: Record<string, unknown>, required: boolean): RosterFields {
   const out: RosterFields = {};
   if ('full_name' in body || required) {
@@ -63,15 +69,15 @@ export function rosterFields(body: Record<string, unknown>, required: boolean): 
   if ('birth_date' in body && body.birth_date !== null && body.birth_date !== '') {
     const d = typeof body.birth_date === 'string' ? body.birth_date : '';
     const parsed = /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00Z`) : null;
-    if (!parsed || isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== d || d < '1950-01-01' || d > '2020-12-31') {
-      throw new HttpError(400, 'bad_birth_date', 'Дата рождения: ГГГГ-ММ-ДД, с 1950 по 2020 год.');
+    if (!parsed || isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== d || d < `${birthMinYear()}-01-01` || d > '2020-12-31') {
+      throw new HttpError(400, 'bad_birth_date', `Дата рождения: ГГГГ-ММ-ДД, ${birthRangeText()} год.`);
     }
     out.birth_date = d;
     out.birth_year = Number(d.slice(0, 4));
   } else if ('birth_year' in body) {
     const y = Number(body.birth_year);
-    if (!Number.isInteger(y) || y < 1950 || y > 2020) {
-      throw new HttpError(400, 'bad_birth_year', 'Год рождения: с 1950 по 2020.');
+    if (!Number.isInteger(y) || y < birthMinYear() || y > 2020) {
+      throw new HttpError(400, 'bad_birth_year', `Год рождения: ${birthRangeText()}.`);
     }
     out.birth_year = y;
     out.birth_date = null;

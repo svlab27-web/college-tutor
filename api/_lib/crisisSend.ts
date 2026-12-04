@@ -13,6 +13,7 @@
 // в лог: это мера безопасности, ошибка в выключателе не должна её молча выключать (у отчёта — наоборот).
 
 import type postgres from 'postgres';
+import { isExpert } from './edition';
 import { env } from './env';
 import { tutorMode } from './tutorAccess';
 import { DEFAULT_CRISIS_WINDOW, inWindow, kzHour, windowOf } from './notifyWindow';
@@ -309,7 +310,7 @@ async function deliver(
      where m.id in ${sql(locked.map((r) => r.message_id))}
      group by s.id, s.full_name
      order by min(m.created_at), s.id`;
-  const lang: Lang = u.lang === 'kk' ? 'kk' : 'ru';
+  const lang: Lang = u.lang === 'kk' && !isExpert() ? 'kk' : 'ru'; // Эксперт — только русский (решение Светланы 04.12)
   const { text, used } = formatCrisis(items, lang);
   const included = new Set(items.slice(0, used).map((x) => x.student_id));
   const ids = locked.filter((r) => included.has(r.student_id)).map((r) => r.id);

@@ -4,7 +4,7 @@
 
 import type postgres from 'postgres';
 import { checkAnswer, parseNumbers, stepsOf, textExpected, textMistake, type Step } from './lessons';
-import { CONSENT_DOC_VERSION, kzDate, profileStatus } from './profile';
+import { consentVersion, kzDate, profileStatus } from './profile';
 
 type Sql = postgres.Sql | postgres.TransactionSql;
 type Obj = Record<string, unknown>;
@@ -317,7 +317,7 @@ export async function buildReport(
   >`
     select u.id, u.full_name, u.birth_date::text, u.birth_year,
            exists (select 1 from consents c where c.user_id = u.id and c.kind = 'personal_data'
-                     and c.doc_version = ${CONSENT_DOC_VERSION} and c.revoked_at is null) as consent,
+                     and c.doc_version = ${consentVersion()} and c.revoked_at is null) as consent,
            exists (select 1 from consents c where c.user_id = u.id and c.kind = 'parental' and c.revoked_at is null) as parental
       from group_members m join users u on u.id = m.user_id and u.role = 'student'
      where m.group_id = ${groupId} and m.role = 'student'

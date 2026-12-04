@@ -9,7 +9,14 @@
 // Есть дата рождения — 18 лет наступает в день рождения (по времени Казахстана).
 // Только год — год, в котором исполняется 18, считаем несовершеннолетним: безопаснее.
 
-export const CONSENT_DOC_VERSION = 'draft-2026-10'; // docs/consent-draft.md, app/consent.js
+import { isExpert } from './edition';
+export const CONSENT_DOC_VERSION = 'draft-2026-10'; // docs/consent-draft.md, app/consent.js — текст колледжа
+// Режим «эксперт» (#108): свой текст (шаблон, утверждается на шаге ③) — своя версия, чтобы по записи согласия было
+// видно, какой текст человек принял. Экран берёт версию из /api/me (consent_version).
+export const EXPERT_CONSENT_VERSION = 'expert-draft-2026-12';
+export function consentVersion(): string {
+  return isExpert() ? EXPERT_CONSENT_VERSION : CONSENT_DOC_VERSION;
+}
 
 export type Need = 'roster' | 'consent' | 'parental_consent';
 

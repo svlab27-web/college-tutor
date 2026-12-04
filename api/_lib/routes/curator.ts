@@ -20,10 +20,10 @@
 import { db } from '../db';
 import { HttpError, json } from '../http';
 import { issueInvite, rosterFields, UUID } from '../curator';
-import { CONSENT_DOC_VERSION, profileStatus, todayInKazakhstan } from '../profile';
+import { consentVersion, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
 import { groupAccessSql, requireGroup, requireStaff, requireStudent, staffGroups } from '../staff';
-import { editionInfo } from '../edition';
+import { editionInfo, isExpert } from '../edition';
 
 const NAME_ERROR_PREFIX = 'Ошибка в ФИО:'; // так help.ts записывает «сообщить об ошибке»
 
@@ -47,6 +47,8 @@ interface StudentRow {
   invite_expired: boolean;
   name_errors: number;
   open_help: number;
+  access_until: string | null;
+  by_course_link: boolean;
 }
 
 function studentOut(s: StudentRow, today: string) {
@@ -73,6 +75,8 @@ function studentOut(s: StudentRow, today: string) {
     can_save_progress: status.canSaveProgress,
     name_errors: s.name_errors,
     open_help: s.open_help,
+    access_until: s.access_until ? new Date(s.access_until).toISOString() : null, // #108 ②: «доступ до» (null — бессрочно)
+    by_course_link: s.by_course_link, // вошёл по ссылке курса и сам заполнил анкету
   };
 }
 
@@ -82,14 +86,16 @@ async function loadStudents(groupId: string, onlyId?: string) {
     select u.id, u.full_name, u.birth_year, u.birth_date::text,
            (u.telegram_user_id is not null) as linked,
            exists (select 1 from consents c where c.user_id = u.id and c.kind = 'personal_data'
-                     and c.doc_version = ${CONSENT_DOC_VERSION} and c.revoked_at is null) as has_consent,
+                     and c.doc_version = ${consentVersion()} and c.revoked_at is null) as has_consent,
            pc.document_ref as parental_document, pc.granted_at as parental_at,
            inv.token as invite_token, inv.expires_at as invite_expires_at,
            coalesce(inv.expires_at <= now(), false) as invite_expired,
            (select count(*)::int from help_requests h
              where h.user_id = u.id and h.status = 'new' and h.text like ${NAME_ERROR_PREFIX + '%'}) as name_errors,
            (select count(*)::int from help_requests h
-             where h.user_id = u.id and h.status = 'new' and h.text not like ${NAME_ERROR_PREFIX + '%'}) as open_help
+             where h.user_id = u.id and h.status = 'new' and h.text not like ${NAME_ERROR_PREFIX + '%'}) as open_help,
+           -- Колонки 014 читаем только у эксперта: колледж не зависит от порядка выкладки кода и 014 (ревью Эльвиры 63182)
+           ${isExpert() ? sql`m.access_until, (m.course_link is not null) as by_course_link` : sql`null::timestamptz as access_until, false as by_course_link`}
       from group_members m
       join users u on u.id = m.user_id and u.role = 'student'
       left join lateral (
@@ -303,7 +309,7 @@ export async function postCuratorParental(req: Request): Promise<Response> {
     // Сканы не храним — только где лежит бумага (005); Telegram студента здесь не нужен
     await tx`
       insert into consents (user_id, kind, doc_version, granted_via, parent_name, document_ref, recorded_by)
-      values (${id}, 'parental', ${CONSENT_DOC_VERSION}, ${source}, ${parentName}, ${documentRef}, ${staff.id})`;
+      values (${id}, 'parental', ${consentVersion()}, ${source}, ${parentName}, ${documentRef}, ${staff.id})`;
   }).catch((e) => {
     // Уникальный индекс на действующее согласие родителя (006) — тоже «уже отмечено»
     if ((e as { code?: string }).code === '23505') throw new HttpError(409, 'parental_exists', 'Согласие родителя уже отмечено.');

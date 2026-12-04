@@ -2,6 +2,7 @@
 // ответ уходит прямо в ответе на вебхук (Telegram это разрешает), поэтому токен бота тут не нужен.
 // https://core.telegram.org/bots/api#making-requests-when-getting-updates
 
+import { isCourseToken } from './courseLinks';
 import { isInviteToken } from './invites';
 import { brandQuoted, say } from './terms';
 
@@ -43,7 +44,8 @@ export function handleUpdate(update: unknown, cfg: BotConfig): BotReply | null {
   const [command, payload] = message.text.trim().split(/\s+/, 2);
   const name = command.split('@')[0].toLowerCase();
 
-  if (name === '/start' && isInviteToken(payload)) {
+  // Личная ссылка (i_) или ссылка курса (c_, режим «эксперт» — #108 ②): кнопка открывает приложение с тем же кодом
+  if (name === '/start' && (isInviteToken(payload) || isCourseToken(payload))) {
     // Код передаём через startapp — тогда он придёт в initData подписанным
     return reply(chatId, say('botJoin'), {
       text: openText(),

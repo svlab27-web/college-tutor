@@ -9,7 +9,7 @@ import { db } from '../db';
 import { groupSubjects } from '../groupSubjects';
 import { json } from '../http';
 import { stepsOf } from '../lessons';
-import { CONSENT_DOC_VERSION, profileStatus, todayInKazakhstan } from '../profile';
+import { consentVersion, profileStatus, todayInKazakhstan } from '../profile';
 import { requireIdentity } from '../session';
 import { requireGroup, requireStaff, staffGroups } from '../staff';
 
@@ -45,7 +45,7 @@ export async function getCuratorProgress(req: Request): Promise<Response> {
   >`
     select u.id, u.full_name, u.birth_date::text, u.birth_year,
            exists (select 1 from consents c where c.user_id = u.id and c.kind = 'personal_data'
-                     and c.doc_version = ${CONSENT_DOC_VERSION} and c.revoked_at is null) as consent,
+                     and c.doc_version = ${consentVersion()} and c.revoked_at is null) as consent,
            exists (select 1 from consents c where c.user_id = u.id and c.kind = 'parental'
                      and c.revoked_at is null) as parental
       from group_members m join users u on u.id = m.user_id and u.role = 'student'
