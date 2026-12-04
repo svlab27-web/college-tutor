@@ -741,7 +741,8 @@ function webButtons(){
   who.insertBefore(b,who.firstChild);
 }
 // Заглушка вместо кабинета: демо колледжа под ней не оставляем (его прочла бы программа чтения с экрана)
-function edGate(kind,note){document.getElementById('tabs').innerHTML='';document.getElementById('view').innerHTML='';window.Ed.gate(kind,lang,note);edShow()}
+// Ответ сервера пришёл после «нет связи» (12 с) — заменить её точной причиной; «нет связи» другую причину не перекрывает (ревью Эльвиры 63190, п. 3)
+function edGate(kind,note){document.getElementById('tabs').innerHTML='';document.getElementById('view').innerHTML='';if(kind!=='offline')window.Ed.ungate();window.Ed.gate(kind,lang,note);edShow()}
 const Ed=window.Ed;
 if(!Ed)edShow();
 else{
