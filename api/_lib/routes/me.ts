@@ -1,5 +1,6 @@
 // GET /api/me  — кто я, мои группы, что ещё нужно; по start_param — вход по личной ссылке
 // POST /api/me — язык интерфейса. ФИО и год рождения вносит куратор (решение 14.10.2026).
+// POST /api/join — режим «эксперт» (#108 ②): анкета ученика по ссылке курса — ФИО, год рождения, согласие.
 
 import type { TelegramIdentity } from '../auth';
 import { db } from '../db';
@@ -11,6 +12,8 @@ import { findStaff, staffGroups } from '../staff';
 import { consentFlags, findUser, requireUser, userGroups, type UserRow } from '../users';
 import { say } from '../terms';
 import { editionInfo } from '../edition';
+import { accessEnded, isCourseToken, joinCourseAsUser, previewCourse, registerByCourse, requireExpert } from '../courseLinks';
+import { rosterFields } from '../curator';
 
 async function profile(user: UserRow, identity: TelegramIdentity, join: JoinResult | null) {
   const sql = db();
@@ -49,6 +52,7 @@ async function profile(user: UserRow, identity: TelegramIdentity, join: JoinResu
     needs: status.needs,
     minor: status.minor,
     can_save_progress: status.canSaveProgress,
+    access_ended: user.role === 'student' ? await accessEnded(sql, user.id) : false, // #108 ②: «доступ до» прошёл во всех потоках
     consent_version: CONSENT_DOC_VERSION,
     ...editionInfo(), // #108: режим установки и название — для экранов
   };
@@ -56,10 +60,14 @@ async function profile(user: UserRow, identity: TelegramIdentity, join: JoinResu
 
 export async function getMe(req: Request): Promise<Response> {
   const identity = requireIdentity(req);
-  const join = isInviteToken(identity.startParam)
+  let join = isInviteToken(identity.startParam)
     ? await bindInvite(db(), identity.telegramUserId, identity.startParam)
     : null;
   const user = await findUser(db(), identity.telegramUserId);
+  // Ссылка курса (expert): новый Telegram — только смотрим (анкета — POST /api/join); ученик в базе — сразу в поток
+  if (isCourseToken(identity.startParam)) {
+    join = user ? await joinCourseAsUser(db(), user, identity.startParam) : await previewCourse(db(), identity.startParam);
+  }
   if (!user) {
     // Без личной ссылки — демо: в базу ничего не пишем
     return json(200, {
@@ -92,4 +100,38 @@ export async function postMe(req: Request): Promise<Response> {
     update users set ui_language = ${uiLanguage} where id = ${user.id}
     returning id, role, full_name, full_name_source, birth_year, birth_date::text, ui_language`;
   return json(200, await profile(updated, identity, null));
+}
+
+// Отказ по ссылке курса — текст для экрана (только expert, поэтому без словаря режимов)
+const JOIN_REFUSED: Record<string, string> = {
+  invalid: 'Ссылка на курс не найдена. Попросите у автора курса новую.',
+  revoked: 'Эта ссылка на курс больше не действует. Попросите у автора курса новую.',
+  full: 'По этой ссылке уже вошло столько учеников, сколько разрешил автор. Попросите у автора курса новую ссылку.',
+  already_registered: 'Ваш Telegram уже зарегистрирован. Откройте приложение ещё раз.',
+};
+
+export async function postJoin(req: Request): Promise<Response> {
+  requireExpert();
+  const identity = requireIdentity(req);
+  // Ссылка — из подписанного initData (start_param), а не из тела запроса: анкету принимаем только у открывшего ссылку
+  const token = identity.startParam;
+  if (!isCourseToken(token)) throw new HttpError(400, 'no_course_link', 'Откройте ссылку на курс, которую прислал автор.');
+  const body = await readJson(req);
+  if (body.doc_version !== CONSENT_DOC_VERSION) {
+    throw new HttpError(409, 'consent_outdated', 'Текст согласия обновился. Прочитайте его ещё раз.');
+  }
+  if (body.consent !== true) throw new HttpError(400, 'consent_required', 'Без согласия на обработку данных записаться нельзя.');
+  const f = rosterFields({ full_name: body.full_name, birth_year: body.birth_year }, true);
+  if (f.birth_year === undefined) throw new HttpError(400, 'bad_birth_year', 'Год рождения: с 1950 по 2020.');
+  const sql = db();
+  const r = await registerByCourse(sql, token, {
+    telegramUserId: identity.telegramUserId,
+    fullName: f.full_name!,
+    birthYear: f.birth_year,
+    language: cleanLanguage(body.ui_language) ?? cleanLanguage(identity.languageCode),
+    consentVersion: CONSENT_DOC_VERSION,
+  });
+  if (!r.userId) throw new HttpError(409, r.join.status, JOIN_REFUSED[r.join.status] ?? JOIN_REFUSED.invalid);
+  const user = await findUser(sql, identity.telegramUserId);
+  return json(200, await profile(user!, identity, r.join));
 }

@@ -11,6 +11,7 @@
 
 import type postgres from 'postgres';
 import { db } from '../db';
+import { accessEnded } from '../courseLinks';
 import { studentSubjects } from '../groupSubjects';
 import { HttpError, json } from '../http';
 import {
@@ -33,6 +34,7 @@ import { HIDDEN_TEXT, typedPii } from '../pii';
 import { loadPiiDict } from '../piiDict';
 import { CONSENT_DOC_VERSION, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
+import { say } from '../terms';
 import { tutorAllowed } from '../tutorAccess';
 import { consentFlags, findUser, type UserRow } from '../users';
 
@@ -66,6 +68,8 @@ export async function viewer(sql: Sql, req: Request): Promise<Viewer> {
     }).canSaveProgress;
   }
   const staff = user?.role === 'teacher' || user?.role === 'admin';
+  // #108 ②: «доступ до» прошёл во всех потоках — уроки, ответы и тьютор закрыты, прогресс остаётся в базе
+  if (user && !staff && (await accessEnded(sql, user.id))) throw new HttpError(403, 'access_ended', say('accessEnded'));
   return { telegramUserId: identity.telegramUserId, user, staff, canSave };
 }
 

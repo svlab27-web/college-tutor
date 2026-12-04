@@ -34,10 +34,11 @@ import {
   postCuratorStudentsBulk,
   postCuratorUnlink,
 } from './routes/curator';
+import { deleteCourseLink, getCourseLink, patchStudentAccess, postCourseLink } from './routes/courseLink';
 import { health } from './routes/health';
 import { postHelp } from './routes/help';
 import { getLesson, getLessons, postAnswer } from './routes/lessons';
-import { getMe, postMe } from './routes/me';
+import { getMe, postJoin, postMe } from './routes/me';
 import { getCuratorProgress } from './routes/progress';
 import { getTeacherReport, getTeacherTelegram, postTeacherNotify, postTeacherTelegram } from './routes/report';
 import { postTutor } from './routes/tutor';
@@ -48,12 +49,14 @@ type Handler = (req: Request) => Promise<Response>;
 const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/health': { GET: health },
   '/api/me': { GET: getMe, POST: postMe },
+  '/api/join': { POST: postJoin },
   '/api/consent': { POST: postConsent },
   '/api/help': { POST: postHelp },
   '/api/bot': { POST: postBot },
   '/api/curator/groups': { GET: getCuratorGroups },
   '/api/curator/students': { GET: getCuratorStudents, POST: postCuratorStudent },
   '/api/curator/students/bulk': { POST: postCuratorStudentsBulk },
+  '/api/curator/course-link': { GET: getCourseLink, POST: postCourseLink, DELETE: deleteCourseLink },
   '/api/curator/progress': { GET: getCuratorProgress },
   '/api/teacher/report': { GET: getTeacherReport },
   '/api/teacher/telegram': { GET: getTeacherTelegram, POST: postTeacherTelegram },
@@ -76,6 +79,7 @@ const patterns: { re: RegExp; methods: Partial<Record<string, Handler>> }[] = [
   { re: /^\/api\/curator\/students\/[^/]+\/invite$/, methods: { POST: postCuratorInvite } },
   { re: /^\/api\/curator\/students\/[^/]+\/parental$/, methods: { POST: postCuratorParental, DELETE: deleteCuratorParental } },
   { re: /^\/api\/curator\/students\/[^/]+\/unlink$/, methods: { POST: postCuratorUnlink } },
+  { re: /^\/api\/curator\/students\/[^/]+\/access$/, methods: { PATCH: patchStudentAccess } },
   { re: /^\/api\/curator\/help\/[^/]+$/, methods: { PATCH: patchCuratorHelp } },
   { re: /^\/api\/admin\/staff\/[^/]+$/, methods: { PATCH: patchAdminStaff } },
   { re: /^\/api\/admin\/staff\/[^/]+\/assignments$/, methods: { POST: postAdminAssignment } },

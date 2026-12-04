@@ -47,6 +47,8 @@ interface StudentRow {
   invite_expired: boolean;
   name_errors: number;
   open_help: number;
+  access_until: string | null;
+  by_course_link: boolean;
 }
 
 function studentOut(s: StudentRow, today: string) {
@@ -73,6 +75,8 @@ function studentOut(s: StudentRow, today: string) {
     can_save_progress: status.canSaveProgress,
     name_errors: s.name_errors,
     open_help: s.open_help,
+    access_until: s.access_until ? new Date(s.access_until).toISOString() : null, // #108 ②: «доступ до» (null — бессрочно)
+    by_course_link: s.by_course_link, // вошёл по ссылке курса и сам заполнил анкету
   };
 }
 
@@ -89,7 +93,8 @@ async function loadStudents(groupId: string, onlyId?: string) {
            (select count(*)::int from help_requests h
              where h.user_id = u.id and h.status = 'new' and h.text like ${NAME_ERROR_PREFIX + '%'}) as name_errors,
            (select count(*)::int from help_requests h
-             where h.user_id = u.id and h.status = 'new' and h.text not like ${NAME_ERROR_PREFIX + '%'}) as open_help
+             where h.user_id = u.id and h.status = 'new' and h.text not like ${NAME_ERROR_PREFIX + '%'}) as open_help,
+           m.access_until, (m.course_link is not null) as by_course_link
       from group_members m
       join users u on u.id = m.user_id and u.role = 'student'
       left join lateral (
