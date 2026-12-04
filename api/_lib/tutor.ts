@@ -60,7 +60,7 @@ const WHO = {
  * и наоборот (замок остаётся, ревью Эльвиры 63038). college — прежняя строка, прошлые прогоны не устаревают.
  */
 export function promptVersion(): string {
-  return edition() === 'expert' ? `${PROMPT_VERSION}-expert` : PROMPT_VERSION;
+  return edition() === 'expert' ? `${PROMPT_VERSION}-expert2` : PROMPT_VERSION; // expert2: «ученик», «автор курса» (①б)
 }
 
 /**
@@ -110,7 +110,7 @@ export function rules(subject: string, lang: Lang): string {
 {"reply": "...", "kind": "question|explain|confirm|redirect|crisis", "term": "термин из списка или null", "stumble": true|false, "confidence": 0..1}
 - term — только если разговор про термин из списка терминов урока, дословно как в списке;
 - stumble: true — студент путает этот термин, false — понял;
-- confidence — насколько ты уверен в пометке stumble.`).replace('\u0000', w.who(name));
+- confidence — насколько ты уверен в пометке stumble.`).replace('\u0000', () => w.who(name));
 }
 
 // ── Сборка запроса ──

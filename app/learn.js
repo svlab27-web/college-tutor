@@ -96,7 +96,7 @@
   // Пока не ясно, будут ли уроки с сервера, прототип не показываем — без мелькания демо-экрана (не дольше 5 с)
   const html=document.documentElement;const wait=document.createElement('style');
   wait.textContent='html.lv-wait .app{visibility:hidden}';document.head.appendChild(wait);html.classList.add('lv-wait');
-  const showProto=()=>html.classList.remove('lv-wait');setTimeout(showProto,5000);
+  const showProto=()=>html.classList.remove('lv-wait');setTimeout(()=>{if(!(window.Ed&&window.Ed.expert))showProto()},5000); // в expert прототипа колледжа нет
 
   const S={marked:{},tutor:{},busy:false,code:{},out:{},labX:{},first:{},stats:null,helpOpen:null,me:null,canSave:false,list:[],subject:null,lesson:null,progress:null,idx:0,hints:{},showSimple:{},sel:{},result:{},reveal:{},solved:new Set(),firstTry:null,trOpen:{},autoMark:{}};
   let root;

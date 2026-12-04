@@ -152,6 +152,27 @@ test('terms.js: ключи замен есть в экранах, ru = kk, бе�
   }
 });
 
+test('название школы без < и > — и на сервере, и на экране (оно попадает в разметку)', async () => {
+  await withEnv({ EDITION: 'expert', SCHOOL_NAME: 'Школа <img src=x onerror=alert(1)>' }, async () => {
+    const res = await route(new Request('http://localhost/api/edition'));
+    const info = (await res.json()) as Obj;
+    assert.equal(info.school_name, 'Школа img src=x onerror=alert(1)');
+  });
+  const { Ed } = loadEd();
+  Ed.set({ edition: 'expert', school_name: 'Школа <b>Анны</b>' });
+  assert.equal(Ed.school, 'Школа bАнны/b');
+});
+
+test('правила тьютора: «$» в названии курса не раскрывается как шаблон замены', async () => {
+  for (const ed of [undefined, 'expert']) {
+    await withEnv({ EDITION: ed }, () => {
+      const r = rules("Цены $' и $& и $$", 'ru');
+      assert.ok(r.includes("Цены $' и $& и $$"), String(ed));
+      assert.ok(!r.includes('\u0000'));
+    });
+  }
+});
+
 test('GET /api/edition: без входа и без базы; college по умолчанию, expert — название школы', async () => {
   await withEnv({ EDITION: undefined, DATABASE_URL: undefined }, async () => {
     const res = await route(new Request('http://localhost/api/edition'));

@@ -83,7 +83,7 @@ test('expert: название школы и «автор курса» — бо�
     assert.equal(fallbackReply({ id: 's', title: 't', prompt: 'p', answer_type: 'choice', hints: [] } as never, 0, 'ru'), 'Перечитайте условие и попробуйте ответить — потом разберём вместе.');
     assert.equal(enoughText('ru'), 'Давайте попробуем ответить — потом разберём.');
     assert.equal(say('tutorOff'), 'Тьютор пока не включён для вашего потока. Пользуйтесь подсказками урока.');
-    assert.equal(promptVersion(), `${PROMPT_VERSION}-expert`);
+    assert.equal(promptVersion(), `${PROMPT_VERSION}-expert2`);
     assert.match(piiBlockMessage('ru'), /^Уберите из вопроса .* Пишите только вопрос по уроку\.$/);
     assert.match(piiHiddenMessage('kk'), /жазыңыз\.$/);
     for (const l of ['ru', 'kk'] as const) assert.ok(!/(?:Убери |пиши |жаз\.|алып таста —)/.test(piiBlockMessage(l) + piiHiddenMessage(l)), l);

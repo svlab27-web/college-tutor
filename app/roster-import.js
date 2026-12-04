@@ -12,7 +12,7 @@
   //   curl -sL URL | openssl dgst -sha384 -binary | openssl base64 -A
   const XLSX_LIB={src:'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',integrity:'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT'};
   const JSZIP_LIB={src:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',integrity:'sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg=='}; // хэш с cdnjs
-  const NAME_HDR=/фио|ф\.и\.о|фамил|имя|отчеств|аты|тег[іi]|әкес|студент|name/i;
+  const NAME_HDR=/фио|ф\.и\.о|фамил|имя|отчеств|аты|тег[іi]|әкес|студент|ученик|оқушы|name/i;
   const DATE_HDR=/дата|рожд|туған|год|жыл|birth/i;
   const pad=n=>String(n).padStart(2,'0');
 

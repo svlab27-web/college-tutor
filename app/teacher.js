@@ -283,6 +283,7 @@ function liveDo(p,msg){return p.then(r=>{const x=r.student;if(x){const L=LIVE.st
 let LIVE_ERR=null; // #108: ответ /curator/groups с ошибкой — в expert вместо демо колледжа экран-заглушка
 if(inTg){api('GET','/curator/groups').then(r=>{LIVE={groups:r.groups||[],gid:(r.groups&&r.groups[0]||{}).id,st:{},pr:{},help:{}};LIVE.admin=!!r.admin;LIVE.methodist=!!r.methodist;LIVE.subjects=r.subjects||[];
   if(window.Ed)window.Ed.set(r); // режим установки (#108) — до вкладок: в expert словарь кабинета и без демо-вкладок
+  const eg=document.getElementById('ed-gate');if(eg)eg.remove(); // ответ пришёл после «нет связи» (12 с)
   if(r.admin||r.methodist)T.tabs.aicheck=TA.tab; // проверка ИИ — администратору и методисту
   if(repGroups().length)T.tabs.report=RT.tab; // отчёт — педагогу своих пар, методисту и администратору — любых
   if(LIVE.gid)loadHelp(LIVE.gid); // счётчик на вкладке
@@ -700,7 +701,7 @@ render();
 // (демо-вкладки, «Демо», ссылки на прототип). Вне Telegram и не автору курса — экран-заглушка.
 // Пока режим неизвестен, кабинет скрыт (класс ed-wait в teacher.html): иначе в expert мелькнуло бы демо колледжа.
 function edShow(){document.documentElement.classList.remove('ed-wait')}
-function edFail(){const Ed=window.Ed;if(!Ed||!Ed.ready){if(!LIVE)edShow();return} // режим ещё неизвестен — решит Ed.on
+function edFail(){const Ed=window.Ed;if(!Ed)return edShow();if(!Ed.ready)return; // режим ещё неизвестен — решит Ed.on (или страховка 4 с: college)
   if(!Ed.expert){edShow();return}
   const st=LIVE_ERR&&LIVE_ERR.status; // 401/403 на /curator/groups — не сотрудник; иначе (и сбой списка учеников) — нет связи
   edGate(!LIVE&&(st===401||st===403)?'staff':'offline')}
@@ -720,7 +721,8 @@ else{
     document.querySelector('footer').style.display='none'; // «Посмотреть как студент», «Сменить роль», «О прототипе», «Сбросить демо»
     if(!inTg){edGate('cab');return}
     if(LIVE&&LIVE.ok){render();edShow();return} // кабинет уже загружен — перерисовать словарём эксперта
-    if(LIVE_ERR)edFail(); // иначе ждём ответ /curator/groups: он сам покажет кабинет
+    if(LIVE_ERR)return edFail(); // иначе ждём ответ /curator/groups: он сам покажет кабинет
+    setTimeout(()=>{if(!(LIVE&&LIVE.ok)&&!LIVE_ERR)edGate('offline')},12000); // завис — «нет связи», не пустой экран
   });
   fetch('/api/edition').then(r=>r.ok?r.json():null).then(i=>{if(i)Ed.set(i)}).catch(()=>{})
     .then(()=>{if(!Ed.ready)edShow()}); // сервер не ответил — режим по умолчанию (college), как раньше

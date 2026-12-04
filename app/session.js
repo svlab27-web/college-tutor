@@ -10,12 +10,13 @@
   window.ApiHeaders=()=>({'x-telegram-init-data':initData,'content-type':'application/json'});
   // Режим установки (#108): из ответа /api/me; нет ответа или вне Telegram — из /api/edition (без входа)
   const Ed=window.Ed;
-  const edition=()=>fetch('/api/edition').then(r=>r.ok?r.json():null).then(info=>{Ed&&Ed.set(info);return info}).catch(()=>null);
+  // /api/edition — сразу, параллельно с /api/me: без базы отвечает быстрее, и прототип колледжа не мелькнёт в expert
+  const ED=Ed?fetch('/api/edition').then(r=>r.ok?r.json():null).then(info=>{Ed.set(info);return info}).catch(()=>null):Promise.resolve(null);
   window.MeReady=!initData?Promise.resolve(null):
     fetch('/api/me',{headers:window.ApiHeaders()})
       .then(r=>r.ok?r.json():null)
       .catch(()=>null)
-      .then(me=>me?(Ed&&Ed.set(me),me):edition().then(()=>null));
+      .then(me=>me?(Ed&&Ed.set(me),me):ED.then(()=>null));
 
   let lang=null;try{lang=localStorage.getItem('my-college-lang')}catch(e){}
   if(lang!=='ru'&&lang!=='kk'){const u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;lang=u&&/^kk/i.test(u.language_code||'')?'kk':'ru'}
@@ -44,7 +45,7 @@
     if(window.Ed)window.Ed.apply('session',T,lang);
     const j=me&&me.join;if(!j||!j.status)return;
     const good=j.status==='joined'||j.status==='already_yours';
-    const msg=good?T[j.status](j.group?j.group.title:''):`${T[j.status]||T.invalid} ${T.demo}`;
+    const msg=good?T[j.status](j.group?j.group.title:''):`${T[j.status]||T.invalid} ${T.demo}`.trim();
     const el=document.createElement('div');el.setAttribute('role','status');
     el.style.cssText='position:fixed;left:12px;right:12px;top:12px;z-index:60;max-width:560px;margin:0 auto;border-radius:14px;padding:12px 14px;font:600 14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:0 12px 30px #0003;display:flex;gap:12px;align-items:flex-start;'+(good?'background:#e4f1d8;color:#24492f':'background:#fff1e6;color:#7a3f1a');
     el.innerHTML=`<span style="flex:1"></span><button type="button" style="border:0;background:#ffffffb3;border-radius:9px;padding:6px 10px;font:inherit;cursor:pointer;color:inherit">${T.ok}</button>`;
@@ -54,5 +55,8 @@
     document.body?put():document.addEventListener('DOMContentLoaded',put);
   };
   // Эксперт: курс — только в Telegram (решение Светы 04.12); демо колледжа вне Telegram не показываем
-  if(!initData)edition().then(info=>{if(Ed&&Ed.expert)Ed.gate('browser',lang)});
+  // Пока режим неизвестен — страница скрыта (не дольше 4 с, дальше — как раньше, college)
+  if(!initData&&Ed){const root=document.documentElement,show=()=>root.classList.remove('ed-wait');
+    root.classList.add('ed-wait');setTimeout(show,4000);
+    ED.then(()=>{if(Ed.expert)Ed.gate('browser',lang)}).then(show,show)}
 })();
