@@ -31,6 +31,7 @@ import {
   variantIndex,
   type LessonProgress,
   type Lang,
+  type Step,
 } from '../lessons';
 import { HIDDEN_TEXT, typedPii } from '../pii';
 import { loadPiiDict } from '../piiDict';
@@ -337,7 +338,22 @@ export async function postAnswer(req: Request): Promise<Response> {
 
   const userId = v.user.id;
   const hints = step.independent ? 0 : Math.min(3, Math.max(0, Number.isInteger(body.hints_used) ? (body.hints_used as number) : 0));
-  const outcome = await sql.begin(async (tx) => {
+  const outcome = await saveAttempt(sql, { userId, row, step, stored, correct: check.correct, hints, requestId, language });
+  // attempt_id — для «Объясни мой ответ» (POST /api/tutor, mode = explain)
+  return json(200, { ...check, ...(reveal ? { reveal } : {}), saved: true, attempt_id: outcome.attemptId, progress: outcome.progress });
+}
+
+/**
+ * Попытка + прогресс урока в одной транзакции — общее для POST /api/answer и тьютора, который спрашивает сам
+ * (mode ask, A10: принятый ответ на личный вопрос пишет сервер). Повтор request_id — прежняя попытка.
+ */
+export async function saveAttempt(
+  sql: postgres.Sql,
+  a: { userId: string; row: LessonRow; step: Step; stored: Obj; correct: boolean; hints: number; requestId: string; language: Lang },
+): Promise<{ attemptId: string; correct: boolean; progress: LessonProgress }> {
+  const { userId, row, step, stored, hints, requestId, language } = a;
+  const check = { correct: a.correct };
+  return sql.begin(async (tx) => {
     // Ответы одного студента по одному уроку — по очереди, чтобы прогресс не считался по устаревшим попыткам
     await tx`select pg_advisory_xact_lock(hashtextextended(${`${userId}:${row.id}`}, 0))`;
     const inserted = await tx<{ id: string }[]>`
@@ -372,8 +388,6 @@ export async function postAnswer(req: Request): Promise<Response> {
     if (check.correct) await resolveTerms(tx, userId, row.id, step.id);
     return { attemptId: inserted[0].id, correct: check.correct, progress: (await lessonProgress(tx, userId, row.id, row.content))! };
   });
-  // attempt_id — для «Объясни мой ответ» (POST /api/tutor, mode = explain)
-  return json(200, { ...check, ...(reveal ? { reveal } : {}), saved: true, attempt_id: outcome.attemptId, progress: outcome.progress });
 }
 
 /**

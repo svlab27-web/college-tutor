@@ -9,6 +9,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { askStepErrors } from '../api/_lib/ask';
 import { normalizeText, TEXT_ANSWER_MAX } from '../api/_lib/lessons';
 import { VIDEO_URL_MAX, videoUrl } from '../api/_lib/video';
 
@@ -42,7 +43,7 @@ const TITLE_MAX = 80; // название уходит в правила ИИ-т
 const TITLE_CHARS = /^[\p{L}\p{N} ()+.,:'\/&-]+$/u;
 const POSITION_MAX = 10000;
 const STATUSES = ['draft', 'review', 'approved'];
-const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code', 'video'];
+const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code', 'video', 'open'];
 const FREE_TYPES = ['number', 'formula', 'text', 'code'];
 const SLUG = /^[0-9]{2}-[a-z0-9-]+$/;
 export const TRANSCRIPT_MAX = 20000; // текст видео уходит тьютору (api/_lib/tutor.ts, videoText — тот же предел); МК на 16 минут — больше 8000
@@ -292,6 +293,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
         seen.add(n);
       }
     }
+    errors.push(...askStepErrors(s, at)); // личный вопрос open (A10, docs/ai-ask.md); ask — только у него
     if (type === 'video') checkVideo(s, at, errors);
     else if ('video' in s) errors.push(`${at}.video: только у шага с answer_type video`);
     if (type === 'code' && 'tests' in s) checkTests(s.tests, `${at}.tests`, errors);

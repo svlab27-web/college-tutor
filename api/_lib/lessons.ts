@@ -153,6 +153,7 @@ export interface TextExpected {
   punct?: boolean;
 }
 
+export const OPEN_ANSWER_MAX = 1000; // личный вопрос (open) — как ASK_ANSWER_MAX в ask.ts
 export const TEXT_ANSWER_MAX = 200; // знаков в ответе студента; длиннее — не ответ словом
 const EDGE = /^[\s.,!?;:…"()[\]{}]+|[\s.,!?;:…"()[\]{}]+$/gu;
 
@@ -213,6 +214,8 @@ const TEXT = {
     mixed: 'В ответе смешаны русские и латинские буквы — проверьте раскладку клавиатуры.',
     hidden: 'Ответ принят. Самостоятельную проверим, когда включится сохранение прогресса.',
     watched: 'Отмечено: видео просмотрено.',
+    open: 'Записали ваш ответ.',
+    notOpen: 'Напишите ответ своими словами.',
   },
   kk: {
     correct: 'Дұрыс!',
@@ -223,6 +226,8 @@ const TEXT = {
     mixed: 'Жауапта орыс және латын әріптері араласып кеткен — пернетақта тілін тексеріңіз.',
     hidden: 'Жауап қабылданды. Өзіндік тапсырманы прогресс сақтала бастағанда тексереміз.',
     watched: 'Белгіленді: бейне қаралды.',
+    open: 'Жауабыңыз жазылды.',
+    notOpen: 'Жауапты өз сөзіңізбен жазыңыз.',
   },
 };
 
@@ -348,6 +353,15 @@ export function checkAnswer(step: Step, variant: number, answer: unknown, lang: 
   if (step.answer_type === 'video') {
     if (!isObj(answer) || answer.watched !== true || Object.keys(answer).length !== 1) throw new BadAnswer('video');
     return { correct: true, feedback: t.watched, stored: { watched: true } };
+  }
+
+  // open — личный вопрос (A10, docs/ai-ask.md): верного ответа нет, ответ участника — строка тетради. Так шаг проходят
+  // без ИИ (тьютор выключен, нет ключа); с ИИ — POST /api/tutor mode ask, он пишет попытку сам.
+  if (step.answer_type === 'open') {
+    if (typeof answer !== 'string' || answer.length > OPEN_ANSWER_MAX * 2 || Array.from(answer).length > OPEN_ANSWER_MAX) throw new BadAnswer('open');
+    const text = answer.replace(/\s+/g, ' ').trim();
+    if (!text) return { correct: false, feedback: t.notOpen, stored: { text: '' } };
+    return { correct: true, feedback: t.open, stored: { text }, typed: { full: text, lessonText: false } };
   }
 
   // formula / code — проверяет браузер (минимум к показу)

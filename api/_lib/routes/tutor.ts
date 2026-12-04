@@ -40,6 +40,7 @@ import {
   type Reply,
 } from '../tutor';
 import { contentOf, langOf, requireLesson, subjectTitle, viewer, type LessonRow } from './lessons';
+import { postAsk } from './ask';
 import { say } from '../terms';
 
 type Obj = Record<string, unknown>;
@@ -72,6 +73,8 @@ export async function postTutor(req: Request): Promise<Response> {
   const v0 = await viewer(sql, req, { allowEnded: true });
   const body = await readJson(req);
   const lang: Lang = langOf(req, body);
+  // Тьютор спрашивает сам — личный вопрос шага open (A10, docs/ai-ask.md): свой порядок проверок и свой ответ
+  if (body.mode === 'ask') return postAsk(sql, v0, body, lang);
   const crisisAsk = body.mode === 'chat' && typeof body.question === 'string' && isDistress(body.question);
   if (v0.ended && !crisisAsk) throw new HttpError(403, 'access_ended', say('accessEnded'));
   const v = crisisAsk ? { ...v0, ended: true } : v0; // ended → requireLesson по всем потокам (studentSubjects withEnded)
@@ -340,11 +343,13 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   return json(200, { reply, kind: status === 'ok' || crisis ? kind : 'explain', source, hidden, ...(status === 'ok' ? {} : { fallback: true }), exchanges_left: Math.max(0, EXCHANGES_MAX - history.length - (status === 'ok' ? 1 : 0)), ...(hidden ? { hidden_note: piiHiddenMessage(language) } : {}) });
 }
 
-interface LogRow {
+export interface LogRow {
   userId: string;
   lessonId: string;
   stepId: string;
-  mode: Mode;
+  mode: Mode | 'ask';
+  /** своя версия правил (mode ask — ASK_PROMPT_VERSION); по умолчанию — версия тьютора */
+  promptVersion?: string;
   requestId: string;
   language: Lang;
   materialRef: string;
@@ -361,7 +366,7 @@ interface LogRow {
  * Что сохранить педагогу, если ответ ИИ не разобрался. Пустой ответ (живая проверка 01.12: только пробелы,
  * а токены потрачены) — пометка с причиной завершения и длиной скрытых рассуждений, чтобы понять, куда ушёл ответ.
  */
-function rawForTeacher(ai: AiResult | undefined): string | null {
+export function rawForTeacher(ai: AiResult | undefined): string | null {
   if (!ai) return null;
   if (ai.text.trim()) return ai.text;
   return `[пустой ответ] finish=${ai.finishReason ?? '?'} reasoning=${ai.reasoningLength} симв. tokens=${ai.outputTokens ?? '?'}`;
@@ -373,7 +378,7 @@ async function stepSolved(sql: postgres.Sql, userId: string, lessonId: string, s
   return Boolean(r?.ok);
 }
 
-async function logMessage(sql: postgres.Sql, r: LogRow): Promise<string> {
+export async function logMessage(sql: postgres.Sql, r: LogRow): Promise<string> {
   const [{ id }] = await sql<{ id: string }[]>`
     insert into ai_messages (user_id, lesson_id, step_id, mode, question, answer, ai_raw, reply_kind, material_ref, status,
                              provider, model, input_tokens, output_tokens, cost_usd, latency_ms,
@@ -381,7 +386,7 @@ async function logMessage(sql: postgres.Sql, r: LogRow): Promise<string> {
     values (${r.userId}, ${r.lessonId}, ${r.stepId}, ${r.mode}, ${r.question}, ${r.answer}, ${r.aiRaw ?? null}, ${r.replyKind ?? null},
             ${r.materialRef}, ${r.status},
             ${r.ai?.provider ?? null}, ${r.ai?.model ?? null}, ${r.ai?.inputTokens ?? null}, ${r.ai?.outputTokens ?? null},
-            ${r.ai?.costUsd ?? null}, ${r.ai?.latencyMs ?? null}, ${r.language}, ${r.requestId}, ${promptVersion()}, ${r.runId ?? null})
+            ${r.ai?.costUsd ?? null}, ${r.ai?.latencyMs ?? null}, ${r.language}, ${r.requestId}, ${r.promptVersion ?? promptVersion()}, ${r.runId ?? null})
     returning id`;
   return id;
 }

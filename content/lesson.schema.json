@@ -94,8 +94,19 @@
               "formula",
               "text",
               "code",
-              "video"
+              "video",
+              "open"
             ]
+          },
+          "ask": {
+            "type": "object",
+            "description": "Только у answer_type open — личный вопрос без верного ответа (docs/ai-ask.md). Тьютор спрашивает (prompt), откликается и уточняет",
+            "additionalProperties": false,
+            "properties": {
+              "card": { "type": "string", "maxLength": 2500, "description": "Что важно в ответе — словами автора курса; уходит в ИИ" },
+              "help": { "type": "string", "maxLength": 300, "description": "Подсказка на «не знаю», «подскажите»: Тьютор говорит её и повторяет вопрос, ответ не записывается" },
+              "fallback": { "type": "string", "maxLength": 300, "description": "Что скажет Тьютор, если ИИ не ответил: ответ сохраняется как есть" }
+            }
           },
           "video": {
             "type": "object",
