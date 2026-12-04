@@ -371,3 +371,34 @@ test('куратор: видит неопубликованные и прогр�
   const [{ id: otherGroup }] = await db()<{ id: string }[]>`insert into groups (title) values ('Чужая') returning id`;
   assert.equal((await call('GET', `/api/curator/progress?group_id=${otherGroup}`, curatorTg)).status, 404);
 });
+
+test('уроки только своего предмета: в группе назначен педагог математики — студенту только математика; без педагогов — все', opts, async () => {
+  const sql = db();
+  const [{ id: g2 }] = await sql<{ id: string }[]>`insert into groups (title) values (${`Математики ${run}`}) returning id`;
+  const [{ id: curatorId }] = await sql<{ id: string }[]>`select id from users where telegram_user_id = ${curatorTg}`;
+  await sql`insert into staff_assignments (user_id, group_id, role) values (${curatorId}, ${g2}, 'curator')`;
+  const [{ id: teacherId }] = await sql<{ id: string }[]>`
+    insert into users (full_name, full_name_source, birth_year, role, telegram_user_id)
+    values ('Педагог Математики', 'roster', 1980, 'teacher', ${++nextTg}) returning id`;
+  await sql`insert into staff_assignments (user_id, group_id, role, subject_id) values (${teacherId}, ${g2}, 'teacher', 'math')`;
+  const s = await student();
+  await sql`update group_members set group_id = ${g2} where user_id = ${s.id}`;
+  const other = await student(); // группа «Уроки тест» — педагогов нет
+
+  const mine = (await call('GET', '/api/lessons', s.tg)).body.lessons.map((l: any) => l.id);
+  assert.ok(mine.includes(mathId));
+  assert.ok(!mine.includes(pyId), 'Python в группе математики не виден');
+  assert.equal((await call('GET', `/api/lessons/${pyId}`, s.tg)).status, 404, 'чужой предмет по ссылке — 404');
+  assert.equal((await answer(s.tg, pyId, 's1', 0)).status, 404, 'и ответ на него — 404');
+  assert.equal((await call('GET', `/api/lessons/${mathId}`, s.tg)).status, 200);
+
+  const all = (await call('GET', '/api/lessons', other.tg)).body.lessons.map((l: any) => l.id);
+  assert.ok(all.includes(pyId) && all.includes(mathId), 'группа без педагогов — как раньше');
+  assert.ok((await call('GET', '/api/lessons', curatorTg)).body.lessons.some((l: any) => l.id === pyId), 'сотруднику — все');
+
+  const p = await call('GET', `/api/curator/progress?group_id=${g2}`, curatorTg);
+  assert.equal(p.status, 200);
+  assert.ok(p.body.lessons.length > 0 && p.body.lessons.every((l: any) => l.subject === 'math'), 'прогресс группы — только её предмет');
+  const p1 = await call('GET', `/api/curator/progress?group_id=${groupId}`, curatorTg);
+  assert.ok(p1.body.lessons.some((l: any) => l.id === pyId) && p1.body.lessons.some((l: any) => l.id === mathId));
+});

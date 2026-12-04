@@ -6,9 +6,12 @@
 //                                    только если can_save_progress (согласия есть)
 //
 // Незаведённый Telegram (демо) получает уроки и проверку, но в базу ничего не пишется.
+// Студент видит только предметы своей группы, если в ней назначен педагог с предметом (api/_lib/groupSubjects.ts);
+// урок чужого предмета — 404, как неопубликованный. Сотрудник — все уроки.
 
 import type postgres from 'postgres';
 import { db } from '../db';
+import { studentSubjects } from '../groupSubjects';
 import { HttpError, json } from '../http';
 import {
   afterSolved,
@@ -105,6 +108,7 @@ function byPlan(a: LessonRow, b: LessonRow): number {
 
 // Последняя версия каждого урока; перевод — только утверждённый
 async function loadLessons(sql: Sql, v: Viewer, lang: Lang, id?: string): Promise<LessonRow[]> {
+  const only = !v.staff && v.user ? await studentSubjects(sql, v.user.id) : null;
   const rows = await sql<LessonRow[]>`
     select l.id, l.subject_id, s.title as subject_title, s.title_kk as subject_title_kk, s.position as subject_position,
            l.slug, l.title, l.is_published, l.content,
@@ -113,6 +117,7 @@ async function loadLessons(sql: Sql, v: Viewer, lang: Lang, id?: string): Promis
       from (select distinct on (subject_id, slug) * from lessons order by subject_id, slug, version desc) l
       left join subjects s on s.id = l.subject_id
      where (${v.staff} or l.is_published)
+       and (${only === null} or l.subject_id = any(${only ?? []}::text[]))
        and (${id ?? null}::uuid is null or l.id = ${id ?? null}::uuid)`;
   return [...rows].sort(byPlan);
 }
