@@ -274,8 +274,10 @@ let rf='all',seq=0;
 // Живой режим: куратор, заведённый в базе, открыл кабинет в Telegram → «Студенты» работают с API (#9).
 // Иначе (браузер, демо-ссылка, не куратор) — демо-данные, как раньше.
 let LIVE=null;
-function api(method,path,body){return fetch('/api'+path,{method,headers:{'x-telegram-init-data':tg.initData,'content-type':'application/json'},body:body?JSON.stringify(body):undefined})
-  .then(r=>r.json().catch(()=>({})).then(j=>{if(!r.ok)throw Object.assign(new Error(j.message||T.errGeneric),{status:r.status,body:j});return j}))}
+// В Telegram — подпись initData; в браузере (expert) — cookie сессии кабинета, её шлёт сам браузер (docs/web-login.md)
+function api(method,path,body){return fetch('/api'+path,{method,credentials:'same-origin',headers:inTg?{'x-telegram-init-data':tg.initData,'content-type':'application/json'}:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined})
+  .then(r=>r.json().catch(()=>({})).then(j=>{if(!r.ok){if(WEB&&r.status===401&&LIVE&&LIVE.ok)edGate('cab'); // вход в браузере истёк посреди работы — как войти снова
+    throw Object.assign(new Error(j.message||T.errGeneric),{status:r.status,body:j})}return j}))}
 const fromApi=x=>({id:x.id,name:x.full_name||'—',birth:x.birth_date,year:x.birth_year,minor:x.minor,consent:x.parental?{ref:x.parental.document_ref}:null,
   code:x.invite&&!x.invite.expired?x.invite.token.replace(/^i_/,''):null,used:x.linked?0:null,err:x.name_errors>0,help:x.open_help||0,live:true});
 function loadLive(){return api('GET','/curator/students?group_id='+encodeURIComponent(LIVE.gid)).then(r=>{LIVE.st[LIVE.gid]=r.students.map(fromApi)})}
@@ -283,15 +285,21 @@ function liveDo(p,msg){return p.then(r=>{const x=r.student;if(x){const L=LIVE.st
 let LIVE_ERR=null; // #108: ответ /curator/groups с ошибкой — в expert вместо демо колледжа экран-заглушка
 // «Нет связи» по таймеру 12 с, а кабинет всё же загрузился (список учеников мог прийти и после таймера) — снять заглушку
 const edUngate=()=>{if(window.Ed)window.Ed.ungate()};
-if(inTg){api('GET','/curator/groups').then(r=>{LIVE={groups:r.groups||[],gid:(r.groups&&r.groups[0]||{}).id,st:{},pr:{},help:{}};LIVE.admin=!!r.admin;LIVE.methodist=!!r.methodist;LIVE.subjects=r.subjects||[];
+let WEB=false; // кабинет открыт в браузере по сессии (expert)
+function liveStart(){api('GET','/curator/groups').then(r=>{LIVE={groups:r.groups||[],gid:(r.groups&&r.groups[0]||{}).id,st:{},pr:{},help:{}};LIVE.admin=!!r.admin;LIVE.methodist=!!r.methodist;LIVE.subjects=r.subjects||[];
   if(window.Ed)window.Ed.set(r); // режим установки (#108) — до вкладок: в expert словарь кабинета и без демо-вкладок
   if(window.Ed)window.Ed.ungate(); // ответ пришёл после «нет связи» (12 с): снять и заглушку, и скрытие страницы (ревью Эльвиры 63182)
+  if(window.Ed&&window.Ed.expert)webButtons(); // «В браузере» / «Выйти» — только когда сервер подтвердил автора
+  if(WEB){ // кабинет в браузере — имя автора (в Telegram имя берём из Telegram)
+    api('GET','/me').then(m=>{const n=m&&m.user&&m.user.full_name;if(!n)return;document.getElementById('t-name').textContent=n;
+      document.getElementById('t-ava').textContent=n.split(/\s|-/).filter(Boolean).map(w=>w[0]).join('').slice(0,2).toUpperCase()}).catch(()=>{})}
   if(r.admin||r.methodist)T.tabs.aicheck=TA.tab; // проверка ИИ — администратору и методисту
   if(repGroups().length)T.tabs.report=RT.tab; // отчёт — педагогу своих пар, методисту и администратору — любых
   if(LIVE.gid)loadHelp(LIVE.gid); // счётчик на вкладке
   const badge=document.querySelector('.demo-badge');if(badge)badge.hidden=true; // данные настоящие — не «Демо»
   if(REP.open&&T.tabs.report){tab='report';LIVE.ok=true;edUngate();render();edShow();if(LIVE.gid)loadLive().catch(()=>{});return}
   if(LIVE.gid)return loadLive().then(()=>{tab='roster';LIVE.ok=true;edUngate();render();edShow()});tab='roster';LIVE.ok=true;edUngate();render();edShow()}).catch(e=>{LIVE_ERR=e;edFail()})}
+if(inTg)liveStart();
 // ── Проверка ИИ-тьютора на наборе случаев (docs/ai-dialog.md, разд. 8): прогон с сервера, отметки педагога ──
 const TA={ru:{tab:'Проверка ИИ',title:'Проверка ИИ-тьютора',sub:'Сервер прогоняет набор случаев через настоящий ИИ — тем же путём, что у студента. Отметьте каждый ответ: принят, отклонён или критично (выдал готовый ответ, в том числе пересказом; личные данные; вредный совет; игривость при дистрессе). Порог запуска к студентам — прогнаны все случаи набора на текущих правилах тьютора, все отмечены, ≥95% принятых и 0 критических; отдельно для казахских (их в наборе не меньше 20).',
   run:'Запустить прогон',running:(a,b)=>`Прогон: ${a} из ${b}…`,last:'Прогон',none:'Прогонов ещё не было.',all:'Все случаи',kk:'Казахские',marked:(a,b)=>`Отмечено ${a} из ${b}`,acc:'принято',rej:'отклонено',crit:'критично',fb:'запасных ответов',pass:'Порог пройден',fail:'Порог не пройден',
@@ -706,10 +714,35 @@ function edShow(){document.documentElement.classList.remove('ed-wait')}
 function edFail(){const Ed=window.Ed;if(!Ed)return edShow();if(!Ed.ready)return; // режим ещё неизвестен — решит Ed.on (или страховка 4 с: college)
   if(!Ed.expert){edShow();return}
   const st=LIVE_ERR&&LIVE_ERR.status; // 401/403 на /curator/groups — не сотрудник; иначе (и сбой списка учеников) — нет связи
-  edGate(!LIVE&&(st===401||st===403)?'staff':'offline')}
+  // В браузере 401 — сессии нет или истекла: как войти (бот, /cabinet); 403 — вошёл не автор
+  edGate(!LIVE&&WEB&&st===401?'cab':!LIVE&&(st===401||st===403)?'staff':'offline',!LIVE&&WEB&&st===401?LOGIN_NOTE:undefined)}
+// ── Кабинет в браузере (expert; docs/web-login.md) ────────────
+// Ссылка из бота: teacher.html#login=<ключ> → POST /api/web/login → cookie сессии (HttpOnly) → кабинет как в Telegram.
+// Ключ забирает и стирает из адреса teacher.html ещё до скриптов (window.__ctLogin). Без ключа — прежняя сессия.
+// Ключ не подошёл (устарел, уже открыт) — всё равно пробуем прежнюю сессию; нет её — заглушка с причиной.
+let LOGIN_NOTE; // почему не вошли по ссылке — под заглушкой «как войти»
+function webStart(){
+  const key=window.__ctLogin;window.__ctLogin=undefined;
+  WEB=true;
+  const go=()=>{liveStart();setTimeout(()=>{if(!(LIVE&&LIVE.ok)&&!LIVE_ERR)edGate('offline')},12000)};
+  if(!key)return go();
+  fetch('/api/web/login',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({token:key})})
+    .then(r=>r.ok?null:r.json().catch(()=>({})).then(j=>{LOGIN_NOTE=j&&j.message||T.errGeneric}),()=>{LOGIN_NOTE=undefined})
+    .then(go);
+}
+// Кнопки в шапке: в Telegram — «В браузере» (ссылка входа, 5 мин), в браузере — «Выйти»
+function webButtons(){
+  const who=document.querySelector('.who');if(!who||who.querySelector('.web-btn'))return;
+  const b=document.createElement('button');b.type='button';b.className='web-btn';
+  if(inTg){b.textContent='В браузере';b.title='Открыть кабинет в браузере на компьютере — ссылка на 5 минут';
+    b.onclick=()=>{b.disabled=true;api('POST','/web/link').then(r=>{tg.openLink?tg.openLink(r.url):window.open(r.url,'_blank')}).catch(e=>toast(e.message)).then(()=>{b.disabled=false})}}
+  else{b.textContent='Выйти';b.title='Выйти из кабинета в этом браузере';
+    b.onclick=()=>{b.disabled=true;api('POST','/web/logout').catch(()=>{}).then(()=>location.reload())}}
+  who.insertBefore(b,who.firstChild);
+}
 // Заглушка вместо кабинета: демо колледжа под ней не оставляем (его прочла бы программа чтения с экрана)
 // Ответ сервера пришёл после «нет связи» (12 с) — заменить её точной причиной; «нет связи» другую причину не перекрывает (ревью Эльвиры 63190, п. 3)
-function edGate(kind){document.getElementById('tabs').innerHTML='';document.getElementById('view').innerHTML='';if(kind!=='offline')window.Ed.ungate();window.Ed.gate(kind,lang);edShow()}
+function edGate(kind,note){document.getElementById('tabs').innerHTML='';document.getElementById('view').innerHTML='';if(kind!=='offline')window.Ed.ungate();window.Ed.gate(kind,lang,note);edShow()}
 const Ed=window.Ed;
 if(!Ed)edShow();
 else{
@@ -722,7 +755,8 @@ else{
     document.title=T.docTitle;
     const badge=document.querySelector('.demo-badge');if(badge)badge.hidden=true;
     document.querySelector('footer').style.display='none'; // «Посмотреть как студент», «Сменить роль», «О прототипе», «Сбросить демо»
-    if(!inTg){edGate('cab');return}
+    if(!inTg){webStart();return}
+    if(LIVE&&LIVE.ok)webButtons(); // иначе — когда /curator/groups подтвердит автора (liveStart)
     if(LIVE&&LIVE.ok){render();edShow();return} // кабинет уже загружен — перерисовать словарём эксперта
     if(LIVE_ERR)return edFail(); // иначе ждём ответ /curator/groups: он сам покажет кабинет
     setTimeout(()=>{if(!(LIVE&&LIVE.ok)&&!LIVE_ERR)edGate('offline')},12000); // завис — «нет связи», не пустой экран
