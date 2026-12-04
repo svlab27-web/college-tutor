@@ -8,10 +8,14 @@
   const tg=window.Telegram&&window.Telegram.WebApp;
   const initData=tg&&tg.initData||'';
   window.ApiHeaders=()=>({'x-telegram-init-data':initData,'content-type':'application/json'});
+  // Режим установки (#108): из ответа /api/me; нет ответа или вне Telegram — из /api/edition (без входа)
+  const Ed=window.Ed;
+  const edition=()=>fetch('/api/edition').then(r=>r.ok?r.json():null).then(info=>{Ed&&Ed.set(info);return info}).catch(()=>null);
   window.MeReady=!initData?Promise.resolve(null):
     fetch('/api/me',{headers:window.ApiHeaders()})
       .then(r=>r.ok?r.json():null)
-      .catch(()=>null);
+      .catch(()=>null)
+      .then(me=>me?(Ed&&Ed.set(me),me):edition().then(()=>null));
 
   let lang=null;try{lang=localStorage.getItem('my-college-lang')}catch(e){}
   if(lang!=='ru'&&lang!=='kk'){const u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;lang=u&&/^kk/i.test(u.language_code||'')?'kk':'ru'}
@@ -37,6 +41,7 @@
 
   // Итог входа по ссылке — плашка сверху (успех — зелёная, проблема — с подсказкой, что делать)
   window.showJoinNotice=function(me){
+    if(window.Ed)window.Ed.apply('session',T,lang);
     const j=me&&me.join;if(!j||!j.status)return;
     const good=j.status==='joined'||j.status==='already_yours';
     const msg=good?T[j.status](j.group?j.group.title:''):`${T[j.status]||T.invalid} ${T.demo}`;
@@ -48,4 +53,6 @@
     const put=()=>{document.body.appendChild(el);if(good)setTimeout(()=>el.remove(),6000)};
     document.body?put():document.addEventListener('DOMContentLoaded',put);
   };
+  // Эксперт: курс — только в Telegram (решение Светы 04.12); демо колледжа вне Telegram не показываем
+  if(!initData)edition().then(info=>{if(Ed&&Ed.expert)Ed.gate('browser',lang)});
 })();

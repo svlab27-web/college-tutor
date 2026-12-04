@@ -90,6 +90,6 @@ test('expert: название школы и «автор курса» — бо�
     const c = formatCrisis([crisisItem], 'ru').text;
     assert.match(c, /<b>Ученик без ФИО<\/b>/);
     assert.match(c, /к близким или к автору курса\. Свяжитесь с учеником\.$/);
-    assert.match(formatCrisis([crisisItem], 'kk').text, /Тыңдаушымен байланысыңыз\.$/);
+    assert.match(formatCrisis([crisisItem], 'kk').text, /Оқушымен байланысыңыз\.$/);
   });
 });

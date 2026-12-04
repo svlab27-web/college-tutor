@@ -34,6 +34,7 @@ import {
   postCuratorStudentsBulk,
   postCuratorUnlink,
 } from './routes/curator';
+import { getEdition } from './routes/edition';
 import { health } from './routes/health';
 import { postHelp } from './routes/help';
 import { getLesson, getLessons, postAnswer } from './routes/lessons';
@@ -47,6 +48,7 @@ type Handler = (req: Request) => Promise<Response>;
 
 const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/health': { GET: health },
+  '/api/edition': { GET: getEdition },
   '/api/me': { GET: getMe, POST: postMe },
   '/api/consent': { POST: postConsent },
   '/api/help': { POST: postHelp },

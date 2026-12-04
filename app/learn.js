@@ -102,11 +102,17 @@
   let root;
 
   window.MeReady.then(async me=>{
+    const Ed=window.Ed,expert=!!(Ed&&Ed.expert);
+    if(expert)Ed.apply('learn',T,lang); // #108: «автор курса», «Модуль n», на «вы»
     if(me&&me.registered&&me.user&&(me.user.role==='teacher'||me.user.role==='admin')){showProto();return} // куратор — в кабинете
     if(!me){showProto();whenReady(()=>say(T.offline));return}
     S.me=me;
     const r=await api('/api/lessons?lang='+lang,{},4500).catch(()=>null); // дольше — уже виден прототип, экран не подменяем
-    if(!r||!r.ok||!Array.isArray(r.j.lessons)||!r.j.lessons.length){showProto();return} // уроков с сервера нет — прототип
+    if(!r||!r.ok||!Array.isArray(r.j.lessons)||!r.j.lessons.length){
+      // эксперт: прототип колледжа не показываем — «уроков пока нет» (или «нет связи»)
+      if(expert&&r&&r.ok){S.canSave=!!r.j.can_save_progress;S.list=[];whenReady(()=>{mount();showProto()});return}
+      if(expert){showProto();Ed.gate('offline',lang);return}
+      showProto();return} // уроков с сервера нет — прототип
     S.canSave=!!r.j.can_save_progress;S.list=r.j.lessons;S.stats=r.j.stats||null;
     whenReady(()=>{mount();showProto()});
   });

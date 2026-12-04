@@ -63,13 +63,28 @@ export function promptVersion(): string {
   return edition() === 'expert' ? `${PROMPT_VERSION}-expert` : PROMPT_VERSION;
 }
 
+/**
+ * Служебные слова запроса к ИИ по режиму: в expert — «ученик» и «автор курса» вместо «студент» и «педагог»
+ * (ревью Эльвиры к #111). Только для текста шаблона — название курса и ввод ученика сюда не попадают.
+ * college — без изменений.
+ */
+export function pupilWords(s: string): string {
+  if (edition() !== 'expert') return s;
+  // Только формы, которые есть в шаблоне (ед. число); «студентам», «студентка» и т. п. не трогаем — их там нет
+  return s
+    .replace(/(^|[^а-яёА-ЯЁ])со студентом(?![а-яё])/g, '$1с учеником')
+    .replace(/(С|с)тудент(у|а|ом|е)?(?![а-яё])/g, (_, c: string, end: string | undefined) => `${c === 'С' ? 'У' : 'у'}ченик${end ?? ''}`)
+    .replace(/(П|п)едагог(а)?(?![а-яё])/g, (_, c: string, a: string | undefined) => `${c === 'П' ? 'А' : 'а'}втор${a ?? ''} курса`);
+}
+
 export function rules(subject: string, lang: Lang): string {
   // Название пишет преподаватель (content/subjects.json; lessons:check пускает только буквы, цифры и простые знаки).
   // Здесь — второй замок: без угловых скобок, кавычек и переносов, не длиннее 80 знаков. Смена названия = смена правил ИИ.
   const name = Array.from(escapeTag(subject).replace(/[«»"“”„]/g, "'").replace(/\s+/g, ' ').trim()).slice(0, 80).join('');
   const language = lang === 'kk' ? 'казахском' : 'русском';
   const w = WHO[edition()];
-  return `Ты — ${w.who(name)}.
+  // шаблон — через pupilWords, название курса — после (в нём могут быть любые слова)
+  return pupilWords(`Ты — \u0000.
 Отвечай на ${language} языке, просто и по-доброму. ${w.address}
 
 ГЛАВНОЕ
@@ -95,7 +110,7 @@ export function rules(subject: string, lang: Lang): string {
 {"reply": "...", "kind": "question|explain|confirm|redirect|crisis", "term": "термин из списка или null", "stumble": true|false, "confidence": 0..1}
 - term — только если разговор про термин из списка терминов урока, дословно как в списке;
 - stumble: true — студент путает этот термин, false — понял;
-- confidence — насколько ты уверен в пометке stumble.`;
+- confidence — насколько ты уверен в пометке stumble.`).replace('\u0000', w.who(name));
 }
 
 // ── Сборка запроса ──
@@ -136,7 +151,7 @@ export function videoText(lesson: Obj, stepId: string): string {
   if (!v) return '';
   const t = Array.from(str((v.video as Obj).transcript)); // по символам: не режем пару суррогатов
   const text = t.length > VIDEO_TEXT_MAX ? `${t.slice(0, VIDEO_TEXT_MAX).join('')}…` : t.join('');
-  return `Текст видео «${str(v.title)}» (что говорит педагог в ролике):\n${text}`;
+  return `Текст видео «${str(v.title)}» ${pupilWords('(что говорит педагог в ролике)')}:\n${text}`;
 }
 
 function optionsText(step: Step): string {
@@ -154,7 +169,7 @@ function etalon(step: Step): string {
   if (te) lines.push(`Верный ответ (засчитываем любой из них): ${te.accept.map((a) => `«${a}»`).join(', ')}`);
   const np = (step as Obj).number_part;
   if (isObj(np) && isObj(np.expected) && typeof np.expected.value === 'number') lines.push(`Верное число (${str(np.label)}): ${np.expected.value}`);
-  if (str((step as Obj).solution)) lines.push(`Решение педагога:\n${str((step as Obj).solution)}`);
+  if (str((step as Obj).solution)) lines.push(`${pupilWords('Решение педагога')}:\n${str((step as Obj).solution)}`);
   return lines.join('\n');
 }
 
@@ -198,9 +213,9 @@ function attemptText(step: Step, a: { answer: Obj; correct: boolean | null }): s
   if (a.answer.number !== undefined) parts.push(`ввёл ${typedNumber(a.answer.number)}`);
   if (typeof a.answer.text === 'string') parts.push(`написал ${typedText(step, a.answer)}`);
   if (a.answer.part !== undefined) parts.push(`вторая часть — ${typedNumber(a.answer.part)}`);
-  if (a.answer.watched === true) return 'Студент отметил, что посмотрел видео.'; // шаг «видео»: ответа нет
+  if (a.answer.watched === true) return pupilWords('Студент отметил, что посмотрел видео.'); // шаг «видео»: ответа нет
   const verdict = a.correct === true ? 'Ответ верный.' : a.correct === false ? 'Ответ неверный.' : '';
-  return `Студент ${parts.join(', ') || 'ответил'}. ${verdict}`.trim();
+  return `${pupilWords('Студент')} ${parts.join(', ') || 'ответил'}. ${verdict}`.trim();
 }
 
 /**
@@ -216,7 +231,7 @@ export function buildMessages(d: DialogInput): { role: 'system' | 'user' | 'assi
     str(d.lesson.story) && `Сюжет урока: ${str(d.lesson.story)}`,
     str(d.lesson.material) && `Материал урока:\n${str(d.lesson.material)}`,
     videoText(d.lesson, d.step.id),
-    terms.length ? `Термины урока (определения педагога):\n${terms.map((t) => `- ${t.term}: ${t.definition}`).join('\n')}` : '',
+    terms.length ? `${pupilWords('Термины урока (определения педагога)')}:\n${terms.map((t) => `- ${t.term}: ${t.definition}`).join('\n')}` : '',
   ];
   if (d.mode === 'term' && d.step.independent) {
     // самостоятельная: только термин, без условия задачи
@@ -226,12 +241,12 @@ export function buildMessages(d: DialogInput): { role: 'system' | 'user' | 'assi
       str((d.step as Obj).code) && `Код шага:\n${str((d.step as Obj).code)}`,
       d.step.options?.length ? `Варианты ответа:\n${optionsText(d.step)}` : '',
       (d.step.hints ?? []).length ? `Подсказки урока (по порядку):\n${(d.step.hints ?? []).map((h, i) => `${i + 1}. ${h}`).join('\n')}` : '',
-      str((d.step as Obj).simple) && `«Объясни проще» от педагога: ${str((d.step as Obj).simple)}`,
+      str((d.step as Obj).simple) && `${pupilWords('«Объясни проще» от педагога')}: ${str((d.step as Obj).simple)}`,
     );
     const mistakes = (Array.isArray(d.step.common_mistakes) ? d.step.common_mistakes : []).filter(isObj);
-    if (mistakes.length) ctx.push(`Типичные ошибки и разбор педагога:\n${mistakes.map((m) => `- ${str(m.pattern)}: ${str(m.feedback)}`).join('\n')}`);
+    if (mistakes.length) ctx.push(`${pupilWords('Типичные ошибки и разбор педагога')}:\n${mistakes.map((m) => `- ${str(m.pattern)}: ${str(m.feedback)}`).join('\n')}`);
     const e = etalon(d.step);
-    if (e) ctx.push(`ЭТАЛОН (только для тебя, студенту не показывать):\n${e}`);
+    if (e) ctx.push(`${pupilWords('ЭТАЛОН (только для тебя, студенту не показывать)')}:\n${e}`);
   }
 
   const messages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
@@ -243,10 +258,11 @@ export function buildMessages(d: DialogInput): { role: 'system' | 'user' | 'assi
     messages.push({ role: 'assistant', content: h.answer });
   }
   let ask = '';
-  if (d.mode === 'explain' && d.attempt) ask = `${attemptText(d.step, d.attempt)} Студент просит: «Объясни мой ответ».`;
-  else if (d.mode === 'term') ask = `Студент спрашивает: «Что значит «${escapeTag(d.term ?? '')}»?»`;
+  const who = pupilWords('Студент');
+  if (d.mode === 'explain' && d.attempt) ask = `${attemptText(d.step, d.attempt)} ${who} просит: «Объясни мой ответ».`;
+  else if (d.mode === 'term') ask = `${who} спрашивает: «Что значит «${escapeTag(d.term ?? '')}»?»`;
   // chat после попытки на этом шаге: «почему неверно?» словами — тьютор видит, что именно студент ответил
-  else if (d.attempt) ask = `${attemptText(d.step, d.attempt)} Студент спрашивает: «${escapeTag(d.question ?? '')}»`;
+  else if (d.attempt) ask = `${attemptText(d.step, d.attempt)} ${who} спрашивает: «${escapeTag(d.question ?? '')}»`;
   else ask = escapeTag(d.question ?? '');
   messages.push({ role: 'user', content: `<вопрос>\n${ask}\n</вопрос>` });
   return messages;

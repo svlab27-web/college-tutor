@@ -116,6 +116,10 @@
 
   // Заведённый студент: возраст известен — сразу нужный текст; всё уже есть — экран не показываем
   (window.MeReady||Promise.resolve(null)).then(me=>{
+    if(window.Ed&&window.Ed.expert){
+      window.Ed.apply('consent',T.ru,'ru');window.Ed.apply('consent',T.kk,'kk'); // #108: текст эксперта (шаблон до шага ③)
+      if(!(me&&me.registered))return; // без ссылки на курс — экран «откройте ссылку», согласие спросим после входа
+    }
     if(me&&me.registered){
       ME=me;
       const staff=me.user&&(me.user.role==='teacher'||me.user.role==='admin');
