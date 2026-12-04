@@ -84,8 +84,10 @@ async function addMember(tx: postgres.TransactionSql, link: CourseLinkRow, userI
   const added = await tx`
     insert into group_members (group_id, user_id, role, course_link, access_until)
     values (${link.group_id}, ${userId}, 'student', ${link.token},
+            -- до конца N-го дня от сегодняшнего по Казахстану (UTC+5) — как продление в кабинете (routes/courseLink.ts)
             case when ${link.access_days}::int is null then null
-                 else now() + make_interval(days => ${link.access_days}::int) end)
+                 else ((((now() at time zone 'UTC') + interval '5 hours')::date + ${link.access_days}::int + 1)::timestamp
+                       at time zone 'UTC') - interval '5 hours' end)
     on conflict (group_id, user_id) do nothing`;
   if (!added.count) return false;
   await tx`update course_links set joins = joins + 1 where token = ${link.token}`;
@@ -117,6 +119,7 @@ export interface Registration {
   telegramUserId: number;
   fullName: string;
   birthYear: number;
+  birthDate: string | null;
   language: 'ru' | 'kk' | null;
   consentVersion: string;
 }
@@ -138,8 +141,8 @@ export async function registerByCourse(
       const [taken] = await tx`select 1 from users where telegram_user_id = ${r.telegramUserId}`;
       if (taken) return { userId: null, join: { status: 'already_registered' } };
       const [{ id }] = await tx<{ id: string }[]>`
-        insert into users (telegram_user_id, full_name, full_name_source, birth_year, role, ui_language)
-        values (${r.telegramUserId}, ${r.fullName}, 'self', ${r.birthYear}, 'student', ${r.language})
+        insert into users (telegram_user_id, full_name, full_name_source, birth_year, birth_date, role, ui_language)
+        values (${r.telegramUserId}, ${r.fullName}, 'self', ${r.birthYear}, ${r.birthDate}, 'student', ${r.language})
         returning id`;
       await addMember(tx, link!, id);
       await tx`
@@ -159,6 +162,7 @@ export async function registerByCourse(
  * Нет потоков или хоть в одном бессрочно / не истекло — доступ есть. В колледже access_until всегда null.
  */
 export async function accessEnded(sql: Sql, userId: string): Promise<boolean> {
+  if (!isExpert()) return false; // в колледже «доступ до» не ставят — без лишнего запроса
   const [row] = await sql<{ ended: boolean | null }[]>`
     select bool_and(access_until is not null and access_until <= now()) as ended
       from group_members where user_id = ${userId} and role = 'student'`;

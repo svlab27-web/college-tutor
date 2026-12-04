@@ -6,7 +6,7 @@ import type { TelegramIdentity } from '../auth';
 import { db } from '../db';
 import { HttpError, json } from '../http';
 import { bindInvite, isInviteToken, type JoinResult } from '../invites';
-import { CONSENT_DOC_VERSION, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
+import { consentVersion, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
 import { findStaff, staffGroups } from '../staff';
 import { consentFlags, findUser, requireUser, userGroups, type UserRow } from '../users';
@@ -19,7 +19,7 @@ async function profile(user: UserRow, identity: TelegramIdentity, join: JoinResu
   const sql = db();
   const [groups, flags] = await Promise.all([
     userGroups(sql, user.id),
-    consentFlags(sql, user.id, CONSENT_DOC_VERSION),
+    consentFlags(sql, user.id, consentVersion()),
   ]);
   const status = profileStatus({
     fullName: user.full_name,
@@ -53,7 +53,7 @@ async function profile(user: UserRow, identity: TelegramIdentity, join: JoinResu
     minor: status.minor,
     can_save_progress: status.canSaveProgress,
     access_ended: user.role === 'student' ? await accessEnded(sql, user.id) : false, // #108 ②: «доступ до» прошёл во всех потоках
-    consent_version: CONSENT_DOC_VERSION,
+    consent_version: consentVersion(),
     ...editionInfo(), // #108: режим установки и название — для экранов
   };
 }
@@ -117,19 +117,23 @@ export async function postJoin(req: Request): Promise<Response> {
   const token = identity.startParam;
   if (!isCourseToken(token)) throw new HttpError(400, 'no_course_link', 'Откройте ссылку на курс, которую прислал автор.');
   const body = await readJson(req);
-  if (body.doc_version !== CONSENT_DOC_VERSION) {
+  if (body.doc_version !== consentVersion()) {
     throw new HttpError(409, 'consent_outdated', 'Текст согласия обновился. Прочитайте его ещё раз.');
   }
   if (body.consent !== true) throw new HttpError(400, 'consent_required', 'Без согласия на обработку данных записаться нельзя.');
-  const f = rosterFields({ full_name: body.full_name, birth_year: body.birth_year }, true);
+  // Полная дата — 18 лет наступает в день рождения; только год — весь год 18-летия считаем несовершеннолетним (profile.ts)
+  const fields: Record<string, unknown> = { full_name: body.full_name, birth_year: body.birth_year };
+  if (body.birth_date !== undefined) fields.birth_date = body.birth_date; // нет ключа — по году (rosterFields смотрит на ключ)
+  const f = rosterFields(fields, true);
   if (f.birth_year === undefined) throw new HttpError(400, 'bad_birth_year', 'Год рождения: с 1950 по 2020.');
   const sql = db();
   const r = await registerByCourse(sql, token, {
     telegramUserId: identity.telegramUserId,
     fullName: f.full_name!,
     birthYear: f.birth_year,
+    birthDate: f.birth_date ?? null,
     language: cleanLanguage(body.ui_language) ?? cleanLanguage(identity.languageCode),
-    consentVersion: CONSENT_DOC_VERSION,
+    consentVersion: consentVersion(),
   });
   if (!r.userId) throw new HttpError(409, r.join.status, JOIN_REFUSED[r.join.status] ?? JOIN_REFUSED.invalid);
   const user = await findUser(sql, identity.telegramUserId);

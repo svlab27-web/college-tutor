@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { signInitData } from '../api/_lib/auth';
 import { closeDb, db } from '../api/_lib/db';
-import { CONSENT_DOC_VERSION } from '../api/_lib/profile';
+import { CONSENT_DOC_VERSION, EXPERT_CONSENT_VERSION } from '../api/_lib/profile';
 import { route } from '../api/_lib/router';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -90,7 +90,7 @@ const form = (o: Record<string, unknown> = {}) => ({
   full_name: 'Сейткали Арман',
   birth_year: 1995,
   consent: true,
-  doc_version: CONSENT_DOC_VERSION,
+  doc_version: EXPERT_CONSENT_VERSION, // у эксперта свой текст согласия — своя версия
   ...o,
 });
 
@@ -155,9 +155,11 @@ test('анкета: ФИО, год и согласие — запись учен
   assert.equal(r.body.join.status, 'joined');
   assert.equal(r.body.can_save_progress, true);
   assert.equal(r.body.access_ended, false);
+  assert.equal(r.body.consent_version, EXPERT_CONSENT_VERSION);
   const [u] = await db()<{ full_name_source: string; course_link: string; access_until: Date | null; consents: number }[]>`
     select u.full_name_source, m.course_link, m.access_until,
-           (select count(*)::int from consents c where c.user_id = u.id and c.kind = 'personal_data' and c.granted_via = 'telegram') as consents
+           (select count(*)::int from consents c where c.user_id = u.id and c.kind = 'personal_data' and c.granted_via = 'telegram'
+               and c.doc_version = ${EXPERT_CONSENT_VERSION}) as consents
       from users u join group_members m on m.user_id = u.id where u.telegram_user_id = ${r.tg}`;
   assert.deepEqual([u.full_name_source, u.course_link, u.access_until, u.consents], ['self', token, null, 1]);
   const after = (await call('GET', `/api/curator/course-link?group_id=${streamId}`, authorTg)).body.link.joins;
@@ -180,6 +182,8 @@ test('анкета: без ссылки в initData, без согласия, с
     ['i_' + 'A'.repeat(16), form(), 400, 'no_course_link'],
     [token, form({ consent: false }), 400, 'consent_required'],
     [token, form({ doc_version: 'old' }), 409, 'consent_outdated'],
+    [token, form({ doc_version: CONSENT_DOC_VERSION }), 409, 'consent_outdated'], // текст колледжа — не тот
+    [token, form({ birth_date: '2000-02-31' }), 400, 'bad_birth_date'],
     [token, form({ full_name: 'Арман' }), 400, 'bad_name'],
     [token, form({ full_name: '<b>Х</b> Y' }), 400, 'bad_name'],
     [token, form({ birth_year: 1900 }), 400, 'bad_birth_year'],
@@ -201,6 +205,11 @@ test('младше 18: записан, но до отметки согласия
   assert.equal(r.body.minor, true);
   assert.deepEqual(r.body.needs, ['parental_consent']);
   assert.equal(r.body.can_save_progress, false);
+  // Полная дата: 18 исполнилось в этом году — уже взрослый (по одному году весь год 18-летия — несовершеннолетний)
+  const adult = await register(token, { full_name: 'Ермеков Олжас', birth_date: `${new Date().getUTCFullYear() - 18}-01-01` });
+  assert.deepEqual([adult.status, adult.body.minor, adult.body.can_save_progress], [200, false, true]);
+  const byYear = await register(token, { full_name: 'Ермекова Сабина', birth_year: new Date().getUTCFullYear() - 18 });
+  assert.equal(byYear.body.minor, true);
 });
 
 test('ученик в базе открыл ссылку другого потока — сразу в поток, без анкеты; повторно — «уже ваш»', opts, async () => {
@@ -256,8 +265,10 @@ test('«доступ до»: срок от входа; прошёл — урок
   const r = await register(token, { full_name: 'Тулегенова Жанель' });
   const id = r.body.user.id;
   const [{ until }] = await db()<{ until: Date }[]>`select access_until as until from group_members where user_id = ${id}`;
+  // До конца 30-го дня от сегодняшнего по Казахстану: от 30 до 31 суток от входа, конец дня — 19:00 UTC
   const days = (until.getTime() - Date.now()) / 86_400_000;
-  assert.ok(days > 29.9 && days < 30.1, String(days));
+  assert.ok(days > 30 && days <= 31, String(days));
+  assert.equal(until.toISOString().slice(11), '19:00:00.000Z');
   assert.equal((await call('GET', '/api/lessons', r.tg)).status, 200);
 
   const past = await call('PATCH', `/api/curator/students/${id}/access`, authorTg, { body: { group_id: streamId, access_until: '2026-01-01' } });
@@ -276,4 +287,32 @@ test('«доступ до»: срок от входа; прошёл — урок
   assert.equal((await call('PATCH', `/api/curator/students/${id}/access`, strangerTg, { body: { group_id: streamId, access_until: null } })).status, 404);
   assert.equal((await call('PATCH', `/api/curator/students/${id}/access`, authorTg, { body: { group_id: stream2Id, access_until: null } })).status, 404);
   assert.equal((await call('PATCH', `/api/curator/students/${id}/access`, authorTg, { body: { group_id: streamId, access_until: '31.12.2026' } })).status, 400);
+  assert.equal((await call('PATCH', `/api/curator/students/${id}/access`, authorTg, { body: { group_id: streamId, access_until: '2026-02-31' } })).status, 400);
+});
+
+test('эксперт: без записи уроков нет — второй аккаунт или посторонний не обходит покупку и «доступ до»', opts, async () => {
+  const tg = ++nextTg;
+  const r = await call('GET', '/api/lessons', tg);
+  assert.deepEqual([r.status, r.body.error], [403, 'not_registered']);
+  assert.equal((await call('POST', '/api/answer', tg, { body: {} })).status, 403);
+  await withCollege(async () => assert.equal((await call('GET', '/api/lessons', tg)).status, 200)); // в колледже демо как было
+});
+
+test('бот нужен у куратора потока: администратор с ботом без куратора потока — 409; две выдачи разом — без 500', opts, async () => {
+  const sql = db();
+  const [{ id: g }] = await sql<{ id: string }[]>`insert into groups (title) values ('Поток без автора тест') returning id`;
+  const tg = ++nextTg;
+  const [{ id: adminId }] = await sql<{ id: string }[]>`
+    insert into users (telegram_user_id, full_name, full_name_source, birth_year, role, bot_write_at)
+    values (${tg}, 'Админ Тестовый', 'roster', 1980, 'admin', now()) returning id`;
+  await sql`insert into staff_roles (user_id, role) values (${adminId}, 'admin')`;
+  const no = await call('POST', '/api/curator/course-link', tg, { body: { group_id: g } });
+  assert.deepEqual([no.status, no.body.error], [409, 'bot_not_connected']);
+  assert.equal((await call('GET', `/api/curator/course-link?group_id=${g}`, tg)).body.connected, false);
+  await sql`insert into staff_assignments (user_id, group_id, role) values (${authorId}, ${g}, 'curator')`;
+  await connect();
+  const many = await Promise.all([1, 2, 3].map(() => call('POST', '/api/curator/course-link', tg, { body: { group_id: g } })));
+  assert.deepEqual(many.map((m) => m.status), [200, 200, 200]);
+  const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from course_links where group_id = ${g} and revoked_at is null`;
+  assert.equal(n, 1);
 });

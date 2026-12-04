@@ -5,8 +5,8 @@
 // PATCH  /api/curator/students/:id/access     — { group_id, access_until: 'YYYY-MM-DD' | null } — продлить / бессрочно
 //
 // Права — как у списка учеников: куратор потока (автор) или администратор (staff.ts, 'manage').
-// Ссылку курса выдаём только автору, подключившему бота (users.bot_write_at, 010): тревожные вопросы учеников,
-// вошедших по ссылке, приходят ему в Telegram — без бота они не дойдут никому.
+// Ссылку курса выдаём, только если у потока есть куратор (автор) с подключённым ботом (users.bot_write_at, 010):
+// тревожные вопросы учеников уходят кураторам потока в Telegram — без бота они не дойдут никому.
 
 import { MAX_JOINS_DEFAULT, newCourseToken, requireExpert } from '../courseLinks';
 import { UUID } from '../curator';
@@ -32,8 +32,13 @@ async function activeLink(groupId: string): Promise<LinkOut | null> {
   return row ? { ...row, created_at: new Date(row.created_at).toISOString() } : null;
 }
 
-async function connected(staffId: string): Promise<boolean> {
-  const [row] = await db()<{ ok: boolean }[]>`select (bot_write_at is not null) as ok from users where id = ${staffId}`;
+// Тревожные вопросы учеников уходят кураторам потока (crisisSend.ts) — значит, бот нужен у куратора потока,
+// а не у того, кто выдаёт ссылку (администратор может не быть куратором). Хоть один куратор с ботом — можно.
+async function connected(groupId: string): Promise<boolean> {
+  const [row] = await db()<{ ok: boolean }[]>`
+    select exists (
+      select 1 from staff_assignments a join users u on u.id = a.user_id
+       where a.group_id = ${groupId} and a.role = 'curator' and u.disabled_at is null and u.bot_write_at is not null) as ok`;
   return !!row?.ok;
 }
 
@@ -46,36 +51,42 @@ async function author(req: Request, groupId: unknown) {
 }
 
 export async function getCourseLink(req: Request): Promise<Response> {
-  const { staff, groupId } = await author(req, new URL(req.url).searchParams.get('group_id'));
-  return json(200, { link: await activeLink(groupId), connected: await connected(staff.id) });
+  const { groupId } = await author(req, new URL(req.url).searchParams.get('group_id'));
+  return json(200, { link: await activeLink(groupId), connected: await connected(groupId) });
 }
 
 export async function postCourseLink(req: Request): Promise<Response> {
   requireExpert();
   const body = await readJson(req);
   const { staff, groupId } = await author(req, body.group_id);
+  const createdBy = staff.id;
   const maxJoins = body.max_joins ?? MAX_JOINS_DEFAULT;
   if (!intIn(maxJoins, 1, 1000)) throw new HttpError(400, 'bad_max_joins', 'Сколько учеников может войти: от 1 до 1000.');
   const accessDays = body.access_days ?? null;
   if (accessDays !== null && !intIn(accessDays, 1, 3650)) {
     throw new HttpError(400, 'bad_access_days', 'Доступ: от 1 до 3650 дней или без срока.');
   }
-  if (!(await connected(staff.id))) {
-    throw new HttpError(409, 'bot_not_connected', 'Сначала подключите бота во вкладке «Обращения»: тревожные вопросы учеников приходят вам в Telegram.');
+  if (!(await connected(groupId))) {
+    throw new HttpError(
+      409,
+      'bot_not_connected',
+      'Сначала подключите бота во вкладке «Обращения» (это делает автор курса — куратор потока): тревожные вопросы учеников приходят ему в Telegram.',
+    );
   }
   await db().begin(async (tx) => {
+    await tx`select 1 from groups where id = ${groupId} for update`; // две выдачи разом — по очереди, без 500 на one_active
     await tx`update course_links set revoked_at = now() where group_id = ${groupId} and revoked_at is null`;
     await tx`
       insert into course_links (token, group_id, max_joins, access_days, created_by)
-      values (${newCourseToken()}, ${groupId}, ${maxJoins as number}, ${accessDays as number | null}, ${staff.id})`;
+      values (${newCourseToken()}, ${groupId}, ${maxJoins as number}, ${accessDays as number | null}, ${createdBy})`;
   });
   return json(200, { link: await activeLink(groupId), connected: true });
 }
 
 export async function deleteCourseLink(req: Request): Promise<Response> {
-  const { staff, groupId } = await author(req, new URL(req.url).searchParams.get('group_id'));
+  const { groupId } = await author(req, new URL(req.url).searchParams.get('group_id'));
   await db()`update course_links set revoked_at = now() where group_id = ${groupId} and revoked_at is null`;
-  return json(200, { link: null, connected: await connected(staff.id) });
+  return json(200, { link: null, connected: await connected(groupId) });
 }
 
 export async function patchStudentAccess(req: Request): Promise<Response> {
@@ -85,7 +96,8 @@ export async function patchStudentAccess(req: Request): Promise<Response> {
   const body = await readJson(req);
   const { groupId } = await author(req, body.group_id);
   const until = body.access_until;
-  if (until !== null && (typeof until !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(until) || isNaN(Date.parse(`${until}T00:00:00Z`)))) {
+  const real = (d: string) => !isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d; // не 2026-02-31
+  if (until !== null && (typeof until !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(until) || !real(until))) {
     throw new HttpError(400, 'bad_access_until', 'Доступ до: дата ГГГГ-ММ-ДД или без срока.');
   }
   // Включительно: доступ до конца этого дня по времени Казахстана (UTC+5, как todayInKazakhstan)

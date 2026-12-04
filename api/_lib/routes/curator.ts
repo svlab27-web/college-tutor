@@ -20,7 +20,7 @@
 import { db } from '../db';
 import { HttpError, json } from '../http';
 import { issueInvite, rosterFields, UUID } from '../curator';
-import { CONSENT_DOC_VERSION, profileStatus, todayInKazakhstan } from '../profile';
+import { consentVersion, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
 import { groupAccessSql, requireGroup, requireStaff, requireStudent, staffGroups } from '../staff';
 import { editionInfo } from '../edition';
@@ -86,7 +86,7 @@ async function loadStudents(groupId: string, onlyId?: string) {
     select u.id, u.full_name, u.birth_year, u.birth_date::text,
            (u.telegram_user_id is not null) as linked,
            exists (select 1 from consents c where c.user_id = u.id and c.kind = 'personal_data'
-                     and c.doc_version = ${CONSENT_DOC_VERSION} and c.revoked_at is null) as has_consent,
+                     and c.doc_version = ${consentVersion()} and c.revoked_at is null) as has_consent,
            pc.document_ref as parental_document, pc.granted_at as parental_at,
            inv.token as invite_token, inv.expires_at as invite_expires_at,
            coalesce(inv.expires_at <= now(), false) as invite_expired,
@@ -308,7 +308,7 @@ export async function postCuratorParental(req: Request): Promise<Response> {
     // Сканы не храним — только где лежит бумага (005); Telegram студента здесь не нужен
     await tx`
       insert into consents (user_id, kind, doc_version, granted_via, parent_name, document_ref, recorded_by)
-      values (${id}, 'parental', ${CONSENT_DOC_VERSION}, ${source}, ${parentName}, ${documentRef}, ${staff.id})`;
+      values (${id}, 'parental', ${consentVersion()}, ${source}, ${parentName}, ${documentRef}, ${staff.id})`;
   }).catch((e) => {
     // Уникальный индекс на действующее согласие родителя (006) — тоже «уже отмечено»
     if ((e as { code?: string }).code === '23505') throw new HttpError(409, 'parental_exists', 'Согласие родителя уже отмечено.');
