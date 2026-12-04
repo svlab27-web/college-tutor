@@ -708,7 +708,8 @@ function edFail(){const Ed=window.Ed;if(!Ed)return edShow();if(!Ed.ready)return;
   const st=LIVE_ERR&&LIVE_ERR.status; // 401/403 на /curator/groups — не сотрудник; иначе (и сбой списка учеников) — нет связи
   edGate(!LIVE&&(st===401||st===403)?'staff':'offline')}
 // Заглушка вместо кабинета: демо колледжа под ней не оставляем (его прочла бы программа чтения с экрана)
-function edGate(kind){document.getElementById('tabs').innerHTML='';document.getElementById('view').innerHTML='';window.Ed.gate(kind,lang);edShow()}
+// Ответ сервера пришёл после «нет связи» (12 с) — заменить её точной причиной; «нет связи» другую причину не перекрывает (ревью Эльвиры 63190, п. 3)
+function edGate(kind){document.getElementById('tabs').innerHTML='';document.getElementById('view').innerHTML='';if(kind!=='offline')window.Ed.ungate();window.Ed.gate(kind,lang);edShow()}
 const Ed=window.Ed;
 if(!Ed)edShow();
 else{
