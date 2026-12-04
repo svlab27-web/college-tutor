@@ -5,7 +5,7 @@ import { handleUpdate } from '../api/_lib/bot';
 import { formatCrisis } from '../api/_lib/crisisSend';
 import { brand, edition, editionInfo } from '../api/_lib/edition';
 import { say } from '../api/_lib/terms';
-import { crisisText, PROMPT_VERSION, promptVersion, rules } from '../api/_lib/tutor';
+import { crisisText, enoughText, fallbackReply, PROMPT_VERSION, promptVersion, rules } from '../api/_lib/tutor';
 
 // Переменные на время теста; вернуть как было
 async function withEnv(vars: Record<string, string | undefined>, fn: () => void | Promise<void>) {
@@ -50,6 +50,8 @@ test('college: тексты прежние дословно — бот, ошиб
     assert.equal(say('tutorOff'), 'Тьютор пока не включён для твоей группы. Пользуйся подсказками урока.');
     assert.match(rules('Python', 'ru'), /^Ты — тьютор студента колледжа по предмету «Python»\./);
     assert.match(rules('Python', 'ru'), /через пример из жизни студента колледжа,/);
+    assert.match(rules('Python', 'ru'), /Обращайся к студенту на «ты» \(по-казахски — на «сен»\)\.\nПол студента неизвестен: о нём не пиши/);
+    assert.equal(fallbackReply({ id: 's', title: 't', prompt: 'p', answer_type: 'choice', hints: [] } as never, 0, 'ru'), 'Перечитай условие и попробуй ответить — потом разберём вместе.');
     assert.equal(crisisText('ru', undefined), 'Если тебе сейчас тяжело — не нужно оставаться с этим в одиночку. Напиши своему куратору или близкому человеку.');
     assert.equal(crisisText('kk', undefined), 'Қазір саған қиын болса — сен жалғыз емессің. Кураторыңа немесе жақын адамыңа жаз.');
     assert.equal(promptVersion(), PROMPT_VERSION);
@@ -72,8 +74,13 @@ test('expert: название школы и «автор курса» — бо�
     assert.match(r, /^Ты — тьютор ученика онлайн-курса «Английский для путешествий»\./);
     assert.match(r, /через пример из повседневной жизни,/);
     assert.ok(!/колледж/i.test(r));
-    assert.match(crisisText('ru', '150'), /Напиши близкому человеку или автору курса\. Телефон доверия: 150/);
-    assert.match(crisisText('kk', undefined), /курс авторына жаз\.$/);
+    assert.equal(crisisText('ru', '150'), 'Если вам сейчас тяжело — не нужно оставаться с этим в одиночку. Напишите близкому человеку или автору курса. Телефон доверия: 150 (бесплатно, круглосуточно).');
+    assert.match(crisisText('kk', undefined), /курс авторына жазыңыз\.$/);
+    assert.match(r, /на «вы» \(по-казахски — на «сіз»\)/);
+    assert.ok(!/на «ты»|«сен»|объясни своими/.test(r), 'эксперт — на «вы»');
+    assert.equal(fallbackReply({ id: 's', title: 't', prompt: 'p', answer_type: 'choice', hints: [] } as never, 0, 'ru'), 'Перечитайте условие и попробуйте ответить — потом разберём вместе.');
+    assert.equal(enoughText('ru'), 'Давайте попробуем ответить — потом разберём.');
+    assert.equal(say('tutorOff'), 'Тьютор пока не включён для вашего потока. Пользуйтесь подсказками урока.');
     assert.equal(promptVersion(), `${PROMPT_VERSION}-expert`);
     const c = formatCrisis([crisisItem], 'ru').text;
     assert.match(c, /<b>Ученик без ФИО<\/b>/);

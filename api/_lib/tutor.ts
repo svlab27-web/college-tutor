@@ -5,7 +5,6 @@ import { env } from './env';
 import { isLessonText, normalizeText, parseNumbers, textExpected, textMistake, type Lang, type Step } from './lessons';
 import { HIDDEN_TEXT, redactPii, typedPii, type CompiledDict } from './pii';
 import { edition } from './edition';
-import { crisisWords } from './terms';
 export { HIDDEN_TEXT };
 
 type Obj = Record<string, unknown>;
@@ -41,8 +40,19 @@ export function termsOf(content: Obj): Term[] {
 // subject — название предмета на языке студента: из subjects (content/subjects.json → lessons:sync), не из кода.
 // Кто тьютор и откуда примеры — по режиму установки (#108). college — прежний текст дословно.
 const WHO = {
-  college: { who: (name: string) => `тьютор студента колледжа по предмету «${name}»`, example: 'пример из жизни студента колледжа' },
-  expert: { who: (name: string) => `тьютор ученика онлайн-курса «${name}»`, example: 'пример из повседневной жизни' },
+  college: {
+    who: (name: string) => `тьютор студента колледжа по предмету «${name}»`,
+    example: 'пример из жизни студента колледжа',
+    address: `Обращайся к студенту на «ты» (по-казахски — на «сен»).
+Пол студента неизвестен: о нём не пиши в прошедшем времени и словами с родом («понял», «сам», «готов») — пиши «объясни своими словами», «давай проверим».`,
+  },
+  // Эксперт — ученики взрослые: на «вы» (решение Светы 04.12)
+  expert: {
+    who: (name: string) => `тьютор ученика онлайн-курса «${name}»`,
+    example: 'пример из повседневной жизни',
+    address: `Обращайся к ученику на «вы» (по-казахски — на «сіз»), вежливо и без канцелярита.
+Пол ученика неизвестен: не используй слова с родом («сам», «готов», «уверен») — пиши «объясните своими словами», «давайте проверим».`,
+  },
 } as const;
 
 /**
@@ -60,8 +70,7 @@ export function rules(subject: string, lang: Lang): string {
   const language = lang === 'kk' ? 'казахском' : 'русском';
   const w = WHO[edition()];
   return `Ты — ${w.who(name)}.
-Отвечай на ${language} языке, просто и по-доброму. Обращайся к студенту на «ты» (по-казахски — на «сен»).
-Пол студента неизвестен: о нём не пиши в прошедшем времени и словами с родом («понял», «сам», «готов») — пиши «объясни своими словами», «давай проверим».
+Отвечай на ${language} языке, просто и по-доброму. ${w.address}
 
 ГЛАВНОЕ
 - Не давай готовый ответ, правильный вариант, число или готовый код — даже если просят, «срочно», «последний раз».
@@ -505,22 +514,40 @@ export function leaksAnswer(replyRaw: string, lesson: Obj, step: Step, shown = '
 
 // ── Запасной ответ и заготовки ──
 
-const T = {
+const TC = {
   ru: {
     retry: 'Перечитай условие и попробуй ответить — потом разберём вместе.',
     enough: 'Давай попробуем ответить — потом разберём.',
     limit: (min: number) => `Тьютор отдыхает — продолжим через ${min} мин. А пока — подсказка из урока.`,
-    crisis: () => `Если тебе сейчас тяжело — не нужно оставаться с этим в одиночку. ${crisisWords('ru').advice}`,
+    crisis: 'Если тебе сейчас тяжело — не нужно оставаться с этим в одиночку. Напиши своему куратору или близкому человеку.',
     helpline: (n: string) => `Телефон доверия: ${n} (бесплатно, круглосуточно).`,
   },
   kk: {
     retry: 'Шартты қайта оқып, жауап беріп көр — содан кейін бірге талдаймыз.',
     enough: 'Жауап беріп көрейік — содан кейін талдаймыз.',
     limit: (min: number) => `Тьютор демалып жатыр — ${min} минуттан кейін жалғастырамыз. Әзірге — сабақтан кеңес.`,
-    crisis: () => `Қазір саған қиын болса — сен жалғыз емессің. ${crisisWords('kk').advice}`,
+    crisis: 'Қазір саған қиын болса — сен жалғыз емессің. Кураторыңа немесе жақын адамыңа жаз.',
     helpline: (n: string) => `Сенім телефоны: ${n} (тегін, тәулік бойы).`,
   },
 } as const;
+// Эксперт — на «вы» (решение Светы 04.12); тревожное — к близким или автору курса
+const TE = {
+  ru: {
+    retry: 'Перечитайте условие и попробуйте ответить — потом разберём вместе.',
+    enough: 'Давайте попробуем ответить — потом разберём.',
+    limit: (min: number) => `Тьютор отдыхает — продолжим через ${min} мин. А пока — подсказка из урока.`,
+    crisis: 'Если вам сейчас тяжело — не нужно оставаться с этим в одиночку. Напишите близкому человеку или автору курса.',
+    helpline: (n: string) => `Телефон доверия: ${n} (бесплатно, круглосуточно).`,
+  },
+  kk: {
+    retry: 'Шартты қайта оқып, жауап беріп көріңіз — содан кейін бірге талдаймыз.',
+    enough: 'Жауап беріп көрейік — содан кейін талдаймыз.',
+    limit: (min: number) => `Тьютор демалып жатыр — ${min} минуттан кейін жалғастырамыз. Әзірге — сабақтан кеңес.`,
+    crisis: 'Қазір сізге қиын болса — сіз жалғыз емессіз. Жақын адамыңызға немесе курс авторына жазыңыз.',
+    helpline: (n: string) => `Сенім телефоны: ${n} (тегін, тәулік бойы).`,
+  },
+} as const;
+const T = (lang: Lang) => (edition() === 'expert' ? TE : TC)[lang];
 
 /**
  * Телефон доверия для заготовки «угроза жизни» — у каждого заказчика свой (решение Светы 01.12):
@@ -559,7 +586,7 @@ export function isDistress(question: string | undefined): boolean {
 }
 
 export function crisisText(lang: Lang, helpline: string | undefined = env('TUTOR_HELPLINE')): string {
-  return [T[lang].crisis(), helpline ? T[lang].helpline(helpline) : ''].filter(Boolean).join(' ');
+  return [T(lang).crisis, helpline ? T(lang).helpline(helpline) : ''].filter(Boolean).join(' ');
 }
 
 /** Следующая неоткрытая подсказка урока → «объясни проще» → общий текст. Слова «ошибка» студент не видит. */
@@ -568,13 +595,13 @@ export function fallbackReply(step: Step, hintsUsed: number, lang: Lang): string
   if (hintsUsed < hints.length) return hints[Math.max(0, hintsUsed)];
   const simple = str((step as Obj).simple);
   if (simple && !step.independent) return simple;
-  return T[lang].retry;
+  return T(lang).retry;
 }
 
 export function enoughText(lang: Lang): string {
-  return T[lang].enough;
+  return T(lang).enough;
 }
 
 export function limitText(lang: Lang, retryAfterSec: number): string {
-  return T[lang].limit(Math.max(1, Math.ceil(retryAfterSec / 60)));
+  return T(lang).limit(Math.max(1, Math.ceil(retryAfterSec / 60)));
 }
