@@ -93,8 +93,9 @@ export async function postMe(req: Request): Promise<Response> {
       say('rosterOnly'),
     );
   }
-  const uiLanguage = cleanLanguage(body.ui_language);
-  if (!uiLanguage) throw new HttpError(400, 'bad_language', 'Язык: ru или kk.');
+  const asked = cleanLanguage(body.ui_language);
+  if (!asked) throw new HttpError(400, 'bad_language', 'Язык: ru или kk.');
+  const uiLanguage = isExpert() ? 'ru' : asked; // Эксперт — только русский (решение Светланы 04.12)
 
   const sql = db();
   const user = await requireUser(sql, identity.telegramUserId);

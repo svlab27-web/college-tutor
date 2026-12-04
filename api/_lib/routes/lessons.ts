@@ -85,6 +85,7 @@ export async function viewer(sql: Sql, req: Request, opts: { allowEnded?: boolea
 const seedOf = (v: Viewer) => v.user?.id ?? `tg:${v.telegramUserId}`;
 
 export function langOf(req: Request, body?: Obj): Lang {
+  if (isExpert()) return 'ru'; // эксперт — только русский, и для старого экрана с ?lang=kk (решение Светланы 04.12)
   return cleanLanguage(body?.lang ?? new URL(req.url).searchParams.get('lang')) ?? 'ru';
 }
 
