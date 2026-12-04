@@ -17,6 +17,8 @@
   const pad=n=>String(n).padStart(2,'0');
 
   function isoOk(y,m,d){const t=new Date(Date.UTC(y,m-1,d));return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d}
+  // Нижний год: у эксперта с 1920 (взрослые покупатели), в колледже с 1950 — как на сервере (api/_lib/curator.ts)
+  const MINY=()=>window.Ed&&window.Ed.expert?1920:1950;
   function yy(n){const cur=new Date().getFullYear()%100;return n<=cur?2000+n:1900+n}
 
   // Значение ячейки → {date:'YYYY-MM-DD'} | {year:YYYY} | null
@@ -25,20 +27,20 @@
     // Excel/SheetJS отдаёт дату около полуночи со сдвигом (исторические пояса) — округляем до ближайшего дня
     if(v instanceof Date&&!isNaN(v)){const t=new Date(v.getTime()+12*3600e3);return{date:t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())}}
     if(typeof v==='number'){
-      if(Number.isInteger(v)&&v>=1950&&v<=2020)return{year:v};
+      if(Number.isInteger(v)&&v>=MINY()&&v<=2020)return{year:v};
       if(v>18000&&v<45000){const t=new Date(Date.UTC(1899,11,30)+Math.round(v)*864e5);return{date:t.toISOString().slice(0,10)}} // дата Excel
       return null}
     const s=String(v).trim().replace(/\s*(г\.?|года|ж\.?|жыл)$/i,'');
     let m;
     if((m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})$/))){const d=+m[1],mo=+m[2],y=m[3].length===2?yy(+m[3]):+m[3];return isoOk(y,mo,d)?{date:y+'-'+pad(mo)+'-'+pad(d)}:null}
     if((m=s.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/))){const y=+m[1],mo=+m[2],d=+m[3];return isoOk(y,mo,d)?{date:y+'-'+pad(mo)+'-'+pad(d)}:null}
-    if((m=s.match(/^(\d{4})$/))&&+m[1]>=1950&&+m[1]<=2020)return{year:+m[1]};
+    if((m=s.match(/^(\d{4})$/))&&+m[1]>=MINY()&&+m[1]<=2020)return{year:+m[1]};
     return null}
 
   function cleanName(s){
     return String(s).replace(/\s+/g,' ').trim()
       .split(' ').map(w=>w.length>1&&w===w.toUpperCase()?w[0]+w.slice(1).toLowerCase():w).join(' ')}
-  const isIndex=v=>typeof v==='number'?v<1950&&Number.isInteger(v):/^\d{1,3}[.)]?$/.test(String(v).trim());
+  const isIndex=v=>typeof v==='number'?v<MINY()&&Number.isInteger(v):/^\d{1,3}[.)]?$/.test(String(v).trim());
   const nameLike=v=>/^[\p{L}\p{M}' .-]+$/u.test(String(v).trim())&&/\p{L}/u.test(String(v)); // без цифр: «ИС-21», телефон, почта — не ФИО
 
   // Таблица ячеек → строки {name, birth:{date}|{year}|null, raw}
