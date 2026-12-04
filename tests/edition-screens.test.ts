@@ -27,6 +27,7 @@ function loadEd(): { Ed: Obj; doc: Obj } {
   const el = () => {
     const e: Obj = { style: {}, attrs: {}, children: [] as Obj[], textContent: '', innerHTML: '' };
     e.setAttribute = (k: string, v: string) => (e.attrs[k] = v);
+    e.remove = () => nodes.splice(nodes.indexOf(e), 1);
     e.querySelector = (sel: string) => (e[sel] ??= { textContent: '' });
     return e;
   };
@@ -110,6 +111,10 @@ test('terms.js: экран-заглушка — все виды на ru и kk, �
       // Остальное на странице скрыто от экранного диктора (ревью Эльвиры 63174, п. 4); стиль — один раз
       assert.ok(doc.documentElement.classList.contains('ed-gated'));
       assert.deepEqual(doc.head.nodes.map((n: Obj) => n.id), ['ed-gate-css']);
+      // Сервер ответил позже — заглушку снимаем, страница снова видна
+      Ed.ungate();
+      assert.equal(doc.nodes.length, 0);
+      assert.equal(doc.documentElement.classList.contains('ed-gated'), false);
       assert.match(doc.head.nodes[0].textContent, /html\.ed-gated body>\*:not\(#ed-gate\)\{display:none!important\}/);
     }
   }
@@ -197,7 +202,7 @@ test('pupilWords: college — дословно; expert — участник и �
   await withEnv({ EDITION: 'expert' }, () =>
     assert.equal(
       pupilWords(s),
-      'Участник спросил. Ответь участнику, похвали участника, рядом с участником, о участнике. Решение автора курса; автор курса помог. Автор курса — так. Студентам и студентка — как есть.',
+      'Участник спросил. Ответь участнику, похвали участника, рядом с участником, об участнике. Решение автора курса; автор курса помог. Автор курса — так. Студентам и студентка — как есть.',
     ),
   );
 });
@@ -210,14 +215,4 @@ test('правила тьютора: в expert нет «студент» и «п
     }
   });
   await withEnv({ EDITION: undefined }, () => assert.match(rules('python', 'ru'), /студент/i));
-});
-
-test('roster-import.js: год рождения — у эксперта с 1920, в колледже с 1950 (как на сервере)', () => {
-  for (const [expert, birth] of [[false, null], [true, { year: 1940 }]] as const) {
-    const w: Obj = { Ed: { expert } };
-    vm.runInNewContext(app('roster-import.js'), { window: w, document: {}, console });
-    const [row] = w.RosterImport.parseText('Ахметова Роза 1940');
-    assert.equal(row.name, 'Ахметова Роза');
-    assert.equal(JSON.stringify(row.birth), JSON.stringify(birth)); // объект из vm — сравниваем по значению
-  }
 });

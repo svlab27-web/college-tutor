@@ -11,9 +11,13 @@
   // Режим установки (#108): из ответа /api/me; нет ответа или вне Telegram — из /api/edition (без входа)
   const Ed=window.Ed;
   // /api/edition — сразу, параллельно с /api/me: без базы отвечает быстрее, и прототип колледжа не мелькнёт в expert
-  // Не дольше 4 с: завис — считаем college, как раньше (MeReady и таймеры показа не ждут его дольше; ревью Эльвиры 63174, п. 3)
-  const ctl=window.AbortController?new AbortController():null;if(ctl)setTimeout(()=>ctl.abort(),4000);
-  const ED=Ed?fetch('/api/edition',ctl?{signal:ctl.signal}:{}).then(r=>r.ok?r.json():null).then(info=>{Ed.set(info);return info}).catch(()=>null):Promise.resolve(null);
+  // Не дольше 4 с: завис — считаем college, как раньше (MeReady и таймеры показа не ждут его дольше; ревью Эльвиры 63174, п. 3).
+  // Осознанно: если в expert сам /api/edition (без базы) дольше 4 с, а /api/me упал, — покажется демо колледжа (как до ①б).
+  // Таймер — через Promise.race: в старых webview нет AbortController; он только обрывает запрос, если есть.
+  const ctl=window.AbortController?new AbortController():null;
+  const ED=!Ed?Promise.resolve(null):Promise.race([
+    fetch('/api/edition',ctl?{signal:ctl.signal}:{}).then(r=>r.ok?r.json():null).then(info=>{Ed.set(info);return info}).catch(()=>null),
+    new Promise(r=>setTimeout(()=>{if(ctl)ctl.abort();r(null)},4000))]);
   window.EdReady=ED; // role.js, learn.js: прежде чем показать прототип колледжа по таймеру — дождаться режима
   window.MeReady=!initData?Promise.resolve(null):
     fetch('/api/me',{headers:window.ApiHeaders()})
@@ -22,8 +26,10 @@
       .then(me=>me?(Ed&&Ed.set(me),me):ED.then(()=>null));
   // Эксперт: /api/me молчит 12 с (база не отвечает) — заглушка «нет связи», как в кабинете автора (ревью Эльвиры 63174, п. 1).
   // В college — как раньше: через 4 с прототип, ответ сервера подхватывается, когда придёт.
-  if(initData&&Ed){let answered=false;window.MeReady.then(()=>{answered=true});
-    setTimeout(()=>{if(!answered&&Ed.expert)Ed.gate('offline',lang)},12000)}
+  // Сервер ответил позже (холодный старт) — заглушку по таймеру снимаем, экран под ней уже собран.
+  if(initData&&Ed){let answered=false,byTimer=false;const done=me=>{answered=true;if(byTimer&&me)Ed.ungate()};
+    window.MeReady.then(done,()=>done(null));
+    setTimeout(()=>{if(!answered&&Ed.expert){byTimer=true;Ed.gate('offline',document.documentElement.lang==='kk'?'kk':lang)}},12000)}
 
   let lang=null;try{lang=localStorage.getItem('my-college-lang')}catch(e){}
   if(lang!=='ru'&&lang!=='kk'){const u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;lang=u&&/^kk/i.test(u.language_code||'')?'kk':'ru'}

@@ -67,6 +67,9 @@
     document.body?put():document.addEventListener('DOMContentLoaded',put);
   };
 
+  // Снять заглушку (session.js: «нет связи» по таймеру, а сервер всё же ответил)
+  Ed.ungate=function(){const g=document.getElementById('ed-gate');if(g)g.remove();document.documentElement.classList.remove('ed-gated')};
+
   // ── Замены строк (expert) ──────────────────────────────────
   Ed.TERMS={
     // app/learn.js — уроки участника
