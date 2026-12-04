@@ -20,8 +20,10 @@
     if(store(LANG_KEY,'ru')!=='ru')return false; // хранилище недоступно — без перезагрузки (иначе по кругу)
     document.documentElement.lang='ru';return true;
   }
-  // Режим уже знаем с прошлого раза — русский ставим до того, как остальные скрипты прочтут язык (без перезагрузки)
-  if(store(ED_KEY)==='expert')forceRu();
+  // Режим уже знаем с прошлого раза — русский ставим до того, как остальные скрипты прочтут язык (без перезагрузки),
+  // и переключатель скрыт сразу, даже если сервер ответит не скоро. Хранилище закрыто — интерфейс может остаться
+  // казахским, но уроки и тьютор сервер в expert всё равно отдаёт на русском (langOf).
+  if(store(ED_KEY)==='expert'){forceRu();document.documentElement.classList.add('ed-expert')}
   // Переключатель языка в expert скрыт: шапка, уроки, «Кто вы?», кабинет
   {const st=document.createElement('style');st.textContent='html.ed-expert .lang-switch,html.ed-expert .role-lang{display:none!important}';
     (document.head||document.documentElement).appendChild(st)}
@@ -33,9 +35,12 @@
     Ed.ready=true;Ed.expert=info.edition==='expert';
     Ed.school=String(info.school_name||'').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,60)||'Онлайн-школа'; // идёт и в innerHTML — без тегов
     const was=store(ED_KEY);store(ED_KEY,Ed.expert?'expert':'college');
+    if(!Ed.expert)document.documentElement.classList.remove('ed-expert'); // класс мог остаться из прошлого режима
     if(Ed.expert){document.documentElement.classList.add('ed-expert');document.title=Ed.school;
-      // Первый вход в expert на казахском: русский сохранили — открываем страницу заново, один раз
-      if(was!=='expert'&&forceRu()){location.reload();return}}
+      // Первый вход в expert на казахском: русский сохранили — открываем страницу заново, один раз за сеанс
+      // (метка в sessionStorage: если браузер теряет сохранённое, по кругу не перезагружаем)
+      let again=false;try{again=sessionStorage.getItem('my-college-ru-reload')==='1';if(!again)sessionStorage.setItem('my-college-ru-reload','1')}catch(e){again=true}
+      if(was!=='expert'&&!again&&forceRu()){location.reload();return}}
     fns.splice(0).forEach(f=>{try{f(Ed)}catch(e){}});
   };
   // Подписка: вызовем, как только режим станет известен (или сразу, если уже известен)

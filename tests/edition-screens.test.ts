@@ -48,6 +48,8 @@ function loadEd(o: { ls?: Record<string, string>; tgLang?: string } = {}): { Ed:
   if (o.ls) {
     const ls = o.ls;
     ctx.localStorage = { getItem: (k: string) => ls[k] ?? null, setItem: (k: string, v: string) => (ls[k] = String(v)) };
+    const ss: Record<string, string> = {};
+    ctx.sessionStorage = { getItem: (k: string) => ss[k] ?? null, setItem: (k: string, v: string) => (ss[k] = String(v)) };
     ctx.location = { reload: () => reloads++ };
   }
   if (o.tgLang) ctx.window.Telegram = { WebApp: { initDataUnsafe: { user: { language_code: o.tgLang } } } };
@@ -238,6 +240,7 @@ test('terms.js: казахский в expert не показываем — пе�
   ls['my-college-lang'] = 'kk';
   const b = loadEd({ ls, tgLang: 'kk' });
   assert.deepEqual([ls['my-college-lang'], b.doc.documentElement.lang], ['ru', 'ru']);
+  assert.ok(b.doc.documentElement.classList.contains('ed-expert')); // переключатель скрыт сразу, до ответа сервера
   b.Ed.set({ edition: 'expert', school_name: 'Школа' });
   assert.equal(b.reloads(), 0);
 
