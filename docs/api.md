@@ -71,6 +71,7 @@
 | Метод | Путь | Что делает |
 |---|---|---|
 | GET | `/api/health` | Жив ли сервер и доступна ли база (#34) |
+| GET | `/api/edition` | Режим установки и название школы: `{ edition, school_name }`. Без входа и без базы (#108) |
 | GET | `/api/me` | Профиль, роль, группы, язык, что не заполнено. По `start_param` — вступление в группу |
 | POST | `/api/me` | Язык интерфейса (ФИО и год — только куратор) |
 | POST | `/api/join` | Режим «эксперт» (#108 ②): анкета участника по ссылке курса — `{ full_name, birth_year, birth_date?, consent: true, doc_version }`; ссылка — из `start_param` подписанного initData. 409 — `full` / `revoked` / `invalid` / `already_registered` |

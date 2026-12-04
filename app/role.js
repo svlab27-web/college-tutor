@@ -17,7 +17,7 @@
   if(inTg&&window.MeReady&&!q.has('choose')){
     // Пока сервер не ответил, кто вошёл, — не показываем страницу (куратор не увидит мельком экран студента)
     const root=document.documentElement;root.style.visibility='hidden';
-    const reveal=()=>{root.style.visibility=''};setTimeout(reveal,4000); // сервер молчит — показываем демо
+    const reveal=()=>{root.style.visibility=''};setTimeout(()=>(window.EdReady||Promise.resolve()).then(()=>{if(!(window.Ed&&window.Ed.expert))reveal()}),4000); // сервер молчит — показываем демо, когда ясно, что не expert (в expert демо колледжа нет)
     window.MeReady.then(me=>{
       if(!(me&&me.registered&&me.user&&(me.user.role==='teacher'||me.user.role==='admin')))reveal();
       if(me&&me.registered){
@@ -28,6 +28,9 @@
         return;
       }
       if(me&&me.join&&window.showJoinNotice)window.showJoinNotice(me); // ссылка не сработала — объясняем, дальше демо
+      // Эксперт: без ссылки на курс — не демо колледжа, а «откройте ссылку на курс»; нет связи — «нет связи» (#108)
+      const Ed=window.Ed;
+      if(Ed&&Ed.expert){reveal();Ed.gate(me?'link':'offline',document.documentElement.lang,me&&window.joinReason?window.joinReason(me):'');return} // причина ссылки — в самой заглушке
       demo(me&&me.join?'student':'');
     });
     return;
