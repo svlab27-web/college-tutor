@@ -17,7 +17,7 @@ type Sql = postgres.Sql | postgres.TransactionSql; // как в routes/lessons.t
  * Режим «эксперт» (#108 ②, ревью Эльвиры 63174): поток = курс, «доступ до» — на поток. Берём только потоки
  * с действующим доступом (истёк курс А — его уроки закрыты, даже если курс Б открыт), а без педагога
  * (курса) в потоке — ничего, не «все уроки школы». withEnded — для заготовки тревожного после срока (tutor.ts).
- * В колледже access_until всегда null — выборка прежняя.
+ * В колледже условия по access_until нет вовсе — запрос прежний и не зависит от миграции 014 (ревью Эльвиры 63182).
  */
 export async function studentSubjects(sql: Sql, userId: string, withEnded = false): Promise<string[] | null> {
   const rows = await sql<{ subject_id: string }[]>`
@@ -25,7 +25,7 @@ export async function studentSubjects(sql: Sql, userId: string, withEnded = fals
       from group_members m
       join staff_assignments a on a.group_id = m.group_id and a.role = 'teacher'
      where m.user_id = ${userId} and m.role = 'student'
-       and (${withEnded} or m.access_until is null or m.access_until > now())`;
+       ${isExpert() && !withEnded ? sql`and (m.access_until is null or m.access_until > now())` : sql``}`;
   if (rows.length) return rows.map((r) => r.subject_id);
   return isExpert() ? [] : null;
 }

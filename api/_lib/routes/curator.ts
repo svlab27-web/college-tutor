@@ -23,7 +23,7 @@ import { issueInvite, rosterFields, UUID } from '../curator';
 import { consentVersion, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
 import { groupAccessSql, requireGroup, requireStaff, requireStudent, staffGroups } from '../staff';
-import { editionInfo } from '../edition';
+import { editionInfo, isExpert } from '../edition';
 
 const NAME_ERROR_PREFIX = 'Ошибка в ФИО:'; // так help.ts записывает «сообщить об ошибке»
 
@@ -94,7 +94,8 @@ async function loadStudents(groupId: string, onlyId?: string) {
              where h.user_id = u.id and h.status = 'new' and h.text like ${NAME_ERROR_PREFIX + '%'}) as name_errors,
            (select count(*)::int from help_requests h
              where h.user_id = u.id and h.status = 'new' and h.text not like ${NAME_ERROR_PREFIX + '%'}) as open_help,
-           m.access_until, (m.course_link is not null) as by_course_link
+           -- Колонки 014 читаем только у эксперта: колледж не зависит от порядка выкладки кода и 014 (ревью Эльвиры 63182)
+           ${isExpert() ? sql`m.access_until, (m.course_link is not null) as by_course_link` : sql`null::timestamptz as access_until, false as by_course_link`}
       from group_members m
       join users u on u.id = m.user_id and u.role = 'student'
       left join lateral (
