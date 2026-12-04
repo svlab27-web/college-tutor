@@ -73,7 +73,7 @@ test('expert: название школы и «автор курса» — бо�
       assert.ok(!/колледж|куратор|групп|методист/i.test(say(k)), `${k}: ${say(k)}`);
     }
     const r = rules('Английский для путешествий', 'ru');
-    assert.match(r, /^Ты — тьютор ученика онлайн-курса «Английский для путешествий»\./);
+    assert.match(r, /^Ты — тьютор участника онлайн-курса «Английский для путешествий»\./);
     assert.match(r, /через пример из повседневной жизни,/);
     assert.ok(!/колледж/i.test(r));
     assert.equal(crisisText('ru', '150'), 'Если вам сейчас тяжело — не нужно оставаться с этим в одиночку. Напишите близкому человеку или автору курса. Телефон доверия: 150 (бесплатно, круглосуточно).');
@@ -83,13 +83,13 @@ test('expert: название школы и «автор курса» — бо�
     assert.equal(fallbackReply({ id: 's', title: 't', prompt: 'p', answer_type: 'choice', hints: [] } as never, 0, 'ru'), 'Перечитайте условие и попробуйте ответить — потом разберём вместе.');
     assert.equal(enoughText('ru'), 'Давайте попробуем ответить — потом разберём.');
     assert.equal(say('tutorOff'), 'Тьютор пока не включён для вашего потока. Пользуйтесь подсказками урока.');
-    assert.equal(promptVersion(), `${PROMPT_VERSION}-expert`);
+    assert.equal(promptVersion(), `${PROMPT_VERSION}-expert3`);
     assert.match(piiBlockMessage('ru'), /^Уберите из вопроса .* Пишите только вопрос по уроку\.$/);
     assert.match(piiHiddenMessage('kk'), /жазыңыз\.$/);
     for (const l of ['ru', 'kk'] as const) assert.ok(!/(?:Убери |пиши |жаз\.|алып таста —)/.test(piiBlockMessage(l) + piiHiddenMessage(l)), l);
     const c = formatCrisis([crisisItem], 'ru').text;
-    assert.match(c, /<b>Ученик без ФИО<\/b>/);
-    assert.match(c, /к близким или к автору курса\. Свяжитесь с учеником\.$/);
-    assert.match(formatCrisis([crisisItem], 'kk').text, /Тыңдаушымен байланысыңыз\.$/);
+    assert.match(c, /<b>Участник без ФИО<\/b>/);
+    assert.match(c, /к близким или к автору курса\. Свяжитесь с участником\.$/);
+    assert.match(formatCrisis([crisisItem], 'kk').text, /Қатысушымен байланысыңыз\.$/);
   });
 });

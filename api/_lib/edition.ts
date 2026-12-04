@@ -31,7 +31,7 @@ export const isExpert = (): boolean => edition() === 'expert';
 /** Название продукта для людей: «Мой колледж» или название школы эксперта (до 60 знаков, одной строкой). */
 export function brand(): string {
   if (!isExpert()) return 'Мой колледж';
-  const name = (env('SCHOOL_NAME') ?? '').replace(/\s+/g, ' ').trim();
+  const name = (env('SCHOOL_NAME') ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(); // попадает в разметку экранов — без тегов
   return name ? Array.from(name).slice(0, 60).join('') : 'Онлайн-школа';
 }
 
