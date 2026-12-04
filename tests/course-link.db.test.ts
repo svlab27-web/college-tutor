@@ -396,3 +396,29 @@ test('год рождения: у эксперта — с 1920, в коллед�
   assert.deepEqual([tooOld.status, tooOld.body.error], [400, 'bad_birth_year']);
   await withCollege(async () => assert.throws(() => rosterFields({ birth_year: 1940 }, false), /с 1950 по 2020/));
 });
+
+test('эксперт — только русский: анкета с казахским Telegram и ui_language kk — язык ru', opts, async () => {
+  const tg = ++nextTg;
+  const token = await newLink(streamId);
+  const res = await route(
+    new Request('http://localhost/api/join', {
+      method: 'POST',
+      headers: { 'x-telegram-init-data': initDataLang(tg, token, 'kk'), 'content-type': 'application/json' },
+      body: JSON.stringify(form({ full_name: 'Нурланова Айгерим', ui_language: 'kk' })),
+    }),
+  );
+  const body = (await res.json()) as any;
+  assert.equal(res.status, 200, JSON.stringify(body));
+  assert.equal(body.language, 'ru');
+  const [u] = await db()<{ ui_language: string }[]>`select ui_language from users where telegram_user_id = ${tg}`;
+  assert.equal(u.ui_language, 'ru');
+});
+
+function initDataLang(telegramId: number, startParam: string, lang: string): string {
+  const fields: Record<string, string> = {
+    auth_date: String(Math.floor(Date.now() / 1000)),
+    user: JSON.stringify({ id: telegramId, first_name: 'Тест', language_code: lang }),
+    start_param: startParam,
+  };
+  return new URLSearchParams({ ...fields, hash: signInitData(fields, BOT_TOKEN) }).toString();
+}

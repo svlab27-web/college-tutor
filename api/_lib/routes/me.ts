@@ -11,7 +11,7 @@ import { readJson, requireIdentity } from '../session';
 import { findStaff, staffGroups } from '../staff';
 import { consentFlags, findUser, requireUser, userGroups, type UserRow } from '../users';
 import { say } from '../terms';
-import { editionInfo } from '../edition';
+import { editionInfo, isExpert } from '../edition';
 import { accessEnded, isCourseToken, joinCourseAsUser, previewCourse, registerByCourse, requireExpert } from '../courseLinks';
 import { birthRangeText, rosterFields } from '../curator';
 
@@ -27,9 +27,11 @@ async function profile(user: UserRow, identity: TelegramIdentity, join: JoinResu
     ...flags,
     today: todayInKazakhstan(),
   });
-  // Язык: выбор студента → язык Telegram → язык первой группы → русский
-  const language =
-    user.ui_language ?? cleanLanguage(identity.languageCode) ?? cleanLanguage(groups[0]?.language) ?? 'ru';
+  // Язык: выбор студента → язык Telegram → язык первой группы → русский.
+  // Эксперт — только русский: казахский в expert пока не показываем (решение Светланы 04.12, 63178)
+  const language = isExpert()
+    ? 'ru'
+    : (user.ui_language ?? cleanLanguage(identity.languageCode) ?? cleanLanguage(groups[0]?.language) ?? 'ru');
   // Сотрудник: роли на колледж и группы с ролями — интерфейс показывает вкладки по ним (#63)
   const member = user.role === 'teacher' || user.role === 'admin' ? await findStaff(sql, identity.telegramUserId) : undefined;
   const staff = member
@@ -73,7 +75,7 @@ export async function getMe(req: Request): Promise<Response> {
     return json(200, {
       registered: false,
       join,
-      language: cleanLanguage(identity.languageCode) ?? 'ru',
+      language: isExpert() ? 'ru' : (cleanLanguage(identity.languageCode) ?? 'ru'),
       can_save_progress: false,
       ...editionInfo(),
     });
@@ -140,7 +142,7 @@ export async function postJoin(req: Request): Promise<Response> {
     fullName: f.full_name!,
     birthYear: f.birth_year,
     birthDate: f.birth_date ?? null,
-    language: cleanLanguage(body.ui_language) ?? cleanLanguage(identity.languageCode),
+    language: 'ru', // эксперт — только русский (решение Светланы 04.12)
     consentVersion: consentVersion(),
   });
   if (!r.userId) throw new HttpError(409, r.join.status, JOIN_REFUSED[r.join.status] ?? JOIN_REFUSED.invalid);
