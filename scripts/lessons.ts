@@ -45,7 +45,7 @@ const STATUSES = ['draft', 'review', 'approved'];
 const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code', 'video'];
 const FREE_TYPES = ['number', 'formula', 'text', 'code'];
 const SLUG = /^[0-9]{2}-[a-z0-9-]+$/;
-export const TRANSCRIPT_MAX = 8000; // текст видео уходит в правила ИИ-тьютора вместе с материалом урока
+export const TRANSCRIPT_MAX = 20000; // текст видео уходит тьютору (api/_lib/tutor.ts, videoText — тот же предел); МК на 16 минут — больше 8000
 const VIDEO_KEYS = ['url', 'minutes', 'transcript'];
 // У шага «видео» ответа нет: студент отмечает «посмотрел». Всё, что относится к проверке ответа, — ошибка.
 const NOT_FOR_VIDEO = ['options', 'expected', 'variants', 'number_part', 'common_mistakes', 'free_input', 'lab', 'tests', 'checks', 'starter_code', 'solution'];
@@ -427,7 +427,8 @@ function checkVideo(s: Obj, at: string, errors: string[]) {
     errors.push(`${at}.video.minutes: целое число минут, 1…600`);
   }
   if (!isStr(v.transcript)) errors.push(`${at}.video.transcript: текст видео — ученик видит его свёрнутым, тьютор опирается на него`);
-  else if ((v.transcript as string).length > TRANSCRIPT_MAX) errors.push(`${at}.video.transcript: не длиннее ${TRANSCRIPT_MAX} знаков`);
+  // по символам, как схема и тьютор (эмодзи — один знак)
+  else if (Array.from(v.transcript as string).length > TRANSCRIPT_MAX) errors.push(`${at}.video.transcript: не длиннее ${TRANSCRIPT_MAX} знаков`);
   if (s.independent === true) errors.push(`${at}.independent: видео не бывает самостоятельной задачей`);
   if (Array.isArray(s.hints) && s.hints.length) errors.push(`${at}.hints: у видео подсказок нет — hints: []`);
   const wrong = NOT_FOR_VIDEO.filter((k) => k in s);
