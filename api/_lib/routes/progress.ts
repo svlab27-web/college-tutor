@@ -1,10 +1,12 @@
 // GET /api/curator/progress?group_id= — вкладка «Прогресс» у куратора (только чтение, #6 к показу).
 // Доступ (api/_lib/staff.ts): куратор и педагог группы, методист, администратор колледжа; чужое — 404.
-// Педагог (не куратор этой группы) видит только уроки своих предметов.
+// Педагог (не куратор этой группы) видит только уроки своих предметов; остальные — предметы группы
+// (её педагогов, api/_lib/groupSubjects.ts), а без педагогов в группе — все, как у студентов.
 // Студенты × уроки: пройдено шагов, текущий шаг, последняя активность, попытки, подсказки,
 // самостоятельная — решена / с первой попытки. Ответы студентов наружу не отдаём.
 
 import { db } from '../db';
+import { groupSubjects } from '../groupSubjects';
 import { json } from '../http';
 import { stepsOf } from '../lessons';
 import { CONSENT_DOC_VERSION, profileStatus, todayInKazakhstan } from '../profile';
@@ -17,7 +19,7 @@ export async function getCuratorProgress(req: Request): Promise<Response> {
   const staff = await requireStaff(sql, identity.telegramUserId);
   const groupId = await requireGroup(sql, staff, new URL(req.url).searchParams.get('group_id'), 'read');
   const mine = (await staffGroups(sql, staff)).find((g) => g.id === groupId);
-  const onlySubjects = staff.admin || staff.methodist || mine?.curator ? null : (mine?.subjects ?? []);
+  const onlySubjects = staff.admin || staff.methodist || mine?.curator ? await groupSubjects(sql, groupId) : (mine?.subjects ?? []);
 
   // Куратор видит и неопубликованные уроки — как в /api/lessons
   const all = await sql<{ id: string; subject: string; slug: string; title: string; content: Record<string, unknown> }[]>`
