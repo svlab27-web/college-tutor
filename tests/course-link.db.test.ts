@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { signInitData } from '../api/_lib/auth';
+import { rosterFields } from '../api/_lib/curator';
 import { closeDb, db } from '../api/_lib/db';
 import { CONSENT_DOC_VERSION, EXPERT_CONSENT_VERSION } from '../api/_lib/profile';
 import { route } from '../api/_lib/router';
@@ -313,4 +314,76 @@ test('бот нужен у куратора потока: администрат
   assert.deepEqual(many.map((m) => m.status), [200, 200, 200]);
   const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from course_links where group_id = ${g} and revoked_at is null`;
   assert.equal(n, 1);
+});
+
+test('«доступ до» — на курс: истёк курс А — его уроков нет, курс Б открыт; без педагога (курса) в потоке — ничего', opts, async () => {
+  const sql = db();
+  const run = String(++nextTg).slice(-6);
+  const subjA = `ct-a-${run}`;
+  const subjB = `ct-b-${run}`;
+  const content = (s: string) => ({
+    subject: s, slug: 'u1', title: 'Урок', skill: 'С', minutes: 5, status: 'approved', story: 'И',
+    steps: [{ id: 's1', title: 'Ш', prompt: 'Выберите', answer_type: 'choice', options: ['а', 'б'], expected: 1, hints: ['Подумайте'] }],
+  });
+  const lesson: Record<string, string> = {};
+  for (const s of [subjA, subjB]) {
+    await sql`insert into subjects (id, title) values (${s}, ${'Курс ' + s})`;
+    [{ id: lesson[s] }] = await sql<{ id: string }[]>`
+      insert into lessons (subject_id, slug, title, version, content, language, is_published)
+      values (${s}, 'u1', 'Урок', 1, ${sql.json(content(s) as never)}, 'ru', true) returning id`;
+  }
+  // Поток курса = предмет его педагога (автор — и куратор, и педагог своего курса)
+  const [{ id: gA }] = await sql<{ id: string }[]>`insert into groups (title, tutor_enabled) values ('Курс А тест', true) returning id`;
+  const [{ id: gB }] = await sql<{ id: string }[]>`insert into groups (title) values ('Курс Б тест') returning id`;
+  const [{ id: gNone }] = await sql<{ id: string }[]>`insert into groups (title) values ('Поток без курса тест') returning id`;
+  for (const [g, s] of [[gA, subjA], [gB, subjB]]) {
+    await sql`insert into staff_assignments (user_id, group_id, role) values (${authorId}, ${g}, 'curator')`;
+    await sql`insert into staff_assignments (user_id, group_id, role, subject_id) values (${authorId}, ${g}, 'teacher', ${s})`;
+  }
+  await sql`insert into staff_assignments (user_id, group_id, role) values (${authorId}, ${gNone}, 'curator')`;
+  const mine = async (tg: number) => {
+    const r = await call('GET', '/api/lessons', tg);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return (r.body.lessons as { subject: string }[]).map((l) => l.subject).sort();
+  };
+
+  // Без педагога в потоке — у эксперта уроков нет (в колледже — все, как раньше)
+  const p = await register(await newLink(gNone));
+  assert.deepEqual(await mine(p.tg), []);
+
+  const r = await register(await newLink(gA, { access_days: 30 }), { full_name: 'Омарова Дана' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.user.id;
+  assert.deepEqual(await mine(r.tg), [subjA]);
+  assert.equal((await call('GET', '/api/me', r.tg, { startParam: await newLink(gB) })).body.join.status, 'joined');
+  assert.deepEqual(await mine(r.tg), [subjA, subjB].sort());
+
+  // Курс А истёк, Б открыт: уроков А нет ни в списке, ни по id; доступ в целом не закончился
+  await call('PATCH', `/api/curator/students/${id}/access`, authorTg, { body: { group_id: gA, access_until: '2026-01-01' } });
+  assert.deepEqual(await mine(r.tg), [subjB]);
+  assert.equal((await call('GET', `/api/lessons/${lesson[subjA]}`, r.tg)).status, 404);
+  assert.equal((await call('GET', `/api/lessons/${lesson[subjB]}`, r.tg)).status, 200);
+  assert.equal((await call('GET', '/api/me', r.tg)).body.access_ended, false);
+
+  // Истекли оба: тьютор закрыт, но на тревожный вопрос — заготовка (и запись для куратора потока)
+  await call('PATCH', `/api/curator/students/${id}/access`, authorTg, { body: { group_id: gB, access_until: '2026-01-01' } });
+  const ask = (question: string) =>
+    call('POST', '/api/tutor', r.tg, { body: { lesson_id: lesson[subjA], step_id: 's1', mode: 'chat', request_id: crypto.randomUUID(), question } });
+  const plain = await ask('почему так?');
+  assert.deepEqual([plain.status, plain.body.error], [403, 'access_ended']);
+  const crisis = await ask('всё, не хочу жить');
+  assert.equal(crisis.status, 200, JSON.stringify(crisis.body));
+  assert.equal(crisis.body.kind, 'crisis');
+  const [m] = await sql<{ reply_kind: string }[]>`select reply_kind from ai_messages where user_id = ${id} order by created_at desc limit 1`;
+  assert.equal(m.reply_kind, 'crisis');
+  assert.equal((await call('GET', '/api/lessons', r.tg)).status, 403); // уроки после срока по-прежнему закрыты
+});
+
+test('год рождения: у эксперта — с 1920, в колледже — с 1950', opts, async () => {
+  const token = await newLink(streamId);
+  const old = await register(token, { full_name: 'Ахметова Роза', birth_year: 1940 });
+  assert.equal(old.status, 200, JSON.stringify(old.body));
+  const tooOld = await register(token, { full_name: 'Ахметов Ерлан', birth_year: 1919 });
+  assert.deepEqual([tooOld.status, tooOld.body.error], [400, 'bad_birth_year']);
+  await withCollege(async () => assert.throws(() => rosterFields({ birth_year: 1940 }, false), /с 1950 по 2020/));
 });

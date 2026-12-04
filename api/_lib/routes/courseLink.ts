@@ -1,12 +1,12 @@
 // Кабинет автора курса — ссылка курса и «доступ до» (#108, шаг ②; 014, api/_lib/courseLinks.ts). Только режим «эксперт».
 // GET    /api/curator/course-link?group_id=…  — действующая ссылка потока (или null) и подключён ли бот у автора
 // POST   /api/curator/course-link             — { group_id, max_joins?, access_days? } — новая ссылка; прежняя отзывается
-// DELETE /api/curator/course-link?group_id=…  — отозвать ссылку (прежние ученики остаются)
+// DELETE /api/curator/course-link?group_id=…  — отозвать ссылку (прежние участники остаются)
 // PATCH  /api/curator/students/:id/access     — { group_id, access_until: 'YYYY-MM-DD' | null } — продлить / бессрочно
 //
-// Права — как у списка учеников: куратор потока (автор) или администратор (staff.ts, 'manage').
+// Права — как у списка участников: куратор потока (автор) или администратор (staff.ts, 'manage').
 // Ссылку курса выдаём, только если у потока есть куратор (автор) с подключённым ботом (users.bot_write_at, 010):
-// тревожные вопросы учеников уходят кураторам потока в Telegram — без бота они не дойдут никому.
+// тревожные вопросы участников уходят кураторам потока в Telegram — без бота они не дойдут никому.
 
 import { MAX_JOINS_DEFAULT, newCourseToken, requireExpert } from '../courseLinks';
 import { UUID } from '../curator';
@@ -32,7 +32,7 @@ async function activeLink(groupId: string): Promise<LinkOut | null> {
   return row ? { ...row, created_at: new Date(row.created_at).toISOString() } : null;
 }
 
-// Тревожные вопросы учеников уходят кураторам потока (crisisSend.ts) — значит, бот нужен у куратора потока,
+// Тревожные вопросы участников уходят кураторам потока (crisisSend.ts) — значит, бот нужен у куратора потока,
 // а не у того, кто выдаёт ссылку (администратор может не быть куратором). Хоть один куратор с ботом — можно.
 async function connected(groupId: string): Promise<boolean> {
   const [row] = await db()<{ ok: boolean }[]>`
@@ -61,7 +61,7 @@ export async function postCourseLink(req: Request): Promise<Response> {
   const { staff, groupId } = await author(req, body.group_id);
   const createdBy = staff.id;
   const maxJoins = body.max_joins ?? MAX_JOINS_DEFAULT;
-  if (!intIn(maxJoins, 1, 1000)) throw new HttpError(400, 'bad_max_joins', 'Сколько учеников может войти: от 1 до 1000.');
+  if (!intIn(maxJoins, 1, 1000)) throw new HttpError(400, 'bad_max_joins', 'Сколько участников может войти: от 1 до 1000.');
   const accessDays = body.access_days ?? null;
   if (accessDays !== null && !intIn(accessDays, 1, 3650)) {
     throw new HttpError(400, 'bad_access_days', 'Доступ: от 1 до 3650 дней или без срока.');
@@ -70,7 +70,7 @@ export async function postCourseLink(req: Request): Promise<Response> {
     throw new HttpError(
       409,
       'bot_not_connected',
-      'Сначала подключите бота во вкладке «Обращения» (это делает автор курса — куратор потока): тревожные вопросы учеников приходят ему в Telegram.',
+      'Сначала подключите бота во вкладке «Обращения» (это делает автор курса — куратор потока): тревожные вопросы участников приходят ему в Telegram.',
     );
   }
   await db().begin(async (tx) => {
@@ -92,7 +92,7 @@ export async function deleteCourseLink(req: Request): Promise<Response> {
 export async function patchStudentAccess(req: Request): Promise<Response> {
   requireExpert();
   const id = new URL(req.url).pathname.split('/')[4] ?? '';
-  if (!UUID.test(id)) throw new HttpError(404, 'student_not_found', 'Ученик не найден в ваших потоках.');
+  if (!UUID.test(id)) throw new HttpError(404, 'student_not_found', 'Участник не найден в ваших потоках.');
   const body = await readJson(req);
   const { groupId } = await author(req, body.group_id);
   const until = body.access_until;
@@ -107,6 +107,6 @@ export async function patchStudentAccess(req: Request): Promise<Response> {
                                else ((${until}::date + 1)::timestamp at time zone 'UTC') - interval '5 hours' end
      where group_id = ${groupId} and user_id = ${id} and role = 'student'
      returning access_until`;
-  if (!row) throw new HttpError(404, 'student_not_found', 'Ученик не найден в ваших потоках.');
+  if (!row) throw new HttpError(404, 'student_not_found', 'Участник не найден в ваших потоках.');
   return json(200, { access_until: row.access_until ? new Date(row.access_until).toISOString() : null });
 }

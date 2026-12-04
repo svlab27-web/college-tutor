@@ -1,6 +1,6 @@
 // GET /api/me  — кто я, мои группы, что ещё нужно; по start_param — вход по личной ссылке
 // POST /api/me — язык интерфейса. ФИО и год рождения вносит куратор (решение 14.10.2026).
-// POST /api/join — режим «эксперт» (#108 ②): анкета ученика по ссылке курса — ФИО, год рождения, согласие.
+// POST /api/join — режим «эксперт» (#108 ②): анкета участника по ссылке курса — ФИО, дата (год) рождения, согласие.
 
 import type { TelegramIdentity } from '../auth';
 import { db } from '../db';
@@ -13,7 +13,7 @@ import { consentFlags, findUser, requireUser, userGroups, type UserRow } from '.
 import { say } from '../terms';
 import { editionInfo } from '../edition';
 import { accessEnded, isCourseToken, joinCourseAsUser, previewCourse, registerByCourse, requireExpert } from '../courseLinks';
-import { rosterFields } from '../curator';
+import { birthRangeText, rosterFields } from '../curator';
 
 async function profile(user: UserRow, identity: TelegramIdentity, join: JoinResult | null) {
   const sql = db();
@@ -64,7 +64,7 @@ export async function getMe(req: Request): Promise<Response> {
     ? await bindInvite(db(), identity.telegramUserId, identity.startParam)
     : null;
   const user = await findUser(db(), identity.telegramUserId);
-  // Ссылка курса (expert): новый Telegram — только смотрим (анкета — POST /api/join); ученик в базе — сразу в поток
+  // Ссылка курса (expert): новый Telegram — только смотрим (анкета — POST /api/join); участник в базе — сразу в поток
   if (isCourseToken(identity.startParam)) {
     join = user ? await joinCourseAsUser(db(), user, identity.startParam) : await previewCourse(db(), identity.startParam);
   }
@@ -106,7 +106,7 @@ export async function postMe(req: Request): Promise<Response> {
 const JOIN_REFUSED: Record<string, string> = {
   invalid: 'Ссылка на курс не найдена. Попросите у автора курса новую.',
   revoked: 'Эта ссылка на курс больше не действует. Попросите у автора курса новую.',
-  full: 'По этой ссылке уже вошло столько учеников, сколько разрешил автор. Попросите у автора курса новую ссылку.',
+  full: 'По этой ссылке уже вошло столько участников, сколько разрешил автор. Попросите у автора курса новую ссылку.',
   already_registered: 'Ваш Telegram уже зарегистрирован. Откройте приложение ещё раз.',
 };
 
@@ -125,7 +125,7 @@ export async function postJoin(req: Request): Promise<Response> {
   const fields: Record<string, unknown> = { full_name: body.full_name, birth_year: body.birth_year };
   if (body.birth_date !== undefined) fields.birth_date = body.birth_date; // нет ключа — по году (rosterFields смотрит на ключ)
   const f = rosterFields(fields, true);
-  if (f.birth_year === undefined) throw new HttpError(400, 'bad_birth_year', 'Год рождения: с 1950 по 2020.');
+  if (f.birth_year === undefined) throw new HttpError(400, 'bad_birth_year', `Год рождения: ${birthRangeText()}.`);
   // Курсы экспертов — для взрослых (решение Светланы 04.12): младше 18 занимается через родителя. Ничего не пишем.
   if (isMinor({ date: f.birth_date ?? null, year: f.birth_year }, todayInKazakhstan()) !== false) {
     throw new HttpError(

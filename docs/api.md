@@ -73,7 +73,7 @@
 | GET | `/api/health` | Жив ли сервер и доступна ли база (#34) |
 | GET | `/api/me` | Профиль, роль, группы, язык, что не заполнено. По `start_param` — вступление в группу |
 | POST | `/api/me` | Язык интерфейса (ФИО и год — только куратор) |
-| POST | `/api/join` | Режим «эксперт» (#108 ②): анкета ученика по ссылке курса — `{ full_name, birth_year, consent: true, doc_version }`; ссылка — из `start_param` подписанного initData. 409 — `full` / `revoked` / `invalid` / `already_registered` |
+| POST | `/api/join` | Режим «эксперт» (#108 ②): анкета участника по ссылке курса — `{ full_name, birth_year, birth_date?, consent: true, doc_version }`; ссылка — из `start_param` подписанного initData. 409 — `full` / `revoked` / `invalid` / `already_registered` |
 | POST | `/api/consent` | Согласие на обработку ПД |
 | POST | `/api/bot` | Вебхук Telegram |
 | GET | `/api/lessons` | Опубликованные уроки + прогресс студента |
@@ -225,7 +225,7 @@
 
 ## 2а′. Ссылка курса — кабинет автора (режим «эксперт», #108 ②)
 
-Только при `EDITION=expert` (иначе 404). Права — как у списка учеников: куратор потока или администратор. Подробно — `docs/edition.md`.
+Только при `EDITION=expert` (иначе 404). Права — как у списка участников: куратор потока или администратор. Подробно — `docs/edition.md`.
 
 | Метод | Путь | Что делает |
 |---|---|---|
@@ -234,7 +234,7 @@
 | DELETE | `/api/curator/course-link?group_id=…` | Отозвать ссылку; вошедшие остаются |
 | PATCH | `/api/curator/students/:id/access` | `{ group_id, access_until: 'ГГГГ-ММ-ДД' \| null }` — продлить или сделать бессрочным |
 
-В `GET /api/curator/students` у ученика — `access_until` и `by_course_link`.
+В `GET /api/curator/students` у участника — `access_until` и `by_course_link`.
 
 ## 2б. Сотрудники и группы — кабинет администратора колледжа (#63)
 

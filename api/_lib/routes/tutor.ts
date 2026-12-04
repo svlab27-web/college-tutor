@@ -67,9 +67,13 @@ function kzDayStart(now: Date): Date {
 
 export async function postTutor(req: Request): Promise<Response> {
   const sql = db();
-  const v = await viewer(sql, req);
+  // Доступ закончился (#108 ②) — тьютор закрыт, но на тревожный вопрос заготовка уходит всё равно (ревью Эльвиры 63174)
+  const v = await viewer(sql, req, { allowEnded: true });
   const body = await readJson(req);
   const lang: Lang = langOf(req, body);
+  if (v.ended && !(body.mode === 'chat' && typeof body.question === 'string' && isDistress(body.question))) {
+    throw new HttpError(403, 'access_ended', say('accessEnded'));
+  }
 
   // Только студент с согласиями (и согласием родителя, если младше 18). Демо и без согласий — нет ИИ.
   if (!v.user || !v.canSave) throw new HttpError(403, 'no_consent', 'Тьютор включится, когда будут согласия. Пока — подсказки урока.');

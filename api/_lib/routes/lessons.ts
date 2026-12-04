@@ -7,7 +7,8 @@
 //
 // Незаведённый Telegram (демо) получает уроки и проверку, но в базу ничего не пишется.
 // Студент видит только предметы своей группы, если в ней назначен педагог с предметом (api/_lib/groupSubjects.ts);
-// урок чужого предмета — 404, как неопубликованный. Сотрудник — все уроки.
+// урок чужого предмета — 404, как неопубликованный. Сотрудник — все уроки. В режиме «эксперт» — только курсы
+// потоков с действующим «доступ до» и без педагога (курса) в потоке — ничего.
 
 import type postgres from 'postgres';
 import { db } from '../db';
@@ -53,9 +54,11 @@ export interface Viewer {
   user: UserRow | undefined;
   staff: boolean;
   canSave: boolean;
+  /** Доступ закончился (#108 ②) — только при viewer(…, { allowEnded: true }): тьютор отдаёт заготовку тревожного */
+  ended?: boolean;
 }
 
-export async function viewer(sql: Sql, req: Request): Promise<Viewer> {
+export async function viewer(sql: Sql, req: Request, opts: { allowEnded?: boolean } = {}): Promise<Viewer> {
   const identity = requireIdentity(req);
   const user = await findUser(sql, identity.telegramUserId);
   let canSave = false;
@@ -70,10 +73,11 @@ export async function viewer(sql: Sql, req: Request): Promise<Viewer> {
   }
   const staff = user?.role === 'teacher' || user?.role === 'admin';
   // #108 ②: «доступ до» прошёл во всех потоках — уроки, ответы и тьютор закрыты, прогресс остаётся в базе
-  if (user && !staff && (await accessEnded(sql, user.id))) throw new HttpError(403, 'access_ended', say('accessEnded'));
+  const ended = !!user && !staff && (await accessEnded(sql, user.id));
+  if (ended && !opts.allowEnded) throw new HttpError(403, 'access_ended', say('accessEnded'));
   // Эксперт: демо нет — уроки только ученикам потока (иначе второй аккаунт или посторонний обходит покупку и «доступ до»)
   if (!user && isExpert()) throw new HttpError(403, 'not_registered', say('notRegistered'));
-  return { telegramUserId: identity.telegramUserId, user, staff, canSave };
+  return { telegramUserId: identity.telegramUserId, user, staff, canSave, ...(ended ? { ended } : {}) };
 }
 
 // Вариант самостоятельной задачи — по записи студента; в демо — по Telegram
@@ -115,7 +119,7 @@ function byPlan(a: LessonRow, b: LessonRow): number {
 
 // Последняя версия каждого урока; перевод — только утверждённый
 async function loadLessons(sql: Sql, v: Viewer, lang: Lang, id?: string): Promise<LessonRow[]> {
-  const only = !v.staff && v.user ? await studentSubjects(sql, v.user.id) : null;
+  const only = !v.staff && v.user ? await studentSubjects(sql, v.user.id, v.ended === true) : null;
   const rows = await sql<LessonRow[]>`
     select l.id, l.subject_id, s.title as subject_title, s.title_kk as subject_title_kk, s.position as subject_position,
            l.slug, l.title, l.is_published, l.content,
