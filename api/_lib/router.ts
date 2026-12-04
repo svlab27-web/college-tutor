@@ -19,6 +19,11 @@ import {
   postAdminStaffInvite,
 } from './routes/admin';
 import { postBot } from './routes/bot';
+import { postWebLink, postWebLogin, postWebLogout, postWebLogoutAll } from './routes/web';
+import { db } from './db';
+import { isExpert } from './edition';
+import { setWebIdentity } from './session';
+import { cookieKey, sessionIdentity } from './webSession';
 import { postConsent } from './routes/consent';
 import { getCronReports } from './routes/cron';
 import {
@@ -53,6 +58,10 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/consent': { POST: postConsent },
   '/api/help': { POST: postHelp },
   '/api/bot': { POST: postBot },
+  '/api/web/link': { POST: postWebLink },
+  '/api/web/login': { POST: postWebLogin },
+  '/api/web/logout': { POST: postWebLogout },
+  '/api/web/logout-all': { POST: postWebLogoutAll },
   '/api/curator/groups': { GET: getCuratorGroups },
   '/api/curator/students': { GET: getCuratorStudents, POST: postCuratorStudent },
   '/api/curator/students/bulk': { POST: postCuratorStudentsBulk },
@@ -89,6 +98,9 @@ const patterns: { re: RegExp; methods: Partial<Record<string, Handler>> }[] = [
   { re: /^\/api\/admin\/ai-cases\/review\/[^/]+$/, methods: { PATCH: patchAiCaseReview } },
 ];
 
+// Сессия браузера здесь не нужна: вебхук, будильник, сами адреса входа
+const NO_WEB = new Set(['/api/bot', '/api/cron/reports', '/api/web/login', '/api/web/logout', '/api/web/link']);
+
 export async function route(req: Request): Promise<Response> {
   const path = new URL(req.url).pathname.replace(/\/+$/, '') || '/';
   const methods = routes[path] ?? patterns.find((p) => p.re.test(path))?.methods;
@@ -100,6 +112,16 @@ export async function route(req: Request): Promise<Response> {
   }
 
   try {
+    // Кабинет автора в браузере (expert): cookie сессии → вход сотрудника для requireIdentity (webSession.ts).
+    // Без cookie — ни одного лишнего запроса к базе; в колледже cookie не смотрим вовсе.
+    if (isExpert() && cookieKey(req) && !NO_WEB.has(path)) {
+      // Сбой базы здесь — как «сессии нет»: открытые адреса (/api/edition) работают, закрытые ответят 401 сами
+      const identity = await sessionIdentity(db(), req).catch((e) => {
+        console.error('web session', (e as Error)?.message);
+        return null;
+      });
+      if (identity) setWebIdentity(req, identity);
+    }
     return await handler(req);
   } catch (error) {
     if (error instanceof HttpError) {

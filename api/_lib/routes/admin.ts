@@ -21,10 +21,12 @@
 import type postgres from 'postgres';
 import { newInviteToken } from '../curator';
 import { db } from '../db';
+import { isExpert } from '../edition';
 import { HttpError, json } from '../http';
 import { crisisCoverage } from '../crisisSend';
 import { readJson, requireIdentity } from '../session';
 import { requireAdmin, UUID, type Staff } from '../staff';
+import { revokeAll } from '../webSession';
 
 export const STAFF_INVITE_HOURS = 48; // invites_staff_48h (007)
 
@@ -266,6 +268,7 @@ export async function postAdminStaffInvite(req: Request): Promise<Response> {
     if (relink) {
       if (id === me.id) throw new HttpError(400, 'self', 'Свой Telegram отвязать нельзя — попросите другого администратора.');
       await tx`update users set telegram_user_id = null where id = ${id}`;
+      if (isExpert()) await revokeAll(tx, id); // входы в кабинет из браузера (015) — тоже закрыть
     }
     return issueStaffInvite(tx, id, me.id);
   });
@@ -285,6 +288,7 @@ export async function postAdminStaffDisable(req: Request): Promise<Response> {
         update invites set revoked_at = now()
          where user_id = ${id} and used_at is null and revoked_at is null`;
       await tx`update users set disabled_at = coalesce(disabled_at, now()), telegram_user_id = null where id = ${id}`;
+      if (isExpert()) await revokeAll(tx, id); // входы в кабинет из браузера (015) — тоже закрыть
     })
     .catch(dbError);
   console.info('admin staff disable', { by: me.id, staff: id });

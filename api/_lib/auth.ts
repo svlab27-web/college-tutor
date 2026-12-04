@@ -14,6 +14,8 @@ export interface TelegramIdentity {
   languageCode?: string;
   startParam?: string;
   authDate: number;
+  /** Вход из браузера по сессии (webSession.ts), а не по initData Telegram */
+  web?: boolean;
 }
 
 export type InitDataResult =

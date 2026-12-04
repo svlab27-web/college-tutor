@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Мой колледж — кабинет преподавателя</title>
+<script>
+// Ключ входа из браузера (#login=, docs/web-login.md) — забрать и стереть из адреса до всех скриптов:
+// не останется в истории и в хранилище вкладки (скрипт Telegram ниже сохраняет туда параметры адреса)
+(function(){var m=location.hash.match(/^#login=([A-Za-z0-9_-]{43})$/);
+  if(m){window.__ctLogin=m[1];try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}})();
+</script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
@@ -29,6 +35,7 @@ header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:10px;font-weight:850;font-size:20px;letter-spacing:-.6px}
 .logo-mark{width:32px;height:32px;border-radius:10px;background:#21614c;color:#e0ef94;display:grid;place-items:center;font-size:20px}
 .who{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.web-btn{border:1px solid var(--line);background:none;border-radius:16px;padding:4px 10px;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer}.web-btn:disabled{opacity:.5}
 .avatar{width:32px;height:32px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:700;color:var(--ink)}
 .demo-badge{font-size:11px;font-weight:700;color:var(--warn);background:var(--warn-bg);border-radius:6px;padding:3px 8px}
 .lang-switch{display:flex;gap:2px;border:1px solid var(--line);border-radius:20px;padding:2px}
