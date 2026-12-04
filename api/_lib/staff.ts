@@ -14,6 +14,7 @@
 import type postgres from 'postgres';
 import { HttpError } from './http';
 import { findUser, type UserRow } from './users';
+import { say } from './terms';
 
 type Sql = postgres.Sql | postgres.TransactionSql;
 
@@ -50,13 +51,13 @@ export async function findStaff(sql: Sql, telegramUserId: number): Promise<Staff
 
 export async function requireStaff(sql: Sql, telegramUserId: number): Promise<Staff> {
   const staff = await findStaff(sql, telegramUserId);
-  if (!staff) throw new HttpError(403, 'staff_only', 'Кабинет доступен сотрудникам колледжа.');
+  if (!staff) throw new HttpError(403, 'staff_only', say('staffOnly'));
   return staff;
 }
 
 export async function requireAdmin(sql: Sql, telegramUserId: number): Promise<Staff> {
   const staff = await requireStaff(sql, telegramUserId);
-  if (!staff.admin) throw new HttpError(403, 'admin_only', 'Это может только администратор колледжа.');
+  if (!staff.admin) throw new HttpError(403, 'admin_only', say('adminOnly'));
   return staff;
 }
 

@@ -10,6 +10,8 @@
 //
 // 100% гарантии в свободном тексте нет — это слой 2 из #65.
 
+import { isExpert } from './edition';
+
 export type BlockKind = 'email' | 'phone' | 'iin' | 'card' | 'document' | 'address' | 'name';
 export type ReplaceKind = 'age' | 'group';
 export type PiiKind = BlockKind | ReplaceKind;
@@ -223,3 +225,18 @@ export const PII_HIDDEN_MESSAGE = {
   ru: 'Мы скрыли из вопроса личное — пиши только вопрос по уроку.',
   kk: 'Сұрақтан жеке мәліметті жасырдық — тек сабақ бойынша сұрақ жаз.',
 } as const;
+
+// Режим «эксперт» — на «вы», как и тьютор (решение Светы 04.12, ревью Эльвиры 63092); college — константы выше
+const PII_EXPERT = {
+  block: {
+    ru: 'Уберите из вопроса личные данные — фамилию, телефон, почту, номер документа, адрес. Пишите только вопрос по уроку.',
+    kk: 'Сұрақтан жеке деректерді алып тастаңыз — тегі, телефон, пошта, құжат нөмірі, мекенжай. Тек сабақ бойынша сұрақ жазыңыз.',
+  },
+  hidden: {
+    ru: 'Мы скрыли из вопроса личное — пишите только вопрос по уроку.',
+    kk: 'Сұрақтан жеке мәліметті жасырдық — тек сабақ бойынша сұрақ жазыңыз.',
+  },
+} as const;
+
+export const piiBlockMessage = (lang: 'ru' | 'kk'): string => (isExpert() ? PII_EXPERT.block : PII_BLOCK_MESSAGE)[lang];
+export const piiHiddenMessage = (lang: 'ru' | 'kk'): string => (isExpert() ? PII_EXPERT.hidden : PII_HIDDEN_MESSAGE)[lang];

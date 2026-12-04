@@ -43,6 +43,7 @@ before(async () => {
   if (!url) return;
   process.env.DATABASE_URL = url;
   process.env.BOT_TOKEN = BOT_TOKEN;
+  delete process.env.EDITION; // #108: тесты — про режим college, даже если в окружении задан expert
   process.env.AI_PROVIDER = 'deepseek';
   process.env.AI_API_KEY = 'test-key-not-real';
   process.env.AI_MODEL = 'deepseek-flash';

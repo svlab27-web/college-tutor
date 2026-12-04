@@ -3,6 +3,7 @@
 
 import type postgres from 'postgres';
 import { HttpError } from './http';
+import { say } from './terms';
 
 type Sql = postgres.Sql | postgres.TransactionSql;
 
@@ -36,7 +37,7 @@ export async function findUser(sql: Sql, telegramUserId: number): Promise<UserRo
 export async function requireUser(sql: Sql, telegramUserId: number): Promise<UserRow> {
   const user = await findUser(sql, telegramUserId);
   if (!user) {
-    throw new HttpError(403, 'not_registered', 'Откройте личную ссылку от куратора — тогда прогресс будет сохраняться.');
+    throw new HttpError(403, 'not_registered', say('notRegistered'));
   }
   return user;
 }
