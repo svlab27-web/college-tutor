@@ -16,7 +16,7 @@ const YT = 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0';
 
 test('ссылка → плеер: YouTube, Google Диск, Kinescope, Vimeo, файл; остальное — кнопка', () => {
   for (const u of [
-    'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s',
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ&feature=share',
     'https://youtube.com/watch?v=dQw4w9WgXcQ',
     'https://m.youtube.com/watch?v=dQw4w9WgXcQ',
     'https://youtu.be/dQw4w9WgXcQ?si=abc',
@@ -39,6 +39,16 @@ test('ссылка → плеер: YouTube, Google Диск, Kinescope, Vimeo, �
   for (const u of ['http://youtu.be/dQw4w9WgXcQ', 'javascript:alert(1)', 'https://user:pw@youtu.be/dQw4w9WgXcQ', 'https://youtu.be/dQw4w9WgXcQ x', 'https://localhost/a.mp4', 42, null]) {
     assert.deepEqual(videoEmbed(u), { kind: 'link', src: null }, String(u));
   }
+  // ревью: начало ролика, плейлист, закрытые ссылки Vimeo и Диска, несколько аккаунтов Google
+  assert.equal(videoEmbed('https://youtu.be/dQw4w9WgXcQ?t=150').src, `${YT}&start=150`);
+  assert.equal(videoEmbed('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=2m30s').src, `${YT}&start=150`);
+  assert.equal(videoEmbed('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=abc').src, YT);
+  assert.equal(videoEmbed('https://www.youtube.com/embed/videoseries?list=PL123').kind, 'link');
+  assert.equal(videoEmbed('https://vimeo.com/123456789/abcdef1234').src, 'https://player.vimeo.com/video/123456789?h=abcdef1234');
+  assert.equal(videoEmbed('https://player.vimeo.com/video/123456789?h=abc').src, 'https://player.vimeo.com/video/123456789?h=abc');
+  assert.equal(videoEmbed('https://vimeo.com/123456789/a"b').src, 'https://player.vimeo.com/video/123456789');
+  assert.equal(videoEmbed('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQ/view?resourcekey=0-xYz').src, `${drive}?resourcekey=0-xYz`);
+  assert.equal(videoEmbed('https://drive.google.com/file/u/0/d/1AbCdEfGhIjKlMnOpQ/view').src, drive);
   // хитрые хосты — не YouTube
   assert.equal(videoEmbed('https://youtube.com.evil.kz/watch?v=dQw4w9WgXcQ').kind, 'link');
   assert.equal(videoEmbed('https://notyoutube.com/watch?v=dQw4w9WgXcQ').kind, 'link');
@@ -102,6 +112,8 @@ test('урок для браузера: плеер собран сервером
   });
   const link = publicStep(video({ video: { url: 'https://aksel.kz/x', transcript: 't' } }) as Step, 0);
   assert.deepEqual(link.video, { kind: 'link', src: null, url: 'https://aksel.kz/x', transcript: 't' });
+  // ссылка — разобранная: «HTTPS://» браузер принял бы за не-https и не показал бы кнопку
+  assert.equal((publicStep(video({ video: { url: 'HTTPS://Aksel.kz/x', transcript: 't' } }) as Step, 0).video as Obj).url, 'https://aksel.kz/x');
   // у обычного шага поля video нет, даже если оно попало в файл
   assert.equal(publicStep({ ...(video() as Step), answer_type: 'choice' }, 0).video, undefined);
 });
@@ -124,6 +136,8 @@ test('тьютор: текст видео урока — в материале; 
   const long = videoTexts({ steps: [video({ video: { url: 'https://youtu.be/x', transcript: 'а'.repeat(8000) } }), video({ id: 'v2', video: { url: 'https://youtu.be/x', transcript: 'б'.repeat(8000) } })] });
   assert.ok(long.length < VIDEO_TEXT_MAX + 200, String(long.length));
   assert.ok(long.endsWith('…'));
+  // каждому ролику поровну: второе видео не отрезано из-за первого
+  assert.ok(long.includes('б'.repeat(100)), 'второе видео есть');
   // на самом шаге «видео» тьютор тоже видит текст
   const own = buildMessages({ lang: 'ru', subject: 'Маркетинг', lesson, step: video() as Step, mode: 'chat', question: 'о чём видео?', history: [] })[1].content;
   assert.match(own, /Сегодня разберём/);

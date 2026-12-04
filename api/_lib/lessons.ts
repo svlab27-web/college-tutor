@@ -8,7 +8,7 @@
 // solution, проверяется в браузере и в прогресс не идёт.
 
 import { createHash } from 'node:crypto';
-import { videoEmbed } from './video';
+import { videoEmbed, videoUrl } from './video';
 
 type Obj = Record<string, unknown>;
 
@@ -100,7 +100,7 @@ export function publicStep(step: Step, variant: number, solved = false): Obj {
     const v = step.video;
     out.video = {
       ...videoEmbed(v.url),
-      url: typeof v.url === 'string' ? v.url : null,
+      url: videoUrl(v.url)?.href ?? null, // разобранная ссылка: «HTTPS://…» браузер принял бы за не-https
       ...(Number.isInteger(v.minutes) ? { minutes: v.minutes } : {}),
       transcript: typeof v.transcript === 'string' ? v.transcript : '',
     };

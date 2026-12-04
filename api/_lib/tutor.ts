@@ -121,17 +121,20 @@ export interface DialogInput {
 
 /**
  * Тексты видео урока (шаги answer_type video, #110) — тьютору как материал: вопросы после ролика — о нём.
- * Педагог пишет до 8000 знаков на ролик (lessons:check); всего в запрос — не больше VIDEO_TEXT_MAX, дальше обрезаем.
+ * Педагог пишет до 8000 знаков на ролик (lessons:check); всего в запрос — не больше VIDEO_TEXT_MAX: каждому ролику
+ * поровну, чтобы второе видео не отрезалось целиком из-за первого.
  */
 export const VIDEO_TEXT_MAX = 12000;
 export function videoTexts(lesson: Obj): string {
   const steps = (Array.isArray(lesson.steps) ? lesson.steps : []) as Obj[];
-  const parts = steps
-    .filter((s) => isObj(s) && s.answer_type === 'video' && isObj(s.video) && str((s.video as Obj).transcript))
-    .map((s) => `Видео «${str(s.title)}»:\n${str((s.video as Obj).transcript)}`);
-  if (!parts.length) return '';
-  const all = parts.join('\n\n');
-  return `Текст видео урока (что говорит педагог в ролике):\n${all.length > VIDEO_TEXT_MAX ? `${all.slice(0, VIDEO_TEXT_MAX)}…` : all}`;
+  const videos = steps.filter((s) => isObj(s) && s.answer_type === 'video' && isObj(s.video) && str((s.video as Obj).transcript));
+  if (!videos.length) return '';
+  const each = Math.floor(VIDEO_TEXT_MAX / videos.length);
+  const parts = videos.map((s) => {
+    const t = Array.from(str((s.video as Obj).transcript)); // по символам: не режем пару суррогатов
+    return `Видео «${str(s.title)}»:\n${t.length > each ? `${t.slice(0, each).join('')}…` : t.join('')}`;
+  });
+  return `Текст видео урока (что говорит педагог в ролике):\n${parts.join('\n\n')}`;
 }
 
 function optionsText(step: Step): string {

@@ -98,7 +98,7 @@
   wait.textContent='html.lv-wait .app{visibility:hidden}';document.head.appendChild(wait);html.classList.add('lv-wait');
   const showProto=()=>html.classList.remove('lv-wait');setTimeout(showProto,5000);
 
-  const S={marked:{},tutor:{},busy:false,code:{},out:{},labX:{},first:{},stats:null,helpOpen:null,me:null,canSave:false,list:[],subject:null,lesson:null,progress:null,idx:0,hints:{},showSimple:{},sel:{},result:{},reveal:{},solved:new Set(),firstTry:null,trOpen:{}};
+  const S={marked:{},tutor:{},busy:false,code:{},out:{},labX:{},first:{},stats:null,helpOpen:null,me:null,canSave:false,list:[],subject:null,lesson:null,progress:null,idx:0,hints:{},showSimple:{},sel:{},result:{},reveal:{},solved:new Set(),firstTry:null,trOpen:{},autoMark:{}};
   let root;
 
   window.MeReady.then(async me=>{
@@ -142,7 +142,8 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     // Видео: «Текст видео» не сворачивается при перерисовке; файл досмотрен до 90% — отмечаем сами (toggle и timeupdate не всплывают)
     root.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.tr!==undefined)S.trOpen[d.dataset.tr]=d.open},true);
     root.addEventListener('timeupdate',e=>{const v=e.target;if(!(v instanceof HTMLVideoElement)||!v.duration||v.currentTime/v.duration<.9)return;
-      const s=S.lesson&&S.lesson.steps[S.idx],b=root.querySelector('[data-act="check"]');if(s&&s.answer_type==='video'&&b&&!b.disabled&&!S.busy)check(s,b)},true);
+      // один раз на шаг: без сети повтор — кнопкой, а не запросом на каждый тик ролика
+      const s=S.lesson&&S.lesson.steps[S.idx],b=root.querySelector('[data-act="check"]');if(s&&s.answer_type==='video'&&b&&!b.disabled&&!S.busy&&!S.autoMark[s.id]){S.autoMark[s.id]=true;check(s,b)}},true);
     root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-labx]')){e.preventDefault();const b=root.querySelector('[data-act="labadd"]');b&&b.click()}});
     const subs=[...new Set(S.list.map(l=>l.subject))];S.subject=subs[0];
     list();
@@ -192,7 +193,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     if(!r||!r.ok){say(srvMsg(r));return}
     S.lesson=r.j.lesson;S.progress=r.j.progress;S.canSave=!!r.j.can_save_progress;S.tutorOn=!!r.j.tutor;S.lastAttempt=r.j.last_attempts||{};
     S.tutor={};S.hints={};S.showSimple={};S.sel={};S.result={};S.reveal={};S.firstTry=null;S.indepTries=0;S.code={};S.out={};S.busy=false;S.labX={};S.first={};
-    S.solved=new Set(S.progress&&S.progress.completed||[]);
+    S.solved=new Set(S.progress&&S.progress.completed||[]);S.trOpen={};S.autoMark={}; // id шагов (s1, s2…) повторяются в уроках
     const steps=S.lesson.steps;const cur=S.progress&&S.progress.current_step;
     S.idx=Math.max(0,cur?steps.findIndex(s=>s.id===cur):0); // продолжаем с того же шага
     lesson(true);
