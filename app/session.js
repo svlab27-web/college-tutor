@@ -53,6 +53,11 @@
     demo:'Әзірге демо жұмыс істейді: прогресс сақталмайды.',ok:'Түсінікті'
   }}[lang];
 
+  // Причина, почему ссылка не сработала, — текстом (для заглушки эксперта: плашка под ней скрыта). '' — нечего сказать
+  window.joinReason=function(me){
+    if(window.Ed)window.Ed.apply('session',T,lang);
+    const j=me&&me.join;return j&&typeof T[j.status]==='string'?T[j.status]:'';
+  };
   // Итог входа по ссылке — плашка сверху (успех — зелёная, проблема — с подсказкой, что делать)
   window.showJoinNotice=function(me){
     if(window.Ed)window.Ed.apply('session',T,lang);

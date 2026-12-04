@@ -283,7 +283,7 @@ function liveDo(p,msg){return p.then(r=>{const x=r.student;if(x){const L=LIVE.st
 let LIVE_ERR=null; // #108: ответ /curator/groups с ошибкой — в expert вместо демо колледжа экран-заглушка
 if(inTg){api('GET','/curator/groups').then(r=>{LIVE={groups:r.groups||[],gid:(r.groups&&r.groups[0]||{}).id,st:{},pr:{},help:{}};LIVE.admin=!!r.admin;LIVE.methodist=!!r.methodist;LIVE.subjects=r.subjects||[];
   if(window.Ed)window.Ed.set(r); // режим установки (#108) — до вкладок: в expert словарь кабинета и без демо-вкладок
-  const eg=document.getElementById('ed-gate');if(eg)eg.remove(); // ответ пришёл после «нет связи» (12 с)
+  if(window.Ed)window.Ed.ungate(); // ответ пришёл после «нет связи» (12 с): снять и заглушку, и скрытие страницы (ревью Эльвиры 63182)
   if(r.admin||r.methodist)T.tabs.aicheck=TA.tab; // проверка ИИ — администратору и методисту
   if(repGroups().length)T.tabs.report=RT.tab; // отчёт — педагогу своих пар, методисту и администратору — любых
   if(LIVE.gid)loadHelp(LIVE.gid); // счётчик на вкладке

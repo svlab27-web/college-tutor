@@ -73,7 +73,8 @@
         cab:'Курс авторының кабинеті Telegram-да — онлайн-мектеп боты арқылы ашылады.',
         staff:'Бұл кабинет — курс авторына арналған. Қатысушы болсаңыз, автор жіберген курс сілтемесін ашыңыз.'}
   };
-  Ed.gate=function(kind,lang){
+  // note — своя причина вместо общего текста (например, «срок ссылки истёк»): плашка под заглушкой скрыта
+  Ed.gate=function(kind,lang,note){
     if(document.getElementById('ed-gate'))return;
     // Всё остальное на странице — display:none: экранный диктор не прочитает «Кто вы?» и согласие под заглушкой,
     // и то, что скрипты добавят позже (плашки, тосты), тоже скрыто (ревью Эльвиры 63174, п. 4)
@@ -86,7 +87,7 @@
       const el=document.createElement('div');el.id='ed-gate';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
       el.style.cssText='position:fixed;inset:0;z-index:55;background:var(--bg,#f5f6f1);color:var(--ink,#182c29);display:grid;place-items:center;padding:24px;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:center';
       el.innerHTML='<div style="max-width:380px"><div aria-hidden="true" style="width:52px;height:52px;border-radius:16px;background:#21614c;color:#e0ef94;display:grid;place-items:center;font-size:28px;margin:0 auto 14px">↗</div><h1 style="font-size:22px;margin:0 0 10px"></h1><p style="margin:0"></p></div>';
-      el.querySelector('h1').textContent=Ed.school;el.querySelector('p').textContent=t[kind]||t.link;
+      el.querySelector('h1').textContent=Ed.school;el.querySelector('p').textContent=note||t[kind]||t.link;
       document.body.appendChild(el);
     };
     document.body?put():document.addEventListener('DOMContentLoaded',put);
@@ -134,13 +135,13 @@
         revoked:'Эта ссылка больше не действует. Попросите у автора курса новую.',
         expired:'Срок ссылки истёк. Попросите у автора курса новую.',
         invalid:'Ссылка не найдена. Проверьте, что открыли её целиком, или попросите у автора курса новую.',
-        already_registered:'Ваш Telegram уже привязан к другой записи. Если это ошибка — напишите автору курса.',demo:''},
+        already_registered:'Ваш Telegram уже привязан к другой записи. Если это ошибка — напишите автору курса.',full:'По этой ссылке уже вошло столько участников, сколько разрешил автор. Попросите у автора курса новую ссылку.',demo:''},
       kk:{joined:g=>`Сіз «${g}» ағынына кірдіңіз. Қош келдіңіз!`,already_yours:g=>`Сіз «${g}» ағынындасыз.`,
         used:'Бұл сілтеме бұрын пайдаланылған. Егер бұл сіз болмасаңыз — курс авторынан жаңа сілтеме сұраңыз.',
         revoked:'Бұл сілтеме енді жарамсыз. Курс авторынан жаңасын сұраңыз.',
         expired:'Сілтеменің мерзімі өтті. Курс авторынан жаңасын сұраңыз.',
         invalid:'Сілтеме табылмады. Оны толық ашқаныңызды тексеріңіз немесе курс авторынан жаңасын сұраңыз.',
-        already_registered:'Сіздің Telegram басқа жазбаға байланған. Қате болса — курс авторына жазыңыз.',demo:''}
+        already_registered:'Сіздің Telegram басқа жазбаға байланған. Қате болса — курс авторына жазыңыз.',full:'Бұл сілтеме бойынша автор рұқсат еткен қатысушылар саны кіріп қойды. Курс авторынан жаңа сілтеме сұраңыз.',demo:''}
     },
     // app/consent.js — согласие. Текст эксперта — ШАБЛОН до шага ③ (документы эксперта): оператор — автор курса,
     // участникам без утверждённого текста запускать нельзя (docs/edition.md).

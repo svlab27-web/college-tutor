@@ -152,7 +152,7 @@ test('terms.js: ключи замен есть в экранах, ru = kk, бе�
   const { Ed } = loadEd();
   Ed.set({ edition: 'expert', school_name: 'Школа' });
   const screens: Record<string, string> = { learn: 'learn.js', session: 'session.js', consent: 'consent.js', cab: 'teacher.js' };
-  const NEW_KEYS = new Set(['docTitle']); // только в expert
+  const NEW_KEYS = new Set(['docTitle', 'full']); // только в expert (full — ссылка курса заполнена, #114)
   for (const [part, file] of Object.entries(screens)) {
     const src = app(file);
     const p = Ed.TERMS[part];
@@ -255,4 +255,14 @@ test('terms.js: казахский в expert не показываем — пе�
   const d = loadEd({ ls: lr, tgLang: 'kk' });
   d.Ed.set({ edition: 'expert', school_name: 'Школа' });
   assert.equal(d.reloads(), 0);
+});
+
+test('terms.js: заглушка с причиной — «срок ссылки истёк» внутри заглушки, а не в скрытой плашке (ревью Эльвиры 63182)', () => {
+  const { Ed, doc } = loadEd();
+  Ed.set({ edition: 'expert', school_name: 'Школа Анны' });
+  Ed.gate('link', 'ru', 'Срок ссылки истёк. Попросите у автора курса новую.');
+  assert.equal(doc.nodes[0].p.textContent, 'Срок ссылки истёк. Попросите у автора курса новую.');
+  const s: Obj = {};
+  Ed.apply('session', s, 'ru');
+  assert.match(s.full, /^По этой ссылке уже вошло столько участников/);
 });
