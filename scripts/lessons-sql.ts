@@ -11,7 +11,7 @@
 
 import { resolve } from 'node:path';
 import { loadContent, type Obj } from './lessons';
-import { termsOf } from './sync-lessons';
+import { RENAMED_HINT, termsOf } from './sync-lessons';
 
 const lit = (s: unknown) => (s === null || s === undefined ? 'null' : `'${String(s).replace(/'/g, "''")}'`);
 
@@ -35,8 +35,15 @@ export function syncSql(root: string): string {
     '-- Нужна миграция 012_subject_titles.sql (колонка subjects.title_kk).',
     'begin;',
     '',
-    '-- Предметы (content/subjects.json) — до уроков',
+    '-- Предметы (content/subjects.json) — до уроков.',
+    `-- #102: ${RENAMED_HINT} — колонка «внимание» в итоге внизу.`,
+    'create temp table if not exists subject_renamed (id text primary key);',
+    'delete from subject_renamed;',
   ];
+  for (const s of subjects) {
+    out.push(`insert into subject_renamed select id from subjects
+  where id = ${lit(s.id)} and (title is distinct from ${lit(s.title)} or title_kk is distinct from ${lit(s.title_kk)});`);
+  }
   for (const s of subjects) {
     out.push(`insert into subjects (id, title, title_kk, position)
 values (${lit(s.id)}, ${lit(s.title)}, ${lit(s.title_kk)}, ${s.position})
@@ -92,9 +99,10 @@ on conflict (lesson_id, language) do update
   out.push(`
 commit;
 
--- Что теперь в базе
+-- Что теперь в базе; «внимание» — у уроков предмета, чьё название сейчас изменилось
 select subject_id, slug, is_published as опубликован, approved_by as утвердил,
-       (content->>'week')::int as неделя, (content->>'order')::int as номер
+       (content->>'week')::int as неделя, (content->>'order')::int as номер,
+       case when subject_id in (select id from subject_renamed) then ${lit(RENAMED_HINT)} end as внимание
   from lessons where version = 1 order by subject_id, неделя nulls first, номер;`);
   return out.join('\n') + '\n';
 }

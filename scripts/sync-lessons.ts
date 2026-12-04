@@ -25,6 +25,7 @@ import { loadContent, loadPlans, type LessonPair, type Obj, type Subject } from 
 
 export interface SyncReport {
   subjects: string[]; // новые или изменённые
+  renamed: string[]; // #102: у существующего предмета сменилось название — правила ИИ другие, нужна «Проверка ИИ»
   inserted: string[];
   updated: string[];
   unchanged: string[];
@@ -37,11 +38,25 @@ export type Term = { term: string; definition: string };
 export const termsOf = (c: Obj): Term[] =>
   (Array.isArray(c.terms) ? (c.terms as Obj[]) : []).map((x) => ({ term: String(x.term).trim(), definition: String(x.definition).trim() }));
 
+// #102: название предмета попадает в правила ИИ-тьютора («тьютор по предмету «…»»), PROMPT_VERSION при этом прежний —
+// поэтому о смене названия говорим вслух. null — название не менялось.
+export const RENAMED_HINT = 'Название предмета изменилось — правила ИИ другие, прогоните «Проверку ИИ»';
+export function renameOf(id: string, old: { title: string; title_kk: string | null }, s: Pick<Subject, 'title' | 'title_kk'>): string | null {
+  const q = (x: string | null | undefined) => (x == null ? '—' : `«${x}»`);
+  const parts: string[] = [];
+  if (old.title !== s.title) parts.push(`${q(old.title)} → ${q(s.title)}`);
+  if ((old.title_kk ?? null) !== (s.title_kk ?? null)) parts.push(`kk ${q(old.title_kk)} → ${q(s.title_kk)}`);
+  return parts.length ? `${id}: ${parts.join('; ')}` : null;
+}
+
 // subjects — из content/subjects.json (loadContent); без них пишем только уроки — предметы уже должны быть в базе
 export async function syncLessons(sql: postgres.Sql, lessons: LessonPair[], subjects: Subject[] = []): Promise<SyncReport> {
-  const report: SyncReport = { subjects: [], inserted: [], updated: [], unchanged: [], translations: [], terms: 0, notInContent: [] };
+  const report: SyncReport = { subjects: [], renamed: [], inserted: [], updated: [], unchanged: [], translations: [], terms: 0, notInContent: [] };
   await sql.begin(async (tx) => {
     for (const s of subjects) {
+      const [old] = await tx<{ title: string; title_kk: string | null }[]>`select title, title_kk from subjects where id = ${s.id}`;
+      const rn = old ? renameOf(s.id, old, s) : null;
+      if (rn) report.renamed.push(rn);
       const changed = await tx`
         insert into subjects (id, title, title_kk, position)
         values (${s.id}, ${s.title}, ${s.title_kk}, ${s.position})
@@ -151,6 +166,10 @@ async function main() {
   try {
     const r = await syncLessons(db(), lessons, subjects);
     console.log(`✓ База: предметов новых или изменённых ${r.subjects.length}; уроков новых ${r.inserted.length}, обновлено ${r.updated.length}, без изменений ${r.unchanged.length}; переводов ${r.translations.length}; терминов ${r.terms}`);
+    if (r.renamed.length) {
+      console.log(`⚠ ${RENAMED_HINT} (кабинет → «Проверка ИИ» → «Запустить прогон»):`);
+      for (const x of r.renamed) console.log(`  ${x}`);
+    }
     if (r.notInContent.length) console.log(`  В базе есть уроки, которых нет в content/ (не удалены): ${r.notInContent.join(', ')}`);
     const draft = lessons.filter((l) => l.base.content.status !== 'approved').map((l) => `${l.base.subject}/${l.base.slug}`);
     if (draft.length) console.log(`  Ещё не опубликованы (status ≠ approved): ${draft.join(', ')}`);
