@@ -10,6 +10,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { normalizeText, TEXT_ANSWER_MAX } from '../api/_lib/lessons';
+import { VIDEO_URL_MAX, videoUrl } from '../api/_lib/video';
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type Obj = { [k: string]: Json };
@@ -41,9 +42,13 @@ const TITLE_MAX = 80; // название уходит в правила ИИ-т
 const TITLE_CHARS = /^[\p{L}\p{N} ()+.,:'\/&-]+$/u;
 const POSITION_MAX = 10000;
 const STATUSES = ['draft', 'review', 'approved'];
-const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code'];
+const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code', 'video'];
 const FREE_TYPES = ['number', 'formula', 'text', 'code'];
 const SLUG = /^[0-9]{2}-[a-z0-9-]+$/;
+export const TRANSCRIPT_MAX = 8000; // текст видео уходит в правила ИИ-тьютора вместе с материалом урока
+const VIDEO_KEYS = ['url', 'minutes', 'transcript'];
+// У шага «видео» ответа нет: студент отмечает «посмотрел». Всё, что относится к проверке ответа, — ошибка.
+const NOT_FOR_VIDEO = ['options', 'expected', 'variants', 'number_part', 'common_mistakes', 'free_input', 'lab', 'tests', 'checks', 'starter_code', 'solution'];
 
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
@@ -287,6 +292,8 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
         seen.add(n);
       }
     }
+    if (type === 'video') checkVideo(s, at, errors);
+    else if ('video' in s) errors.push(`${at}.video: только у шага с answer_type video`);
     if (type === 'code' && 'tests' in s) checkTests(s.tests, `${at}.tests`, errors);
     if ('tests' in s && type !== 'code') checkTests(s.tests, `${at}.tests`, errors);
     if ('common_mistakes' in s) {
@@ -409,6 +416,24 @@ export function termLeaks(c: Obj): string[] {
   return errors;
 }
 
+// Шаг «видео» (#110): { url: https-ссылка, minutes?: целое, transcript: текст видео } — см. api/_lib/video.ts
+function checkVideo(s: Obj, at: string, errors: string[]) {
+  const v = s.video;
+  if (!isObj(v)) return errors.push(`${at}.video: нужен { url, transcript, minutes? }`);
+  const extra = Object.keys(v).filter((k) => !VIDEO_KEYS.includes(k));
+  if (extra.length) errors.push(`${at}.video: лишние поля ${extra.join(', ')}`);
+  if (!videoUrl(v.url)) errors.push(`${at}.video.url: ссылка https://… без пробелов, не длиннее ${VIDEO_URL_MAX} знаков`);
+  if ('minutes' in v && !(Number.isInteger(v.minutes) && (v.minutes as number) >= 1 && (v.minutes as number) <= 600)) {
+    errors.push(`${at}.video.minutes: целое число минут, 1…600`);
+  }
+  if (!isStr(v.transcript)) errors.push(`${at}.video.transcript: текст видео — ученик видит его свёрнутым, тьютор опирается на него`);
+  else if ((v.transcript as string).length > TRANSCRIPT_MAX) errors.push(`${at}.video.transcript: не длиннее ${TRANSCRIPT_MAX} знаков`);
+  if (s.independent === true) errors.push(`${at}.independent: видео не бывает самостоятельной задачей`);
+  if (Array.isArray(s.hints) && s.hints.length) errors.push(`${at}.hints: у видео подсказок нет — hints: []`);
+  const wrong = NOT_FOR_VIDEO.filter((k) => k in s);
+  if (wrong.length) errors.push(`${at}: у видео нет ответа — уберите ${wrong.join(', ')}`);
+}
+
 // «Скелет» урока — всё, что в переводе обязано совпадать с основным файлом (003)
 export function structureOf(c: Obj): Json {
   const steps = (Array.isArray(c.steps) ? c.steps : []) as Obj[];
@@ -427,6 +452,8 @@ export function structureOf(c: Obj): Json {
       number_part_expected: isObj(s.number_part) ? (s.number_part.expected ?? null) : null,
       options: Array.isArray(s.options) ? s.options.length : 0,
       hints: Array.isArray(s.hints) ? s.hints.length : 0,
+      // видео в переводе — тоже видео; ссылка может быть другой (казахская версия ролика)
+      video: isObj(s.video),
       variants: Array.isArray(s.variants)
         ? (s.variants as Obj[]).map((v) => ({
             expected: v.expected ?? null,

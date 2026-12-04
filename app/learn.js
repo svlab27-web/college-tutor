@@ -43,7 +43,8 @@
     nameErr:'Ошибка в ФИО?',nameTitle:'Как правильно пишутся ваши фамилия, имя, отчество?',nameSent:'Отправлено — куратор исправит.',
     tutor:'Тьютор',fromLesson:'📘 Подсказка из урока',explain:'🧑‍🏫 Объясни мой ответ',explainMine:'Объясни мой ответ',ask:'💬 Спросить тьютора',reply:'Ответить тьютору',gotIt:'Понятно',
     terms:'Термины урока',whatIs:x=>`Что значит «${x}»?`,thinking:'Тьютор думает…',tutorPh:'Пиши только вопрос по уроку — без имён и личного',
-    left:n=>`Ещё вопросов по этому шагу сегодня: ${n}`,tutorFail:'Тьютор не ответил. Проверь интернет и спроси ещё раз.'
+    left:n=>`Ещё вопросов по этому шагу сегодня: ${n}`,tutorFail:'Тьютор не ответил. Проверь интернет и спроси ещё раз.',
+    vOpen:'▶ Смотреть видео ↗',vOut:'Не показывается видео? Смотреть видео ↗',vText:'Текст видео',vDone:'Видео просмотрено — дальше'
   },kk:{
     brand:'Менің колледжім',all:'← Барлық сабақтар',week:n=>`${n}-апта`,extra:'Қосымша',min:'мин',
     start:'Бастау',cont:'Жалғастыру',done:'Өтілді ✓',again:'Қайталау',
@@ -76,7 +77,8 @@
     nameErr:'Аты-жөнде қате бар ма?',nameTitle:'Тегіңіз, атыңыз, әкеңіздің аты қалай дұрыс жазылады?',nameSent:'Жіберілді — куратор түзетеді.',
     tutor:'Тьютор',fromLesson:'📘 Сабақтан кеңес',explain:'🧑‍🏫 Жауабымды түсіндір',explainMine:'Жауабымды түсіндір',ask:'💬 Тьютордан сұрау',reply:'Тьюторға жауап беру',gotIt:'Түсінікті',
     terms:'Сабақ терминдері',whatIs:x=>`«${x}» деген не?`,thinking:'Тьютор ойлануда…',tutorPh:'Тек сабақ бойынша сұрақ жаз — есімсіз және жеке мәліметсіз',
-    left:n=>`Бүгін осы қадам бойынша тағы сұрақ: ${n}`,tutorFail:'Тьютор жауап бермеді. Интернетті тексеріп, қайта сұра.'
+    left:n=>`Бүгін осы қадам бойынша тағы сұрақ: ${n}`,tutorFail:'Тьютор жауап бермеді. Интернетті тексеріп, қайта сұра.',
+    vOpen:'▶ Бейнені көру ↗',vOut:'Бейне көрінбей ме? Бейнені көру ↗',vText:'Бейне мәтіні',vDone:'Бейне қаралды — әрі қарай'
   }}[lang];
 
   const plural=(n,f)=>{const a=Math.abs(n)%100,b=a%10;return a>10&&a<20?f[2]:b===1?f[0]:b>=2&&b<=4?f[1]:f[2]};
@@ -96,7 +98,7 @@
   wait.textContent='html.lv-wait .app{visibility:hidden}';document.head.appendChild(wait);html.classList.add('lv-wait');
   const showProto=()=>html.classList.remove('lv-wait');setTimeout(showProto,5000);
 
-  const S={marked:{},tutor:{},busy:false,code:{},out:{},labX:{},first:{},stats:null,helpOpen:null,me:null,canSave:false,list:[],subject:null,lesson:null,progress:null,idx:0,hints:{},showSimple:{},sel:{},result:{},reveal:{},solved:new Set(),firstTry:null};
+  const S={marked:{},tutor:{},busy:false,code:{},out:{},labX:{},first:{},stats:null,helpOpen:null,me:null,canSave:false,list:[],subject:null,lesson:null,progress:null,idx:0,hints:{},showSimple:{},sel:{},result:{},reveal:{},solved:new Set(),firstTry:null,trOpen:{},autoMark:{}};
   let root;
 
   window.MeReady.then(async me=>{
@@ -131,9 +133,17 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
 .lv-code textarea{width:100%;min-height:150px;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;border:1px solid var(--line);border-radius:10px;padding:12px;background:#1f302d;color:#dce9df;tab-size:4}
 .lv-tests{margin-top:10px;font-size:13px}.lv-tests div{padding:4px 0;border-bottom:1px solid var(--line)}.lv-tests code{font-size:12px}
 .lv-small{font-size:12px;padding:6px 0}.lv-stats{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}.lv-stats span{border:1px solid var(--line);background:var(--white);border-radius:20px;padding:6px 12px;font-size:12px;font-weight:600}.lv-lab{margin:16px 0 4px;padding:14px;border:1px dashed #9cb98a;border-radius:12px;background:#f6f9ef}html[data-theme=dark] .lv-lab{background:#18221d;border-color:#4f6b48}.lv-lab table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.lv-lab td,.lv-lab th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}.lv-lab th{font-size:11px;color:var(--muted);font-weight:500}.lv-lab .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.lv-lab input{width:140px}.lv-medal{font-size:44px;line-height:1;margin-bottom:8px}.lv-term{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline dotted #5c8f63 2px;text-underline-offset:3px;cursor:help}.lv-tutor{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.lv-tbtns{display:flex;gap:8px;flex-wrap:wrap}.lv-terms{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.lv-terms span{font-size:12px;color:var(--muted)}.lv-terms button{border:1px dashed #9cb98a;background:transparent;color:var(--ink);border-radius:16px;padding:4px 10px;font-size:12px;cursor:pointer}.lv-msgs{display:grid;gap:8px;margin-top:10px}.lv-msg{max-width:88%;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}.lv-msg.me{justify-self:end;background:#eef0ea}.lv-msg.ai{justify-self:start;background:#e6f1df;border:1px solid #cfe2c2}.lv-msg.ai b{display:block;font-size:11px;color:#3a6b4a;margin-bottom:3px}.lv-msg.ai.fb{background:#f4f1e6;border-color:#e2dcc5}.lv-msg.ai.fb b{color:#7a6a3a}html[data-theme=dark] .lv-msg.ai.fb{background:#2a2719;border-color:#4a4430}.lv-msg code{font:12.5px ui-monospace,SFMono-Regular,Consolas,monospace;background:#0000000d;border-radius:4px;padding:0 4px}.lv-msg.note{justify-self:start;background:transparent;border:0;padding:0 4px;font-size:12px;color:var(--muted)}html[data-theme=dark] .lv-msg.me{background:#26302b}html[data-theme=dark] .lv-msg.ai{background:#1c2b22;border-color:#2f4a38}html[data-theme=dark] .lv-msg.ai b{color:#9fcfa9}.lv-ask{margin-top:10px}.lv-ask textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--white);color:var(--ink)}.lv-ask .row{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}.lv-ask .cnt{font-size:12px;color:var(--muted);margin-left:auto}.lv-end{text-align:center;padding:28px 10px}.lv-end .badge{margin:0 auto 16px}`;
+    st.textContent+=`.lv-video{margin:14px 0 4px}.lv-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+.lv-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.lv-video video{display:block;width:100%;max-height:70vh;border-radius:12px;background:#000}
+.lv-video .lv-small{display:inline-block;margin-top:6px}.lv-tr{margin:12px 0 0}.lv-tr summary{cursor:pointer;font-size:13px;font-weight:600}.lv-tr p{margin:8px 0 0}`;
     document.head.appendChild(st);
     root=document.createElement('div');root.className='lv';document.body.insertBefore(root,document.body.firstChild);
     root.addEventListener('click',onClick);root.addEventListener('input',onInput);
+    // Видео: «Текст видео» не сворачивается при перерисовке; файл досмотрен до 90% — отмечаем сами (toggle и timeupdate не всплывают)
+    root.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.tr!==undefined)S.trOpen[d.dataset.tr]=d.open},true);
+    root.addEventListener('timeupdate',e=>{const v=e.target;if(!(v instanceof HTMLVideoElement)||!v.duration||v.currentTime/v.duration<.9)return;
+      // один раз на шаг: без сети повтор — кнопкой, а не запросом на каждый тик ролика
+      const s=S.lesson&&S.lesson.steps[S.idx],b=root.querySelector('[data-act="check"]');if(s&&s.answer_type==='video'&&b&&!b.disabled&&!S.busy&&!S.autoMark[s.id]){S.autoMark[s.id]=true;check(s,b)}},true);
     root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-labx]')){e.preventDefault();const b=root.querySelector('[data-act="labadd"]');b&&b.click()}});
     const subs=[...new Set(S.list.map(l=>l.subject))];S.subject=subs[0];
     list();
@@ -183,7 +193,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     if(!r||!r.ok){say(srvMsg(r));return}
     S.lesson=r.j.lesson;S.progress=r.j.progress;S.canSave=!!r.j.can_save_progress;S.tutorOn=!!r.j.tutor;S.lastAttempt=r.j.last_attempts||{};
     S.tutor={};S.hints={};S.showSimple={};S.sel={};S.result={};S.reveal={};S.firstTry=null;S.indepTries=0;S.code={};S.out={};S.busy=false;S.labX={};S.first={};
-    S.solved=new Set(S.progress&&S.progress.completed||[]);
+    S.solved=new Set(S.progress&&S.progress.completed||[]);S.trOpen={};S.autoMark={}; // id шагов (s1, s2…) повторяются в уроках
     const steps=S.lesson.steps;const cur=S.progress&&S.progress.current_step;
     S.idx=Math.max(0,cur?steps.findIndex(s=>s.id===cur):0); // продолжаем с того же шага
     lesson(true);
@@ -195,9 +205,45 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     const track=`<div class="track" aria-hidden="true">${steps.map((x,i)=>`<span class="${S.solved.has(x.id)?'done':i===S.idx?'current':''}"></span>`).join('')}</div>`;
     const top=`<div class="lv-head"><button type="button" class="btn plain" data-act="list" style="padding-left:0">${T.all}</button><div class="eyebrow">${esc(L.skill)}</div><h1>${esc(L.title)}</h1></div>`;
     const story=S.idx===0?`<section class="card" style="margin-bottom:14px"><div class="eyebrow">${T.story}</div><p class="lv-prompt" style="margin:8px 0 0">${esc(L.story)}</p>${L.material?`<details style="margin-top:10px"><summary class="small" style="cursor:pointer">${T.theory}</summary><p class="small lv-prompt" style="margin-top:8px">${esc(L.material)}</p></details>`:''}</section>`:(L.material?`<details class="small" style="margin:0 0 12px"><summary style="cursor:pointer">${T.theory}</summary><p class="lv-prompt" style="margin-top:8px">${esc(L.material)}</p></details>`:'');
-    root.innerHTML=header()+top+story+`<section class="card">${track}${stepHtml(s,S.idx,n)}</section>`;
+    const html=header()+top+story+`<section class="card">${track}${stepHtml(s,S.idx,n)}</section>`;
+    if(!keepPlayer(html))root.innerHTML=html;
     back(true);
     if(toTop)window.scrollTo(0,0);
+  }
+
+  // Перерисовка шага с видео не должна перезапускать ролик (вопрос тьютору, «Что значит», отметка «посмотрел»):
+  // оставляем живой плеер на месте и заменяем всё вокруг него — iframe, вынутый из страницы, загрузился бы заново.
+  function keepPlayer(html){
+    const old=root.querySelector('[data-vbox]');if(!old)return false;
+    const tpl=document.createElement('template');tpl.innerHTML=html;
+    const nw=[...tpl.content.querySelectorAll('[data-vbox]')].find(x=>x.dataset.vbox===old.dataset.vbox);if(!nw)return false;
+    const depth=(x,top)=>{let d=0;while(x&&x!==top){x=x.parentNode;d++}return x===top?d:-1};
+    if(depth(old,root)<0||depth(old,root)!==depth(nw,tpl.content))return false;
+    let o=old,n=nw;
+    for(;;){
+      const op=o.parentNode,np=n.parentNode;
+      while(o.previousSibling)o.previousSibling.remove();while(o.nextSibling)o.nextSibling.remove();
+      while(n.previousSibling)op.insertBefore(n.previousSibling,op.firstChild);while(n.nextSibling)op.appendChild(n.nextSibling);
+      if(op===root)return true;
+      op.className=np.className;o=op;n=np;
+    }
+  }
+  function videoHtml(s){
+    const v=s.video||{},url=/^https:\/\//.test(v.url||'')?v.url:'',src=/^https:\/\//.test(v.src||'')?v.src:'';
+    const out=url?`<button type="button" class="btn ${v.kind==='link'||!src?'primary':'plain lv-small'}" data-act="vout">${v.kind==='link'||!src?T.vOpen:T.vOut}</button>`:'';
+    const player=!src||v.kind==='link'?'':v.kind==='file'
+      ?`<video controls playsinline preload="metadata" src="${esc(src)}"></video>`
+      :`<div class="lv-frame"><iframe src="${esc(src)}" title="${esc(s.title)}" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+    const mins=v.minutes?`<div class="small muted">🎬 ${esc(v.minutes)} ${T.min}</div>`:'';
+    // плеер — отдельным блоком с ключом урок/шаг/ссылка: его не трогает перерисовка (keepPlayer)
+    const box=player?`<div data-vbox="${esc(S.lesson.id+'|'+s.id+'|'+src)}">${player}</div>`:'';
+    const tr=v.transcript?`<details class="lv-tr" data-tr="${esc(s.id)}"${S.trOpen[s.id]?' open':''}><summary>${T.vText}</summary><p class="small lv-prompt">${esc(v.transcript)}</p></details>`:'';
+    return `<div class="lv-video">${mins}${box}${out}</div>${tr}`;
+  }
+  function openOut(s){
+    const u=s&&s.video&&s.video.url;if(!u||!/^https:\/\//.test(u))return;
+    try{if(tg.openLink){tg.openLink(u);return}}catch(e){}
+    window.open(u,'_blank','noopener');
   }
 
   // Кнопка «Назад» Telegram: из урока и итога — к списку (иначе Android закрывает приложение)
@@ -218,6 +264,8 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
         return `<button type="button" class="choice lv-opt${sel.choice===j?' selected':''}${mark}" role="radio" aria-checked="${sel.choice===j}" data-ch="${j}" ${solved&&!s.lab?'disabled':''}><span class="choice-label">${String.fromCharCode(65+j)}</span>${multi?`<pre>${esc(o)}</pre>`:`<span>${esc(o)}</span>`}</button>`}).join('')}</div>`;
     }else if(s.answer_type==='number'){
       body+=`<label class="lv-num"><input class="input${res&&parts.number===false?' bad':''}" inputmode="decimal" autocomplete="off" data-in="number" value="${esc(sel.number||'')}"></label>`;
+    }else if(s.answer_type==='video'){
+      body+=videoHtml(s);
     }else if(s.answer_type==='text'){
       // ответ словом / фразой — проверяет сервер; автозамена телефона не должна «исправлять» ответ за студента
       body+=`<label class="lv-num lv-text"><input class="input${res&&res.correct===false?' bad':''}" type="text" maxlength="200" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="${T.txtLabel}" data-in="text" value="${esc(sel.text||'')}" ${solved?'disabled':''}></label>`;
@@ -232,7 +280,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     const fb=res?`<div class="feedback${res.correct===true?'':res.correct===null?' neutral':' warn'}" role="status">${esc(res.feedback||'')}${res.correct===false&&res.parts?` ${T.partsBad}`:''}</div>`:'';
     const last=i===n-1;
     const actions=`<div class="actions">${solved?`<span class="lv-done">${T.solved}</span><button type="button" class="btn primary" data-act="next">${last?T.finish:T.next}</button>`:
-      `<button type="button" class="btn primary" data-act="check" ${S.busy?'disabled':''}>${T.check}</button>${!s.independent&&hs.length?`<button type="button" class="btn secondary" data-act="hint" ${shown>=hs.length?'disabled':''}>${shown>=hs.length?T.noHints:T.hint(shown+1,hs.length)}</button>`:''}${s.simple&&!s.independent?`<button type="button" class="btn plain" data-act="simple">${T.simple}</button>`:''}${res&&res.correct===null?`<button type="button" class="btn plain" data-act="next">${last?T.finish:T.next}</button>`:''}`}</div>`;
+      `<button type="button" class="btn primary" data-act="check" ${S.busy?'disabled':''}>${s.answer_type==='video'?T.vDone:T.check}</button>${!s.independent&&hs.length?`<button type="button" class="btn secondary" data-act="hint" ${shown>=hs.length?'disabled':''}>${shown>=hs.length?T.noHints:T.hint(shown+1,hs.length)}</button>`:''}${s.simple&&!s.independent?`<button type="button" class="btn plain" data-act="simple">${T.simple}</button>`:''}${res&&res.correct===null?`<button type="button" class="btn plain" data-act="next">${last?T.finish:T.next}</button>`:''}`}</div>`;
     const rv=S.reveal[s.id]||(solved?{checks:s.checks,free_input:s.free_input}:null);
     const help=S.helpOpen===s.id?helpForm(T.helpTitle,T.helpPh,''):`<div style="margin-top:8px"><button type="button" class="btn plain lv-small" data-act="help">${T.help}</button></div>`;
     return head+body+hints+simple+fb+actions+tutorHtml(s,res)+help+(rv?revealHtml(s,rv):'');
@@ -285,7 +333,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     const btns=[];
     // «Объясни мой ответ» — по попытке этой сессии или по последней попытке с сервера (шаг проверяли раньше, #79)
     const att=res&&res.attempt_id&&res.correct!==null?{id:res.attempt_id,correct:res.correct}:(S.lastAttempt&&S.lastAttempt[s.id]?{id:S.lastAttempt[s.id].attempt_id,correct:S.lastAttempt[s.id].correct}:null);
-    if(!s.independent&&att)btns.push(`<button type="button" class="btn ${att.correct?'plain':'secondary'}" data-act="tex" ${t.busy?'disabled':''}>${T.explain}</button>`);
+    if(!s.independent&&att&&s.answer_type!=='video')btns.push(`<button type="button" class="btn ${att.correct?'plain':'secondary'}" data-act="tex" ${t.busy?'disabled':''}>${T.explain}</button>`);
     // всегда «Спросить тьютора» и обычной кнопкой с контуром — бледное «Ответить тьютору» принимали за выключенное (живая проверка 01.12)
     if(!s.independent&&!t.open)btns.push(`<button type="button" class="btn secondary" data-act="task" ${t.busy?'disabled':''}>${T.ask}</button>`);
     const chips=terms.length?`<div class="lv-terms"><span>${T.terms}:</span>${terms.map(x=>`<button type="button" data-term="${x.i}" ${t.busy?'disabled':''}>${esc(x.term)}</button>`).join('')}</div>`:'';
@@ -293,7 +341,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     const left=t.left!==null&&t.left<=3&&!t.busy?`<p class="small" style="margin:6px 0 0">${T.left(t.left)}</p>`:'';
     const ask=t.open&&!s.independent?`<div class="lv-ask"><textarea maxlength="500" data-tq placeholder="${esc(T.tutorPh)}">${esc(t.draft)}</textarea><div class="row"><button type="button" class="btn primary" data-act="tsend" ${t.busy?'disabled':''}>${T.send}</button><button type="button" class="btn plain" data-act="tclose">${T.cancel}</button><span class="cnt" data-tcnt>${t.draft.length}/500</span></div></div>`:'';
     const ok=t.msgs.length&&!t.busy&&!t.open?`<button type="button" class="btn plain lv-small" data-act="tok">${T.gotIt}</button>`:'';
-    if(!btns.length&&!chips&&!msgs)return '';
+    if(!btns.length&&!chips&&!msgs&&!ask)return ''; // поле вопроса — и в уроке без терминов (иначе «Спросить тьютора» прятал всё)
     // подчёркнутые в тексте термины — «Что значит …?» по нажатию; остальные — кнопками ниже
     return `<div class="lv-tutor">${btns.length?`<div class="lv-tbtns">${btns.join('')}</div>`:''}${chips}${msgs}${left}${ask}${ok}</div>`;
   }
@@ -357,6 +405,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     if(a==='simple'){S.showSimple[s.id]=!S.showSimple[s.id];keepInputs();lesson();return}
     if(a==='next'){S.helpOpen=null;if(S.idx<S.lesson.steps.length-1){S.idx++;lesson(true)}else end();return}
     if(a==='check'){check(s,b);return}
+    if(a==='vout'){openOut(s);return}
     if(b.dataset.term!==undefined&&s){const x=(S.lesson.terms||[])[+b.dataset.term];if(x)askTutor(s,'term',{term:x.term},T.whatIs(x.term));return}
     if(a==='tex'){const res=S.result[s.id],last=S.lastAttempt&&S.lastAttempt[s.id];const id=res&&res.attempt_id||last&&last.attempt_id;if(id)askTutor(s,'explain',{attempt_id:id},T.explainMine);return}
     if(a==='task'){keepInputs();tutorOf(s).open=true;lesson();const ta=root.querySelector('[data-tq]');if(ta){ta.focus();ta.scrollIntoView({block:'center'})}return}
@@ -391,6 +440,8 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
       if(s.number_part&&!answer.part){say(T.num);return}
     }else if(s.answer_type==='text'){
       answer=(sel.text||'').trim();if(!answer){say(T.txt);return}
+    }else if(s.answer_type==='video'){
+      answer={watched:true};
     }else{say(T.browser);return}
     if(S.busy)return;S.busy=true;btn.disabled=true;
     const L=S.lesson,rid=uuid(); // обрыв сети — повторяем тем же request_id: сервер не запишет вторую попытку
