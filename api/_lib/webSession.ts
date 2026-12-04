@@ -12,6 +12,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type postgres from 'postgres';
 import { INIT_DATA_HEADER, type TelegramIdentity } from './auth';
+import { env } from './env';
 
 type Sql = postgres.Sql | postgres.TransactionSql;
 
@@ -47,7 +48,7 @@ export interface WebLogin {
  * Ключ из ссылки → новая сессия. Ключ гаснет сразу (повтор, вторая вкладка — нет). Сотрудник должен быть
  * действующим и с Telegram. null — ключ неверный, просрочен, использован или человек больше не сотрудник.
  */
-export async function consumeLogin(sql: postgres.Sql, raw: string, userAgent: string | null): Promise<WebLogin | null> {
+export async function consumeLogin(sql: postgres.Sql, raw: string): Promise<WebLogin | null> {
   return sql.begin(async (tx) => {
     const [t] = await tx<{ user_id: string; telegram_user_id: string }[]>`
       update web_login_tokens set used_at = now()
@@ -61,8 +62,8 @@ export async function consumeLogin(sql: postgres.Sql, raw: string, userAgent: st
     if (!u) return null;
     const sessionKey = newRaw();
     await tx`
-      insert into web_sessions (token_hash, user_id, telegram_user_id, user_agent, expires_at)
-      values (${hashOf('session', sessionKey)}, ${t.user_id}, ${u.telegram_user_id}::bigint, ${userAgent ? userAgent.slice(0, 200) : null},
+      insert into web_sessions (token_hash, user_id, telegram_user_id, expires_at)
+      values (${hashOf('session', sessionKey)}, ${t.user_id}, ${u.telegram_user_id}::bigint,
               now() + make_interval(hours => ${SESSION_HOURS}))`;
     return { sessionKey, telegramUserId: Number(u.telegram_user_id) };
   });
@@ -86,17 +87,40 @@ export function cookieKey(req: Request): string | undefined {
   return undefined;
 }
 
+/** Адрес приложения: APP_URL (если задан), иначе тот, на который пришёл запрос. */
+export function appOrigin(req: Request): string {
+  const configured = env('APP_URL');
+  try {
+    if (configured) return new URL(configured).origin;
+  } catch {
+    // опечатка в APP_URL — берём адрес запроса
+  }
+  return new URL(req.url).origin;
+}
+
 /**
  * Запрос с того же сайта: страница кабинета, а не чужой сайт (SameSite=Strict уже не шлёт cookie с чужих
  * сайтов — это второй замок). Изменяющие запросы — только с заголовком Origin своего адреса.
+ * Свой адрес — адрес запроса или APP_URL: на своём сервере Caddy принимает https, а до node запрос доходит
+ * как http://… (server/index.ts), и браузерный Origin https://… с адресом запроса не совпал бы (ревью Эльвиры 63196).
  */
 export function sameSite(req: Request): boolean {
   const site = req.headers.get('sec-fetch-site');
   if (site && site !== 'same-origin') return false;
   const origin = req.headers.get('origin');
-  const own = new URL(req.url).origin;
-  if (origin) return origin === own;
+  if (origin) return origin === new URL(req.url).origin || origin === appOrigin(req);
   return req.method === 'GET' || req.method === 'HEAD';
+}
+
+/**
+ * Куда пускает сессия браузера: только кабинет — адреса куратора, администратора, отчёта педагога, свой профиль
+ * и названия уроков (для «Прогресса») на чтение, «выйти везде». Уроки с ответами, тьютор (платный ИИ), анкета,
+ * согласие, обращения — только из Telegram (ревью Эльвиры 63196: белый список вместо чёрного).
+ */
+export function webAllowed(path: string, method: string): boolean {
+  if (path.startsWith('/api/curator/') || path.startsWith('/api/admin/') || path.startsWith('/api/teacher/')) return true;
+  if (method === 'GET' && (path === '/api/me' || path === '/api/lessons')) return true;
+  return method === 'POST' && path === '/api/web/logout-all';
 }
 
 /** Вход по cookie: сессия действует, человек — действующий сотрудник. Только без initData (Telegram важнее). */

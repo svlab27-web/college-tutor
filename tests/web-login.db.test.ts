@@ -54,7 +54,7 @@ function initData(telegramId: number): string {
   return new URLSearchParams({ ...fields, hash: signInitData(fields, BOT_TOKEN) }).toString();
 }
 
-interface Call { tg?: number; cookie?: string; origin?: string | null; site?: string; body?: unknown }
+interface Call { tg?: number; cookie?: string; origin?: string | null; site?: string; body?: unknown; base?: string }
 async function call(method: string, path: string, o: Call = {}) {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 Chrome/131.0 Safari/537.36' };
   if (o.tg) headers['x-telegram-init-data'] = initData(o.tg);
@@ -62,7 +62,7 @@ async function call(method: string, path: string, o: Call = {}) {
   const origin = o.origin === undefined ? (method === 'GET' ? null : ORIGIN) : o.origin;
   if (origin) headers.origin = origin;
   if (o.site) headers['sec-fetch-site'] = o.site;
-  const res = await route(new Request(`${ORIGIN}${path}`, { method, headers, body: o.body === undefined ? undefined : JSON.stringify(o.body) }));
+  const res = await route(new Request(`${o.base ?? ORIGIN}${path}`, { method, headers, body: o.body === undefined ? undefined : JSON.stringify(o.body) }));
   return { status: res.status, body: (await res.json()) as any, cookie: res.headers.get('set-cookie') };
 }
 
@@ -223,4 +223,50 @@ test('админка: отключить сотрудника и «новая с
   assert.equal(dis.status, 200, JSON.stringify(dis.body));
   await sql`update users set disabled_at = null, telegram_user_id = ${authorTg} where id = ${authorId}`; // вернули
   assert.equal((await call('GET', '/api/curator/groups', { cookie: b })).status, 401);
+});
+
+test('по cookie — только кабинет: уроки с ответами, тьютор, анкета, согласие, обращения — нет', opts, async () => {
+  const cookie = await login();
+  assert.equal((await call('GET', '/api/me', { cookie })).status, 200);
+  assert.equal((await call('GET', '/api/lessons', { cookie })).status, 200);
+  for (const [m, p, body] of [
+    ['POST', '/api/me', {}],
+    ['POST', '/api/answer', { lesson_id: 'x', step_id: 'y', answer: '1' }],
+    ['POST', '/api/tutor', { lesson_id: 'x', question: 'привет' }],
+    ['POST', '/api/consent', {}],
+    ['POST', '/api/help', { text: 'помогите' }],
+    ['POST', '/api/join', {}],
+  ] as const) {
+    assert.equal((await call(m, p, { cookie, body })).status, 401, `${m} ${p}`);
+  }
+});
+
+test('свой сервер за Caddy: внутри http://, браузер шлёт Origin https:// из APP_URL — вход работает', opts, async () => {
+  const was = process.env.APP_URL;
+  process.env.APP_URL = 'https://tutor.example.kz/';
+  try {
+    const link = await call('POST', '/api/web/link', { tg: authorTg, base: 'http://127.0.0.1:3000' });
+    assert.match(link.body.url, /^https:\/\/tutor\.example\.kz\/teacher\.html#login=/);
+    const r = await call('POST', '/api/web/login', { base: 'http://127.0.0.1:3000', origin: 'https://tutor.example.kz', body: { token: keyOf(link.body.url) } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const cookie = r.cookie!.match(/^__Host-ct_web=([A-Za-z0-9_-]{43});/)![1];
+    const out = await call('POST', '/api/web/logout-all', { base: 'http://127.0.0.1:3000', origin: 'https://tutor.example.kz', cookie });
+    assert.equal(out.status, 200);
+    // Чужой сайт — по-прежнему нет
+    const other = await call('POST', '/api/web/link', { tg: authorTg, base: 'http://127.0.0.1:3000' });
+    assert.equal((await call('POST', '/api/web/login', { base: 'http://127.0.0.1:3000', origin: 'https://evil.example', body: { token: keyOf(other.body.url) } })).status, 403);
+  } finally {
+    if (was === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = was;
+  }
+});
+
+test('одна ссылка, два входа одновременно — пускает ровно один', opts, async () => {
+  const link = await call('POST', '/api/web/link', { tg: authorTg });
+  const token = keyOf(link.body.url);
+  const rs = await Promise.all([1, 2, 3].map(() => call('POST', '/api/web/login', { body: { token } })));
+  assert.deepEqual(rs.map((r) => r.status).sort(), [200, 401, 401]);
+  const [{ n }] = await db()<{ n: number }[]>`
+    select count(*)::int as n from web_sessions where user_id = ${authorId} and created_at > now() - interval '10 seconds'`;
+  assert.ok(n >= 1);
 });

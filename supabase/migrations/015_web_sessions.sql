@@ -26,7 +26,6 @@ create table if not exists web_sessions (
   token_hash    text not null unique constraint web_sessions_hash check (token_hash ~ '^[0-9a-f]{64}$'),
   user_id       uuid not null references users(id) on delete cascade,
   telegram_user_id bigint not null,
-  user_agent    text constraint web_sessions_ua check (char_length(user_agent) <= 200),
   created_at    timestamptz not null default now(),
   last_seen_at  timestamptz not null default now(),
   expires_at    timestamptz not null,

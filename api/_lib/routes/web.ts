@@ -12,6 +12,7 @@ import { HttpError, json } from '../http';
 import { readJson, requireIdentity, requireTelegram } from '../session';
 import { requireStaff } from '../staff';
 import {
+  appOrigin,
   consumeLogin,
   cookieKey,
   createLoginLink,
@@ -23,17 +24,6 @@ import {
   sameSite,
   sessionCookie,
 } from '../webSession';
-
-/** Адрес приложения: APP_URL (если задан), иначе тот, на который пришёл запрос. */
-export function appOrigin(req: Request): string {
-  const configured = env('APP_URL');
-  try {
-    if (configured) return new URL(configured).origin;
-  } catch {
-    // опечатка в APP_URL — берём адрес запроса
-  }
-  return new URL(req.url).origin;
-}
 
 /** Сообщение автору в Telegram. Подменяется в тестах; сбой отправки вход не ломает. */
 export const notifier = {
@@ -79,7 +69,7 @@ export async function postWebLogin(req: Request): Promise<Response> {
   // Прежняя сессия этого браузера (вошёл заново) — закрыть, чтобы не висела до конца срока
   const previous = cookieKey(req);
   if (previous) await revokeSession(sql, previous);
-  const login = await consumeLogin(sql, body.token, ua);
+  const login = await consumeLogin(sql, body.token);
   if (!login) {
     throw new HttpError(401, 'login_expired', 'Ссылка для входа устарела или уже открыта. Получите новую в боте: /cabinet.');
   }

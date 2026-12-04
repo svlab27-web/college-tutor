@@ -23,7 +23,7 @@ import { postWebLink, postWebLogin, postWebLogout, postWebLogoutAll } from './ro
 import { db } from './db';
 import { isExpert } from './edition';
 import { setWebIdentity } from './session';
-import { cookieKey, sessionIdentity } from './webSession';
+import { cookieKey, sessionIdentity, webAllowed } from './webSession';
 import { postConsent } from './routes/consent';
 import { getCronReports } from './routes/cron';
 import {
@@ -102,9 +102,6 @@ const patterns: { re: RegExp; methods: Partial<Record<string, Handler>> }[] = [
   { re: /^\/api\/admin\/ai-cases\/review\/[^/]+$/, methods: { PATCH: patchAiCaseReview } },
 ];
 
-// Сессия браузера здесь не нужна: вебхук, будильник, сами адреса входа
-const NO_WEB = new Set(['/api/bot', '/api/cron/reports', '/api/web/login', '/api/web/logout', '/api/web/link']);
-
 export async function route(req: Request): Promise<Response> {
   const path = new URL(req.url).pathname.replace(/\/+$/, '') || '/';
   const methods = routes[path] ?? patterns.find((p) => p.re.test(path))?.methods;
@@ -118,7 +115,7 @@ export async function route(req: Request): Promise<Response> {
   try {
     // Кабинет автора в браузере (expert): cookie сессии → вход сотрудника для requireIdentity (webSession.ts).
     // Без cookie — ни одного лишнего запроса к базе; в колледже cookie не смотрим вовсе.
-    if (isExpert() && cookieKey(req) && !NO_WEB.has(path)) {
+    if (isExpert() && cookieKey(req) && webAllowed(path, req.method)) {
       // Сбой базы здесь — как «сессии нет»: открытые адреса (/api/edition) работают, закрытые ответят 401 сами
       const identity = await sessionIdentity(db(), req).catch((e) => {
         console.error('web session', (e as Error)?.message);

@@ -9,8 +9,7 @@ import { isExpert } from '../edition';
 import { env, requireEnv } from '../env';
 import { json, sameSecret } from '../http';
 import { findStaff } from '../staff';
-import { createLoginLink, LOGIN_TTL_MIN, revokeAll } from '../webSession';
-import { appOrigin } from './web';
+import { appOrigin, createLoginLink, LOGIN_TTL_MIN, revokeAll } from '../webSession';
 
 const SECRET_HEADER = 'x-telegram-bot-api-secret-token';
 
