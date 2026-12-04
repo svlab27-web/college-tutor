@@ -22,7 +22,7 @@ type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-exp
 const app = (f: string) => readFileSync(join(process.cwd(), 'app', f), 'utf8');
 
 // terms.js в песочнице: минимальный document — классы, заголовок, body для экрана-заглушки
-function loadEd(): { Ed: Obj; doc: Obj } {
+function loadEd(o: { ls?: Record<string, string>; tgLang?: string } = {}): { Ed: Obj; doc: Obj; reloads: () => number } {
   const nodes: Obj[] = [];
   const el = () => {
     const e: Obj = { style: {}, attrs: {}, children: [] as Obj[], textContent: '', innerHTML: '' };
@@ -35,7 +35,7 @@ function loadEd(): { Ed: Obj; doc: Obj } {
   const heads: Obj[] = [];
   const doc: Obj = {
     title: 'Мой колледж',
-    documentElement: { style: {}, classList: { add: (c: string) => cls.add(c), remove: (c: string) => cls.delete(c), contains: (c: string) => cls.has(c) } },
+    documentElement: { lang: '', style: {}, classList: { add: (c: string) => cls.add(c), remove: (c: string) => cls.delete(c), contains: (c: string) => cls.has(c) } },
     head: { appendChild: (n: Obj) => heads.push(n), nodes: heads },
     body: { appendChild: (n: Obj) => nodes.push(n) },
     createElement: el,
@@ -44,8 +44,15 @@ function loadEd(): { Ed: Obj; doc: Obj } {
     nodes,
   };
   const ctx: Obj = { document: doc, window: {} };
+  let reloads = 0;
+  if (o.ls) {
+    const ls = o.ls;
+    ctx.localStorage = { getItem: (k: string) => ls[k] ?? null, setItem: (k: string, v: string) => (ls[k] = String(v)) };
+    ctx.location = { reload: () => reloads++ };
+  }
+  if (o.tgLang) ctx.window.Telegram = { WebApp: { initDataUnsafe: { user: { language_code: o.tgLang } } } };
   vm.runInNewContext(app('terms.js'), ctx);
-  return { Ed: ctx.window.Ed, doc };
+  return { Ed: ctx.window.Ed, doc, reloads: () => reloads };
 }
 
 test('terms.js: college — таблицы экранов не меняются, заголовок и класс прежние', () => {
@@ -110,12 +117,12 @@ test('terms.js: экран-заглушка — все виды на ru и kk, �
       assert.ok(g.p.textContent.length > 20, `${lang}/${kind}`);
       // Остальное на странице скрыто от экранного диктора (ревью Эльвиры 63174, п. 4); стиль — один раз
       assert.ok(doc.documentElement.classList.contains('ed-gated'));
-      assert.deepEqual(doc.head.nodes.map((n: Obj) => n.id), ['ed-gate-css']);
+      assert.equal(doc.head.nodes.filter((n: Obj) => n.id === 'ed-gate-css').length, 1);
       // Сервер ответил позже — заглушку снимаем, страница снова видна
       Ed.ungate();
       assert.equal(doc.nodes.length, 0);
       assert.equal(doc.documentElement.classList.contains('ed-gated'), false);
-      assert.match(doc.head.nodes[0].textContent, /html\.ed-gated body>\*:not\(#ed-gate\)\{display:none!important\}/);
+      assert.match(doc.head.nodes.find((n: Obj) => n.id === 'ed-gate-css').textContent, /html\.ed-gated body>\*:not\(#ed-gate\)\{display:none!important\}/);
     }
   }
 });
@@ -215,4 +222,34 @@ test('правила тьютора: в expert нет «студент» и «п
     }
   });
   await withEnv({ EDITION: undefined }, () => assert.match(rules('python', 'ru'), /студент/i));
+});
+
+test('terms.js: казахский в expert не показываем — переключатель скрыт, язык русский (решение Светланы 04.12)', () => {
+  // Стиль скрытия — только при классе ed-expert (college не задет)
+  const { doc } = loadEd();
+  assert.ok(doc.head.nodes.some((n: Obj) => /html\.ed-expert \.lang-switch,html\.ed-expert \.role-lang\{display:none!important\}/.test(n.textContent)));
+
+  // Первый вход в expert с казахским Telegram: русский сохранён, страница открывается заново один раз
+  const ls: Record<string, string> = {};
+  const a = loadEd({ ls, tgLang: 'kk' });
+  a.Ed.set({ edition: 'expert', school_name: 'Школа' });
+  assert.deepEqual([ls['my-college-lang'], ls['my-college-ed'], a.reloads()], ['ru', 'expert', 1]);
+  // Следующее открытие: режим известен с прошлого раза — русский сразу, без перезагрузки
+  ls['my-college-lang'] = 'kk';
+  const b = loadEd({ ls, tgLang: 'kk' });
+  assert.deepEqual([ls['my-college-lang'], b.doc.documentElement.lang], ['ru', 'ru']);
+  b.Ed.set({ edition: 'expert', school_name: 'Школа' });
+  assert.equal(b.reloads(), 0);
+
+  // College: казахский как был
+  const lc: Record<string, string> = { 'my-college-lang': 'kk' };
+  const c = loadEd({ ls: lc, tgLang: 'kk' });
+  c.Ed.set({ edition: 'college' });
+  assert.deepEqual([lc['my-college-lang'], lc['my-college-ed'], c.reloads()], ['kk', 'college', 0]);
+
+  // Русский уже выбран — expert без перезагрузки
+  const lr: Record<string, string> = { 'my-college-lang': 'ru' };
+  const d = loadEd({ ls: lr, tgLang: 'kk' });
+  d.Ed.set({ edition: 'expert', school_name: 'Школа' });
+  assert.equal(d.reloads(), 0);
 });

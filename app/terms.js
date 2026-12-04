@@ -3,11 +3,28 @@
 // «Модуль n» вместо «Недели n», название школы вместо «Мой колледж».
 // Режим знает сервер (GET /api/me, /api/curator/groups, /api/edition). Здесь — только замены строк поверх таблиц
 // текстов в learn.js, consent.js, session.js, role.js, teacher.js: в college таблицы не трогаем вовсе.
-// Казахский — черновой: до показа участникам вычитывает носитель языка.
+// Казахский в expert пока не показываем (решение Светланы 04.12, предложение Эльвиры 63178): уроки, видео и тетради
+// экспертов — на русском. Переключатель РУС/ҚАЗ скрыт, всё на русском; kk-словарь expert — заготовка на будущее.
+// В college казахский как был.
 'use strict';
 (function(){
   const Ed={expert:false,school:'',ready:false};
   const fns=[];
+  const LANG_KEY='my-college-lang',ED_KEY='my-college-ed';
+  const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);return localStorage.getItem(k)}catch(e){return null}};
+  // Выбран казахский (сохранён или по языку Telegram) — в expert ставим русский. true — язык сменился и сохранён.
+  function forceRu(){
+    const cur=store(LANG_KEY),tg=window.Telegram&&window.Telegram.WebApp,u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
+    const kk=cur==='kk'||(cur!=='ru'&&!!u&&/^kk/i.test(u.language_code||''));
+    if(!kk)return false;
+    if(store(LANG_KEY,'ru')!=='ru')return false; // хранилище недоступно — без перезагрузки (иначе по кругу)
+    document.documentElement.lang='ru';return true;
+  }
+  // Режим уже знаем с прошлого раза — русский ставим до того, как остальные скрипты прочтут язык (без перезагрузки)
+  if(store(ED_KEY)==='expert')forceRu();
+  // Переключатель языка в expert скрыт: шапка, уроки, «Кто вы?», кабинет
+  {const st=document.createElement('style');st.textContent='html.ed-expert .lang-switch,html.ed-expert .role-lang{display:none!important}';
+    (document.head||document.documentElement).appendChild(st)}
   // Русское число: 1 участник, 2 участника, 5 участников
   const plural=(n,f)=>{const a=Math.abs(n)%100,b=a%10;return a>10&&a<20?f[2]:b===1?f[0]:b>=2&&b<=4?f[1]:f[2]};
   // Ответ сервера { edition, school_name } (или весь ответ /api/me) → режим. Повторно — без изменений.
@@ -15,7 +32,10 @@
     if(Ed.ready||!info||!info.edition)return;
     Ed.ready=true;Ed.expert=info.edition==='expert';
     Ed.school=String(info.school_name||'').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,60)||'Онлайн-школа'; // идёт и в innerHTML — без тегов
-    if(Ed.expert){document.documentElement.classList.add('ed-expert');document.title=Ed.school}
+    const was=store(ED_KEY);store(ED_KEY,Ed.expert?'expert':'college');
+    if(Ed.expert){document.documentElement.classList.add('ed-expert');document.title=Ed.school;
+      // Первый вход в expert на казахском: русский сохранили — открываем страницу заново, один раз
+      if(was!=='expert'&&forceRu()){location.reload();return}}
     fns.splice(0).forEach(f=>{try{f(Ed)}catch(e){}});
   };
   // Подписка: вызовем, как только режим станет известен (или сразу, если уже известен)
