@@ -119,6 +119,21 @@ export interface DialogInput {
   history: History;
 }
 
+/**
+ * Тексты видео урока (шаги answer_type video, #110) — тьютору как материал: вопросы после ролика — о нём.
+ * Педагог пишет до 8000 знаков на ролик (lessons:check); всего в запрос — не больше VIDEO_TEXT_MAX, дальше обрезаем.
+ */
+export const VIDEO_TEXT_MAX = 12000;
+export function videoTexts(lesson: Obj): string {
+  const steps = (Array.isArray(lesson.steps) ? lesson.steps : []) as Obj[];
+  const parts = steps
+    .filter((s) => isObj(s) && s.answer_type === 'video' && isObj(s.video) && str((s.video as Obj).transcript))
+    .map((s) => `Видео «${str(s.title)}»:\n${str((s.video as Obj).transcript)}`);
+  if (!parts.length) return '';
+  const all = parts.join('\n\n');
+  return `Текст видео урока (что говорит педагог в ролике):\n${all.length > VIDEO_TEXT_MAX ? `${all.slice(0, VIDEO_TEXT_MAX)}…` : all}`;
+}
+
 function optionsText(step: Step): string {
   return (step.options ?? []).map((o, i) => `${i + 1}) ${o}`).join('\n');
 }
@@ -178,6 +193,7 @@ function attemptText(step: Step, a: { answer: Obj; correct: boolean | null }): s
   if (a.answer.number !== undefined) parts.push(`ввёл ${typedNumber(a.answer.number)}`);
   if (typeof a.answer.text === 'string') parts.push(`написал ${typedText(step, a.answer)}`);
   if (a.answer.part !== undefined) parts.push(`вторая часть — ${typedNumber(a.answer.part)}`);
+  if (a.answer.watched === true) return 'Студент отметил, что посмотрел видео.'; // шаг «видео»: ответа нет
   const verdict = a.correct === true ? 'Ответ верный.' : a.correct === false ? 'Ответ неверный.' : '';
   return `Студент ${parts.join(', ') || 'ответил'}. ${verdict}`.trim();
 }
@@ -194,6 +210,7 @@ export function buildMessages(d: DialogInput): { role: 'system' | 'user' | 'assi
     `Урок: «${str(d.lesson.title)}». Навык: ${str(d.lesson.skill)}.`,
     str(d.lesson.story) && `Сюжет урока: ${str(d.lesson.story)}`,
     str(d.lesson.material) && `Материал урока:\n${str(d.lesson.material)}`,
+    videoTexts(d.lesson),
     terms.length ? `Термины урока (определения педагога):\n${terms.map((t) => `- ${t.term}: ${t.definition}`).join('\n')}` : '',
   ];
   if (d.mode === 'term' && d.step.independent) {

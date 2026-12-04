@@ -8,6 +8,7 @@
 // solution, проверяется в браузере и в прогресс не идёт.
 
 import { createHash } from 'node:crypto';
+import { videoEmbed } from './video';
 
 type Obj = Record<string, unknown>;
 
@@ -94,6 +95,16 @@ export function publicStep(step: Step, variant: number, solved = false): Obj {
   }
   const np = (v && isObj(v.number_part) ? v.number_part : step.number_part) as Obj | undefined;
   if (isObj(np) && typeof np.label === 'string') out.number_part = { label: np.label };
+  if (step.answer_type === 'video' && isObj(step.video)) {
+    // плеер собирает сервер (api/_lib/video.ts): браузер не разбирает ссылку сам и не вставляет в iframe что попало
+    const v = step.video;
+    out.video = {
+      ...videoEmbed(v.url),
+      url: typeof v.url === 'string' ? v.url : null,
+      ...(Number.isInteger(v.minutes) ? { minutes: v.minutes } : {}),
+      transcript: typeof v.transcript === 'string' ? v.transcript : '',
+    };
+  }
   return solved ? { ...out, ...afterSolved(step) } : out;
 }
 
@@ -201,6 +212,7 @@ const TEXT = {
     notText: 'Введите ответ словом или фразой.',
     mixed: 'В ответе смешаны русские и латинские буквы — проверьте раскладку клавиатуры.',
     hidden: 'Ответ принят. Самостоятельную проверим, когда включится сохранение прогресса.',
+    watched: 'Отмечено: видео просмотрено.',
   },
   kk: {
     correct: 'Дұрыс!',
@@ -210,6 +222,7 @@ const TEXT = {
     notText: 'Жауапты сөзбен немесе сөз тіркесімен енгізіңіз.',
     mixed: 'Жауапта орыс және латын әріптері араласып кеткен — пернетақта тілін тексеріңіз.',
     hidden: 'Жауап қабылданды. Өзіндік тапсырманы прогресс сақтала бастағанда тексереміз.',
+    watched: 'Белгіленді: бейне қаралды.',
   },
 };
 
@@ -263,7 +276,8 @@ function mistake(step: Step, key: string): string | undefined {
 }
 
 // answer: choice — индекс; number — строка или число; choice + number_part — { choice, number };
-// number + number_part — { number, part }; text — строка (до TEXT_ANSWER_MAX знаков).
+// number + number_part — { number, part }; text — строка (до TEXT_ANSWER_MAX знаков);
+// video — { watched: true }: ответа у видео нет, засчитываем отметку «посмотрел».
 export function checkAnswer(step: Step, variant: number, answer: unknown, lang: Lang): CheckResult {
   const t = TEXT[lang];
   const v = variantOf(step, variant);
@@ -329,6 +343,11 @@ export function checkAnswer(step: Step, variant: number, answer: unknown, lang: 
     const known = correct ? undefined : textMistake(step, norm, expected);
     const feedback = correct ? t.correct : (known ?? (mixedScripts(norm) ? t.mixed : wrong));
     return { correct, feedback, stored, typed: { full: norm, lessonText: correct || known !== undefined } };
+  }
+
+  if (step.answer_type === 'video') {
+    if (!isObj(answer) || answer.watched !== true || Object.keys(answer).length !== 1) throw new BadAnswer('video');
+    return { correct: true, feedback: t.watched, stored: { watched: true } };
   }
 
   // formula / code — проверяет браузер (минимум к показу)

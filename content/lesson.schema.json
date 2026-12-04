@@ -93,8 +93,36 @@
               "number",
               "formula",
               "text",
-              "code"
+              "code",
+              "video"
             ]
+          },
+          "video": {
+            "type": "object",
+            "description": "Только у answer_type video (#110): видео лежит там, где его хранят (YouTube, Google Диск, Kinescope, Vimeo, Аксель), здесь — ссылка. Узнали площадку — плеер в уроке, иначе кнопка «Смотреть видео ↗». Ответа нет: ученик отмечает «посмотрел»; hints — пустой массив",
+            "required": [
+              "url",
+              "transcript"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "url": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^https://",
+                "description": "Ссылка https на ролик или файл .mp4 / .webm"
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 600
+              },
+              "transcript": {
+                "type": "string",
+                "maxLength": 8000,
+                "description": "Текст видео: ученику — свёрнутым блоком, ИИ-тьютору — как материал урока"
+              }
+            }
           },
           "options": {
             "type": "array",

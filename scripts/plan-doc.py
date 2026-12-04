@@ -71,6 +71,9 @@ for x in plan["weeks"]:
                 w("")
             elif st["answer_type"] == "number":
                 w(f"Ответ числом: **{st['expected']['value']}** ✔\n")
+            elif st["answer_type"] == "video":
+                mins = f" · {st['video']['minutes']} мин" if st["video"].get("minutes") else ""
+                w(f"Видео: {st['video']['url']}{mins} — студент отмечает «посмотрел»\n")
             if st.get("number_part"):
                 w(f"Вторая часть: {st['number_part']['label']} — **{st['number_part']['expected']['value']}** ✔\n")
             if st.get("checks"):
