@@ -74,6 +74,8 @@ test('#102 SQL Editor: сменилось название предмета — 
     const again = await conn.unsafe(syncSql(CONTENT));
     assert.ok((again[again.length - 1] as unknown as { внимание: string | null }[]).every((r) => r.внимание === null), 'повтор: названия совпадают');
   } finally {
+    // упали посередине — вернуть название из файла, чтобы не испортить общую тестовую базу
+    await conn`update subjects set title = 'Программирование на Python' where id = 'python' and title = 'Старое название'`;
     conn.release();
   }
   const [py] = await sql<{ title: string }[]>`select title from subjects where id = 'python'`;

@@ -37,8 +37,8 @@ export function syncSql(root: string): string {
     '',
     '-- Предметы (content/subjects.json) — до уроков.',
     `-- #102: ${RENAMED_HINT} — колонка «внимание» в итоге внизу.`,
-    'drop table if exists pg_temp.subject_renamed;',
-    'create temp table subject_renamed (id text primary key);',
+    'create temp table if not exists subject_renamed (id text primary key);',
+    'delete from subject_renamed;',
   ];
   for (const s of subjects) {
     out.push(`insert into subject_renamed select id from subjects
