@@ -11,6 +11,7 @@
 // POST   /api/admin/staff/:id/disable                   — уволен: кабинет закрыт, Telegram отвязан, ссылки отозваны
 // POST   /api/admin/staff/:id/enable                    — вернуть (войдёт по новой ссылке)
 // GET    /api/admin/groups                              — все группы: студентов, кураторы, педагоги
+// GET    /api/admin/crisis-coverage                     — кто не получит тревожные вопросы (#88): кураторы без бота, группы без куратора
 // POST   /api/admin/groups                              — { title, language? }
 // PATCH  /api/admin/groups/:id                          — { title?, language? }
 //
@@ -21,6 +22,7 @@ import type postgres from 'postgres';
 import { newInviteToken } from '../curator';
 import { db } from '../db';
 import { HttpError, json } from '../http';
+import { crisisCoverage } from '../crisisSend';
 import { readJson, requireIdentity } from '../session';
 import { requireAdmin, UUID, type Staff } from '../staff';
 
@@ -361,4 +363,11 @@ export async function patchAdminGroup(req: Request): Promise<Response> {
   if (!rows.length) throw new HttpError(404, 'group_not_found', 'Группа не найдена.');
   const [group] = await loadGroups(sql, id);
   return json(200, { group });
+}
+
+// ── Тревожные вопросы: кто не получит (#88, ревью Эльвиры #104) ──
+
+export async function getAdminCrisisCoverage(req: Request): Promise<Response> {
+  const { sql } = await admin(req);
+  return json(200, await crisisCoverage(sql));
 }

@@ -252,12 +252,14 @@ test('GET /api/cron/reports: без секрета и с чужим — 401; off
   assert.equal((await call('Bearer wrong')).status, 401);
   assert.equal((await call('cron-TEST_ONLY-secret')).status, 401); // без «Bearer »
   process.env.REPORTS_ACCESS = 'off';
+  process.env.CRISIS_ALERTS = 'off'; // тревожные (#88) — свой выключатель: настоящий Telegram в тестах не зовём
   try {
     const res = await call('Bearer cron-TEST_ONLY-secret');
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { mode: 'off' });
+    assert.deepEqual(await res.json(), { mode: 'off', crisis: { mode: 'off' } });
   } finally {
     process.env.REPORTS_ACCESS = 'groups';
+    delete process.env.CRISIS_ALERTS;
   }
 });
 
