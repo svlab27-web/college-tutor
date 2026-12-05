@@ -27,6 +27,9 @@ const content = {
       ask: { card: 'Участник называет, что ему в теме нравится и с чем к нему приходят.', fallback: 'Записал как есть, идём дальше.' } },
     { id: 'step1', title: 'Первый шаг', prompt: 'Чем готовы заняться в ближайшее время?', answer_type: 'open', hints: [] },
     { id: 'num', title: 'Число', prompt: '2+2', answer_type: 'number', expected: { value: 4, tolerance: 0 }, hints: [] },
+    // задание как разговор: уточнение автора (followup) — после ответа, без ИИ; ответ на него — второй строкой тетради
+    { id: 'fu', title: 'Задание', prompt: 'Какую тему вы выбрали?', answer_type: 'open', hints: [],
+      followup: { text: 'А почему именно она?', help: 'Назовите одну-две причины.' } },
   ],
 };
 
@@ -120,25 +123,26 @@ test('шаг не open — 400 not_open', opts, async () => {
   assert.equal(r.body.error, 'not_open');
 });
 
-test('accept: ответ в тетради (attempts) и прогресс; в запросе нет имени и Telegram ID; версия правил ask', opts, async () => {
+test('accept: ответ в тетради (attempts) дословно, пересказ ИИ не пишем; прогресс; в запросе нет имени и Telegram ID; версия правил ask', opts, async () => {
   const p = await participant({ name: 'Жанабаева Айгерим' });
   replies = ['{"verdict":"accept","message":"Понял: вам нравится видеть первые заявки.","text":"Нравится видеть первые заявки","flags":[]}'];
-  const r = await ask(p.tg, { answer: 'Мне нравится видеть первые заявки у людей' });
+  const r = await ask(p.tg, { answer: 'Мне  нравится видеть первые заявки у людей ' });
   assert.equal(r.status, 200);
   assert.equal(r.body.verdict, 'accept');
-  assert.equal(r.body.text, 'Нравится видеть первые заявки');
+  assert.equal(r.body.message, 'Понял: вам нравится видеть первые заявки.');
+  assert.equal(r.body.text, 'Мне нравится видеть первые заявки у людей', 'слова участника (пробелы сжаты), а не пересказ ИИ');
   assert.ok(r.body.attempt_id);
   assert.ok(r.body.progress.completed.includes('why'));
   const a = await attempts(p.id);
   assert.equal(a.length, 1);
-  assert.deepEqual(a[0].answer, { text: 'Нравится видеть первые заявки' });
+  assert.deepEqual(a[0].answer, { text: 'Мне нравится видеть первые заявки у людей' });
   assert.equal(a[0].is_correct, true);
   const payload = JSON.stringify(sent[0].body);
   for (const secret of ['Жанабаева', 'Айгерим', String(p.tg), p.id]) assert.ok(!payload.includes(secret), `в запросе есть «${secret}»`);
   assert.equal(sent[0].body.user, undefined);
   assert.equal(sent[0].body.temperature, 0.3);
   const [m] = await db()<any[]>`select mode, status, reply_kind, prompt_version from ai_messages where user_id = ${p.id}`;
-  assert.deepEqual(m, { mode: 'ask', status: 'ok', reply_kind: 'confirm', prompt_version: 'ask-2026-12-05' });
+  assert.deepEqual(m, { mode: 'ask', status: 'ok', reply_kind: 'confirm', prompt_version: 'ask-2026-12-05b' });
 });
 
 test('противоречие: ИИ видит «твёрдое да» с пьедестала и уточняет; два уточнения, третье — сохранить как есть', opts, async () => {
@@ -194,7 +198,7 @@ test('прошлые ответы open тоже в контексте; отве�
   replies = ['{"verdict":"accept","message":"Понял.","text":"Нравится"}'];
   await ask(p.tg, { answer: 'Нравится' });
   const ctx = sent[0].body.messages[3].content;
-  assert.match(ctx, /Первый шаг: Настрою воронку знакомой/);
+  assert.match(ctx, /Первый шаг: Настрою одну воронку для знакомой/);
   assert.ok(!ctx.includes('Чужой'));
 });
 
@@ -365,7 +369,7 @@ test('параллельный повтор: два принятия с разн
   assert.equal(a.body.verdict, 'accept');
   assert.equal(b.body.verdict, 'accept');
   assert.equal(a.body.text, 'Нравится учить');
-  assert.equal(b.body.text, 'Нравится учить');
+  assert.equal(b.body.text, 'Нравится учить'); // слова участника, а не «Учить нравится» второго ответа ИИ
   assert.equal(a.body.attempt_id, b.body.attempt_id);
   assert.ok([a, b].find((x) => x.body.repeated)!.body.progress, 'повтор отдаёт прогресс');
   assert.equal((await attempts(p.id)).length, 1);
@@ -484,8 +488,88 @@ test('A15: тетрадь — GET урока отдаёт участнику е�
     return (await res.json()) as any;
   };
   const mine = await get(p.tg);
-  assert.deepEqual(mine.notebook, { why: 'Нравится помогать с первыми продажами', step1: 'Опросить трёх клиентов' });
+  assert.deepEqual(mine.notebook, { why: 'Нравится помогать людям с первыми продажами', step1: 'Опросить трёх клиентов' });
   assert.deepEqual((await get(other.tg)).notebook, {});
   const noConsent = await participant({ consent: false });
   assert.deepEqual((await get(noConsent.tg)).notebook, {});
+});
+
+test('уточнение автора с ИИ: ответ дословно, ИИ сам не уточняет; ответ на уточнение — без ИИ, второй строкой тетради', opts, async () => {
+  const p = await participant();
+  replies = ['{"verdict":"clarify","message":"А сколько баллов?","text":null}'];
+  const r1 = await ask(p.tg, { step_id: 'fu', answer: 'Чат-боты для записи, 34 из 40' });
+  assert.equal(r1.status, 200);
+  assert.equal(r1.body.verdict, 'fallback', 'на шаге с уточнением автора ИИ не уточняет: ответ сохранён');
+  assert.equal(r1.body.text, 'Чат-боты для записи, 34 из 40');
+  assert.match(sent[0].body.messages[2].content, /уточнений больше нет/);
+  // «не знаю» на уточнение — подсказка автора к уточнению и само уточнение, без ИИ, ничего не пишем
+  const h = await ask(p.tg, { step_id: 'fu', answer: 'не знаю', followup: true });
+  assert.equal(h.body.verdict, 'help');
+  assert.equal(h.body.message, 'Назовите одну-две причины.\n\nА почему именно она?');
+  // ответ на уточнение — без ИИ, дописан через перевод строки
+  const r2 = await ask(p.tg, { step_id: 'fu', answer: 'Много  историй клиентов', followup: true });
+  assert.equal(r2.status, 200);
+  assert.equal(r2.body.verdict, 'accept');
+  assert.equal(r2.body.source, 'followup');
+  assert.equal(r2.body.text, 'Чат-боты для записи, 34 из 40\nМного историй клиентов');
+  assert.equal(sent.length, 1, 'ИИ — только на ответ на вопрос');
+  assert.deepEqual((await attempts(p.id, 'fu')).map((x) => x.answer.text), ['Чат-боты для записи, 34 из 40', 'Чат-боты для записи, 34 из 40\nМного историй клиентов']);
+  assert.ok(r2.body.progress.completed.includes('fu'));
+  // повтор того же нажатия — тот же текст, вторую попытку не пишем; второй ответ на уточнение — 409
+  const again = await ask(p.tg, { step_id: 'fu', answer: 'Много историй клиентов', followup: true, request_id: (await db()<{ request_id: string }[]>`
+    select request_id from attempts where user_id = ${p.id} and step_id = 'fu' order by created_at desc limit 1`)[0].request_id });
+  assert.equal(again.body.repeated, true);
+  assert.equal(again.body.text, 'Чат-боты для записи, 34 из 40\nМного историй клиентов');
+  const twiceMore = await ask(p.tg, { step_id: 'fu', answer: 'Ещё причина', followup: true });
+  assert.equal(twiceMore.status, 409);
+  assert.equal(twiceMore.body.error, 'followup_done');
+  assert.equal((await attempts(p.id, 'fu')).length, 2);
+  // тетрадь — строка: ответ и ответ на уточнение через перевод строки
+  const res = await route(new Request(`http://localhost/api/lessons/${lessonId}?lang=ru`, { headers: { 'x-telegram-init-data': initData(p.tg) } }));
+  const l = (await res.json()) as any;
+  assert.equal(l.notebook.fu, 'Чат-боты для записи, 34 из 40\nМного историй клиентов');
+  assert.deepEqual(l.lesson.steps.find((x: any) => x.id === 'fu').followup, { text: 'А почему именно она?', help: 'Назовите одну-две причины.' });
+});
+
+test('уточнение автора: сначала ответ на вопрос (400), шаг без уточнения (400), личные данные в ответе на уточнение — не пишем', opts, async () => {
+  const p = await participant();
+  const first = await ask(p.tg, { step_id: 'fu', answer: 'Потому что нравится', followup: true });
+  assert.equal(first.status, 400);
+  assert.equal(first.body.error, 'followup_first');
+  const none = await ask(p.tg, { step_id: 'why', answer: 'Нравится', followup: true });
+  assert.equal(none.status, 400);
+  assert.equal(none.body.error, 'no_followup');
+  assert.equal((await call('/api/answer', p.tg, { step_id: 'why', answer: 'Нравится', followup: true, request_id: randomUUID() })).body.error, 'no_followup');
+  replies = ['{"verdict":"accept","message":"Понял.","text":null}'];
+  await ask(p.tg, { step_id: 'fu', answer: 'Чат-боты' });
+  const pii = await ask(p.tg, { step_id: 'fu', answer: 'Звоните +7 701 123 45 67', followup: true });
+  assert.equal(pii.body.kind, 'blocked');
+  assert.equal(sent.length, 1);
+  assert.deepEqual((await attempts(p.id, 'fu')).map((x) => x.answer.text), ['Чат-боты']);
+});
+
+test('уточнение автора без ИИ (/api/answer): «не знаю» — подсказка, ответ на уточнение — второй строкой; демо собирает строку само', opts, async () => {
+  const p = await participant();
+  const help = await call('/api/answer', p.tg, { step_id: 'fu', answer: 'не знаю', request_id: randomUUID() });
+  assert.equal(help.status, 200);
+  assert.equal(help.body.correct, null);
+  assert.equal(help.body.help, true);
+  assert.equal(help.body.feedback, 'Здесь нет неверных ответов. Напишите, как думаете, своими словами.\n\nКакую тему вы выбрали?');
+  assert.equal((await attempts(p.id, 'fu')).length, 0, '«не знаю» в тетрадь не пишем');
+  const r1 = await call('/api/answer', p.tg, { step_id: 'fu', answer: 'Автоворонки', request_id: randomUUID() });
+  assert.equal(r1.body.correct, true);
+  assert.equal(r1.body.text, undefined);
+  const fh = await call('/api/answer', p.tg, { step_id: 'fu', answer: 'подскажите', followup: true, request_id: randomUUID() });
+  assert.equal(fh.body.feedback, 'Назовите одну-две причины.\n\nА почему именно она?');
+  const rid = randomUUID();
+  const r2 = await call('/api/answer', p.tg, { step_id: 'fu', answer: 'Много клиентов', followup: true, request_id: rid });
+  assert.equal(r2.body.correct, true);
+  assert.equal(r2.body.text, 'Автоворонки\nМного клиентов');
+  const r3 = await call('/api/answer', p.tg, { step_id: 'fu', answer: 'Много клиентов', followup: true, request_id: rid });
+  assert.equal(r3.status, 200, 'повтор нажатия — та же попытка');
+  assert.deepEqual((await attempts(p.id, 'fu')).map((x) => x.answer.text), ['Автоворонки', 'Автоворонки\nМного клиентов']);
+  // новый ответ на вопрос («Изменить ответ») — уточнение снова ждёт ответа
+  await call('/api/answer', p.tg, { step_id: 'fu', answer: 'Чат-боты', request_id: randomUUID() });
+  const r4 = await call('/api/answer', p.tg, { step_id: 'fu', answer: 'Опыт', followup: true, request_id: randomUUID() });
+  assert.equal(r4.body.text, 'Чат-боты\nОпыт');
 });

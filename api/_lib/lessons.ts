@@ -65,7 +65,8 @@ const LESSON_FIELDS = ['subject', 'slug', 'title', 'skill', 'minutes', 'week', '
 // lab — лаборатория шага (content/lesson.schema.json): только входные значения и формула, ответов в ней нет
 // game: 'luk' — A14: шаг выбора показывается мишенями «Лука» (эксперт); подряд идущие — один уровень на карте
 // result_label — подпись ответа open в «Ваш результат в тетради» на финале (эксперт); без неё — title шага
-const STEP_FIELDS = ['id', 'title', 'prompt', 'code', 'answer_type', 'options', 'hints', 'simple', 'independent', 'lab', 'game', 'stage', 'result_label'] as const;
+// intro, followup, scores — у личного вопроса (open): вступление Тьютора, уточнение автора, «Ваши баллы» (docs/ai-ask.md)
+const STEP_FIELDS = ['id', 'title', 'prompt', 'code', 'answer_type', 'options', 'hints', 'simple', 'independent', 'lab', 'game', 'stage', 'result_label', 'intro', 'followup', 'scores'] as const;
 const FREE_INPUT_FIELDS = ['prompt', 'answer_type', 'starter_code', 'tests', 'expected', 'label'] as const;
 
 function pick(source: Obj, fields: readonly string[]): Obj {

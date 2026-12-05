@@ -110,7 +110,7 @@ test('«Лук», карта, финал, тёмная тема Telegram, без
 });
 
 test('личный вопрос: последняя реплика Тьютора с позой по вердикту', () => {
-  assert.match(js, /pose:j\.verdict==='clarify'\?'clarify':j\.kind==='crisis'\?'calm':'listen'/);
+  assert.match(js, /pose:j\.verdict==='clarify'\?'clarify':j\.verdict==='help'\?'hint':j\.kind==='crisis'\?'calm':'listen'/);
   assert.match(js, /j\.verdict==='accept'\?'happy':'listen'\)/);
   assert.match(js, /S\.game&&i===lastAi\?tSay\(m\.pose\|\|'listen',esc\(m\.text\)\)/);
 });

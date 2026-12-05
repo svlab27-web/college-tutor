@@ -297,7 +297,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
         seen.add(n);
       }
     }
-    errors.push(...askStepErrors(s, at)); // личный вопрос open (A10, docs/ai-ask.md); ask — только у него
+    errors.push(...askStepErrors(s, at, (steps as unknown[]).slice(0, i).filter(isObj))); // личный вопрос open (A10, docs/ai-ask.md); ask, intro, followup, scores — только у него
     errors.push(...personalErrors(s, at, (steps as unknown[]).slice(0, i).filter(isObj))); // A15б: темы, оценка, пьедестал
     errors.push(...stageErrors(steps as unknown[], i, at));
     errors.push(...resultLabelErrors(s, at));
@@ -535,6 +535,9 @@ export function structureOf(c: Obj): Json {
       game: s.game ?? null, // A14: уровни карты не должны зависеть от языка
       why: isStr(s.why), // пояснение после попадания: в переводе там же, текст переводится
       personal: personalStructure(s) as Json, // A15б: число тем, критериев, вопросов и ссылки from — те же в переводе
+      // задание как разговор: уточнение автора есть/нет и «Ваши баллы» (scores.from) — те же в переводе; тексты переводятся
+      followup: isObj(s.followup),
+      scores: isObj(s.scores) ? (s.scores.from ?? null) : null,
       expected: s.expected ?? null,
       tests: s.tests ?? null,
       checks: s.checks ?? null,
