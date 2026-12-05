@@ -928,7 +928,7 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
     let md=p&&p.medal!==undefined?p.medal:null;
     if(!S.canSave&&n===tot){const hints=Object.values(S.hints).reduce((a,b)=>a+b,0),all=L.steps.every(s=>S.first[s.id]===true);
       md=all&&hints===0?'gold':ft?'silver':'bronze'}
-    const medal=md?`<div class="lv-medal" aria-hidden="true">${T.medal[md].split(' ')[0]}</div><h2>${T.medal[md].split(' ').slice(1).join(' ')}</h2><p class="small">${T.medalWhy[md]}${T.medalNext[md]?` ${T.medalNext[md]}`:''}${S.canSave?'':` ${T.demoMedal}`}</p>`:'';
+    const medal=md?`<div class="lv-medal" aria-hidden="true">${T.medal[md].split(' ')[0]}</div><h2>${T.medal[md].split(' ').slice(1).join(' ')}</h2><p class="small">${T.medalWhy[md]}${T.medalNext[md]&&(md!=='bronze'||L.steps.some(x=>x.independent))?` ${T.medalNext[md]}`:''}${S.canSave?'':` ${T.demoMedal}`}</p>`:''; // нет самостоятельной — серебра не бывает, «до серебра» не пишем (как на карте)
     back(true);
     root.innerHTML=header()+`<section class="card lv-end">${S.game?`<img class="lv-endpose" src="${TI('jump')}" alt="" aria-hidden="true">`:''}${medal||'<div class="badge" aria-hidden="true">🏁</div>'}<h1>${T.endTitle}</h1><p>${esc(L.title)}</p><p class="small">${S.game?(ls=>T.endLevels(ls.filter(lvPassed).length,ls.length))(levels()):T.endSteps(n,tot)} · ${S.canSave?T.saved:T.notSaved}</p>${indepSolved?`<p>${ft?T.firstTry:T.notFirst}</p>`:''}${collectionHtml(md)}<div class="actions" style="justify-content:center">${S.game?`<button type="button" class="btn secondary" data-act="map">${T.mapBack}</button>`:''}<button type="button" class="btn primary" data-act="list">${T.back}</button></div></section>`+nbHtml();
     S.view='end';
