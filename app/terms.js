@@ -37,6 +37,9 @@
     const was=store(ED_KEY);store(ED_KEY,Ed.expert?'expert':'college');
     if(!Ed.expert)document.documentElement.classList.remove('ed-expert'); // класс мог остаться из прошлого режима
     if(Ed.expert){document.documentElement.classList.add('ed-expert');document.title=Ed.school;
+      // Фирменный вид (brand.js) только светлый: тему и цвет шапки Telegram ставим светлыми
+      if(document.documentElement.dataset)document.documentElement.dataset.theme='light';
+      try{const tg=window.Telegram&&window.Telegram.WebApp;if(tg&&tg.initData){tg.setHeaderColor('#FBF8F1');tg.setBackgroundColor('#FBF8F1')}}catch(e){}
       // Первый вход в expert на казахском: русский сохранили — открываем страницу заново, один раз за сеанс
       // (метка в sessionStorage: если браузер теряет сохранённое, по кругу не перезагружаем)
       let again=false;try{again=sessionStorage.getItem('my-college-ru-reload')==='1';if(!again)sessionStorage.setItem('my-college-ru-reload','1')}catch(e){again=true}

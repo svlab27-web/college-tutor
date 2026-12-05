@@ -230,15 +230,15 @@ html[data-theme=dark] .lv-win{background:radial-gradient(90% 60% at 50% 18%,#3a3
 @keyframes lvpop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.25);opacity:1}100%{transform:scale(1)}}
 @keyframes lvhop{0%{transform:translateY(0)}35%{transform:translateY(-12px)}60%{transform:translateY(0)}80%{transform:translateY(-4px)}100%{transform:translateY(0)}}
 @media (prefers-reduced-motion:reduce){.lv-plat.pop .lv-stars,.lv-plat.hop .n{animation:none}}
-.lv-tsay{display:flex;gap:6px;align-items:flex-end;margin-top:10px}.lv-msgs>.lv-tsay{margin-top:0}.lv-tsay .lv-pose{width:56px;height:84px;object-fit:contain;flex:0 0 auto}.lv-tsay .lv-msg{max-width:none;flex:1;min-width:0}
+.lv-tsay{display:flex;gap:6px;align-items:flex-end;margin-top:10px}.lv-msgs>.lv-tsay{margin-top:0}.lv-tsay .lv-pose{width:88px;height:132px;object-fit:contain;flex:0 0 auto}.lv-tsay .lv-msg{max-width:none;flex:1;min-width:0}
 .lv-tsay .lv-msg p{margin:6px 0 0;white-space:normal}.lv-tsay .lv-ser{display:block;margin-top:6px;font-weight:700}
 .lv-typing span{display:inline-flex;gap:4px;padding:4px 0}.lv-typing i{width:6px;height:6px;border-radius:50%;background:#3a6b4a;animation:lvdot 1s infinite}.lv-typing i:nth-child(2){animation-delay:.15s}.lv-typing i:nth-child(3){animation-delay:.3s}html[data-theme=dark] .lv-typing i{background:#9fcfa9}
 @keyframes lvdot{50%{opacity:.25;transform:translateY(-2px)}}
 @media (prefers-reduced-motion:reduce){.lv-typing i{animation:none}}
 .lv-tsay.miss .lv-msg.ai{background:#fbf3e2;border-color:#ecd9ad}.lv-tsay.miss .lv-msg.ai b{color:#7a5a1a}
 .lv-tsay.jump .lv-pose{animation:lvbounce .8s ease-out}
-.lv-hero{position:absolute;top:calc(50% - 51px);width:68px;height:102px;object-fit:contain;pointer-events:none}.lv-map li:nth-child(odd) .lv-hero{right:-74px}.lv-map li:nth-child(even) .lv-hero{left:-74px}.lv-hero.jump{animation:lvbounce .8s ease-out}
-.lv-endpose{display:block;width:110px;height:165px;object-fit:contain;margin:0 auto 4px}.lv-luksum .lv-endpose{width:96px;height:144px}
+.lv-hero{position:absolute;top:calc(50% - 60px);width:80px;height:120px;object-fit:contain;pointer-events:none}.lv-map li:nth-child(odd) .lv-hero{right:-84px}.lv-map li:nth-child(even) .lv-hero{left:-84px}.lv-hero.jump{animation:lvbounce .8s ease-out}
+.lv-endpose{display:block;width:150px;height:225px;object-fit:contain;margin:0 auto 4px}.lv-luksum .lv-endpose{width:128px;height:192px}
 @keyframes lvbounce{0%{transform:translateY(0)}30%{transform:translateY(-14px)}55%{transform:translateY(0)}75%{transform:translateY(-5px)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.lv-tsay.jump .lv-pose,.lv-hero.jump{animation:none}}
 html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#4a4430}html[data-theme=dark] .lv-tsay.miss .lv-msg.ai b{color:#e2c98a}`;
@@ -247,23 +247,23 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
     // Тьютор с луком стоит в сцене (lv-archer), стрела летит от лука к мишени (lukShoot); итог серии: прыжок, ✓/💡, полоска до медали.
     st.textContent+=`.lv-dots{display:flex;gap:6px;margin:2px 0 10px}.lv-dots span{width:12px;height:12px;border-radius:50%;background:var(--line)}
 .lv-dots .hit{background:#c9a24a}.lv-dots .half{background:linear-gradient(90deg,#c9a24a 50%,var(--line) 50%)}.lv-dots .now{outline:2px solid var(--green);outline-offset:2px}
-.lv-targets{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin:14px 0;padding:18px 12px 30px;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#d6ddec,#f1f2f4 58%,#d7e8c8 58%,#c7ddb6)}
+.lv-targets{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin:14px 0;padding:18px 12px 30px;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#a9c1e8,#e2eaf6 58%,#e2cf9f 58%,#cdb27a)}
 .lv-target{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;text-align:center;min-width:0;animation:lvsway 4s ease-in-out infinite}
 .lv-target:nth-child(even){margin-top:26px;animation-delay:-1.3s}.lv-target:nth-child(3n){animation-delay:-2.6s}
-.lv-target:disabled{cursor:default;opacity:1}.lv-targets.done .lv-target:not(.hit){opacity:.6}.lv-targets.done .lv-target{animation:none}
+.lv-target:disabled{cursor:default;opacity:1}.lv-targets.done .lv-target:not(.hit){opacity:.85}.lv-targets.done .lv-target{animation:none}
 .lv-target:focus-visible{outline:2px solid var(--green);outline-offset:4px;border-radius:12px}
-.lv-target .ring{position:relative;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle,#b3261e 0 18%,#fff 18% 34%,#b3261e 34% 50%,#fff 50% 66%,#b3261e 66% 82%,#fff 82%);box-shadow:0 4px 0 #0002}
+.lv-target .ring{position:relative;width:72px;height:72px;border-radius:50%;background:radial-gradient(circle,#b3261e 0 18%,#fff 18% 34%,#b3261e 34% 50%,#fff 50% 66%,#b3261e 66% 82%,#fff 82%);box-shadow:0 4px 0 #0002}
 .lv-target .ring:after{position:absolute;font-size:26px;line-height:1;color:var(--ink)}
-.lv-target .t{display:block;width:100%;background:var(--white);border-radius:10px;padding:6px 8px;font-size:13px;font-weight:600;line-height:1.3;box-shadow:0 2px 0 var(--line);overflow-wrap:anywhere;white-space:pre-wrap;-webkit-hyphens:auto;hyphens:auto}
+.lv-target .t{display:block;width:100%;background:var(--white);border-radius:10px;padding:6px 8px;font-size:13px;font-weight:600;line-height:1.3;border:1px solid #d9d1bf;box-shadow:0 2px 0 #14213d26;overflow-wrap:anywhere;white-space:pre-wrap;-webkit-hyphens:auto;hyphens:auto}
 .lv-target .tag{font-size:11px;font-weight:700;color:var(--muted)}
-.lv-target.miss{opacity:.75}.lv-target.miss .t{background:#f6e3dc}.lv-target.miss .ring:after{content:'➶';right:-16px;top:-14px;color:var(--muted)}
+.lv-target.miss{opacity:.9}.lv-target.miss .t{background:#f6e3dc}.lv-target.miss .ring:after{content:'➶';right:-16px;top:-14px;color:var(--muted)}
 .lv-target.hit .t{background:var(--green);color:#fff;box-shadow:none}.lv-target.hit .tag{color:var(--green)}.lv-target.hit .ring:after{content:'➶';left:20px;top:4px}
 .lv-target.hit.fly .ring{animation:lvhitr .5s .4s}
 .lv-plus{position:absolute;top:-4px;right:6px;z-index:2;font-weight:900;font-size:18px;color:#c9a24a;text-shadow:0 2px 0 #fff;pointer-events:none;animation:lvrise 1.8s ease-out both}
 .lv-luksum .lv-plus{top:40px;right:18%;font-size:22px;animation-iteration-count:infinite}
 @keyframes lvsway{50%{transform:translateY(-8px)}}
 @keyframes lvhitr{40%{transform:scale(1.18)}}
-.lv-archer{grid-column:1;align-self:end;width:96px;height:144px;object-fit:contain;margin:0 0 -26px -8px;pointer-events:none}
+.lv-archer{grid-column:1;align-self:end;width:128px;height:192px;object-fit:contain;margin:0 0 -30px -6px;pointer-events:none}
 .lv-arrow{--a:#14213d;position:absolute;left:0;top:-2px;width:54px;height:4px;border-radius:2px;background:var(--a);transform-origin:0 50%;opacity:0;pointer-events:none;z-index:3}
 .lv-arrow:after{content:'';position:absolute;right:-8px;top:-5px;border:7px solid transparent;border-left:10px solid var(--a)}
 .lv-arrow.fly{opacity:1;transition:transform .5s cubic-bezier(.2,.6,.3,1)}.lv-target .lv-plus{animation-delay:.45s}
