@@ -77,6 +77,8 @@ export async function getMe(req: Request): Promise<Response> {
       join,
       language: isExpert() ? 'ru' : (cleanLanguage(identity.languageCode) ?? 'ru'),
       can_save_progress: false,
+      // Анкета по ссылке курса (expert): POST /api/join сверяет версию согласия
+      ...(join?.status === 'course' ? { consent_version: consentVersion() } : {}),
       ...editionInfo(),
     });
   }
@@ -134,7 +136,7 @@ export async function postJoin(req: Request): Promise<Response> {
     throw new HttpError(
       400,
       'adults_only',
-      'Курс — для взрослых (18+). Если вам меньше 18, заниматься можно через родителя: пусть он запишется по этой ссылке. Если 18 исполняется в этом году — укажите полную дату рождения.',
+      'Курс для взрослых (18+). Если вам меньше 18, заниматься можно через родителя: пусть он запишется по этой ссылке. Если 18 исполняется в этом году, укажите полную дату рождения.',
     );
   }
   const sql = db();

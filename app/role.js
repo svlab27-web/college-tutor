@@ -27,9 +27,10 @@
         window.showJoinNotice&&window.showJoinNotice(me);
         return;
       }
-      if(me&&me.join&&window.showJoinNotice)window.showJoinNotice(me); // ссылка не сработала — объясняем, дальше демо
+      if(me&&me.join&&me.join.status!=='course'&&window.showJoinNotice)window.showJoinNotice(me); // ссылка не сработала — объясняем, дальше демо
       // Эксперт: без ссылки на курс — не демо колледжа, а «откройте ссылку на курс»; нет связи — «нет связи» (#108)
       const Ed=window.Ed;
+      if(Ed&&Ed.expert&&me&&me.join&&me.join.status==='course'&&Ed.joinForm){reveal();Ed.joinForm(me);return} // ссылка курса — анкета (②б)
       if(Ed&&Ed.expert){reveal();Ed.gate(me?'link':'offline',document.documentElement.lang,me&&window.joinReason?window.joinReason(me):'');return} // причина ссылки — в самой заглушке
       demo(me&&me.join?'student':'');
     });

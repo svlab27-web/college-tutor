@@ -93,6 +93,53 @@
     document.body?put():document.addEventListener('DOMContentLoaded',put);
   };
 
+  // Анкета по ссылке курса (②б): ФИО, дата рождения, согласие → POST /api/join → участник в потоке, страница заново.
+  // Ссылку сервер берёт из подписанного initData, не из формы. Только русский (эксперт).
+  const JF={lead:t=>`Курс «${t}». Чтобы начать, заполните короткую анкету: так автор курса увидит ваш прогресс и сможет ответить на вопросы.`,
+    name:'Фамилия и имя',namePh:'Например: Иванова Анна',birth:'Дата рождения',adult:'Курс для взрослых, 18+.',
+    read:'Согласие на обработку данных: прочитать',agree:'Принимаю согласие на обработку персональных данных',
+    go:'Начать курс',needName:'Напишите фамилию и имя.',needBirth:'Укажите дату рождения.',needAgree:'Отметьте согласие на обработку данных.',
+    fail:'Не получилось отправить. Проверьте интернет и попробуйте ещё раз.'};
+  Ed.joinForm=function(me){
+    if(document.getElementById('ed-gate'))return;
+    Ed.gate('link','ru'); // фон и скрытие остального — как у заглушки; содержимое меняем на анкету
+    const fill=()=>{const g=document.getElementById('ed-gate');if(!g)return setTimeout(fill,30);
+      const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const title=(me.join&&me.join.group&&me.join.group.title)||'';
+      const C=Ed.TERMS&&Ed.TERMS.consent?Ed.TERMS.consent(Ed.school).ru:null,paras=C&&Array.isArray(C.adultText)?C.adultText:[];
+      const max=new Date().toISOString().slice(0,10);
+      g.style.placeItems='start center';g.style.overflow='auto';g.style.textAlign='left';
+      const fs='display:block;width:100%;box-sizing:border-box;border:1.5px solid #c9cfc4;border-radius:12px;padding:11px 12px;font-size:16px;font-family:inherit;background:#fff;color:inherit;margin-top:6px';
+      g.innerHTML=`<form id="jf" novalidate style="max-width:420px;width:100%;margin:8px auto 24px">
+        <h1 style="font-size:22px;margin:0 0 8px;text-align:center"></h1>
+        <p style="margin:0 0 14px">${esc(JF.lead(title))}</p>
+        <label for="jf-name" style="font-weight:600">${JF.name}</label><input id="jf-name" autocomplete="name" maxlength="120" placeholder="${JF.namePh}" style="${fs}">
+        <label for="jf-birth" style="display:block;font-weight:600;margin-top:12px">${JF.birth}</label><input id="jf-birth" type="date" min="1920-01-01" max="${max}" style="${fs}">
+        <div style="font-size:13px;opacity:.75;margin-top:4px">${JF.adult}</div>
+        ${paras.length?`<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">${JF.read}</summary><div style="font-size:13px;line-height:1.5;margin-top:6px">${paras.map(p=>`<p style="margin:0 0 8px">${esc(p)}</p>`).join('')}</div></details>`:''}
+        <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer"><input id="jf-ok" type="checkbox" style="width:20px;height:20px;margin:2px 0 0;flex:0 0 auto"><span>${JF.agree}</span></label>
+        <div id="jf-err" role="alert" style="color:#b3261e;font-weight:600;margin-top:10px;min-height:1em"></div>
+        <button id="jf-go" type="submit" style="display:block;width:100%;margin-top:8px;border:0;border-radius:14px;padding:14px;font-weight:700;font-size:16px;font-family:inherit;background:#21614c;color:#fff;cursor:pointer">${JF.go}</button></form>`;
+      g.querySelector('h1').textContent=Ed.school||'';
+      const f=g.querySelector('#jf'),err=g.querySelector('#jf-err'),go=g.querySelector('#jf-go');
+      f.addEventListener('submit',e=>{e.preventDefault();err.textContent='';
+        const name=g.querySelector('#jf-name').value.trim().replace(/\s+/g,' '),birth=g.querySelector('#jf-birth').value,ok=g.querySelector('#jf-ok').checked;
+        if(!name){err.textContent=JF.needName;return}
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(birth)){err.textContent=JF.needBirth;return}
+        if(!ok){err.textContent=JF.needAgree;return}
+        go.disabled=true;
+        fetch('/api/join',{method:'POST',headers:window.ApiHeaders(),body:JSON.stringify({full_name:name,birth_date:birth,birth_year:+birth.slice(0,4),consent:true,doc_version:me.consent_version})})
+          .then(r=>r.json().catch(()=>({})).then(j=>{
+            // записан (или ответ потерялся и запись уже есть) — заново: сервер увидит участника в потоке
+            if(r.ok||j.error==='already_registered'){try{sessionStorage.setItem('ed-joined',title)}catch(x){}location.reload();return}
+            if(j.error==='consent_outdated'){err.textContent=j.message||JF.fail;setTimeout(()=>location.reload(),2500);return}
+            go.disabled=false;err.textContent=j.message||JF.fail}))
+          .catch(()=>{go.disabled=false;err.textContent=JF.fail});
+      });
+    };
+    fill();
+  };
+
   // Снять заглушку (session.js: «нет связи» по таймеру, а сервер всё же ответил)
   Ed.ungate=function(){const g=document.getElementById('ed-gate');if(g)g.remove();document.documentElement.classList.remove('ed-gated')};
 
@@ -199,7 +246,8 @@
           tableTitle:'Участники',thName:'Участник',noStudents:'В потоке пока нет участников — отправьте им ссылку.',
           helpSub:'Участники нажали «Нужна помощь». Обращение приходит и сюда, и вам в Telegram.',replyMsg:'Откроется чат с участником в Telegram.',
           rosterTitle:'Участники потока',
-          rosterSub:'Список ведёт автор курса: вносит участников и выдаёт каждому личную ссылку. Участник свои данные не вводит и не меняет.',
+          linkedTag:'В курсе',
+          rosterSub:'Участники приходят по ссылке курса: открывают её в Telegram, заполняют короткую анкету и сами попадают в этот список.',
           rTotal:'участников',consentWait:'Ждём согласие родителя',errMsg:'Участник сообщил об ошибке в ФИО',
           seqBtn:'QR по очереди — на очной встрече',seqSub:'Покажите на экране: участник сканирует свой QR. Следующий — кнопкой «Дальше».',seqEmpty:'Все участники уже вошли.',
           sqrSub:'Личная ссылка — покажите только этому участнику. После входа она ни для кого больше не работает.',
@@ -208,7 +256,7 @@
           cNote:'Сканы и фото согласия в сервис не загружаем.',cSaved:'Согласие отмечено — прогресс участника теперь сохраняется.',
           cNeed:'Укажите, где хранится согласие, и подтвердите галочкой.',needParent:'Укажите ФИО родителя и где хранится согласие, подтвердите галочкой.',
           eTitle:'Данные участника',addTitle:'Добавить участника',added:'Участник добавлен — личная ссылка готова.',
-          noRoster:'В потоке пока нет участников — загрузите список или добавьте вручную.',live:'Настоящие данные — из базы онлайн-школы',
+          noRoster:'В потоке пока нет участников. Создайте ссылку курса выше и отправьте её.',live:'Настоящие данные — из базы онлайн-школы',
           linkHint:'Как участник входит: отправьте ему его личную ссылку в личные сообщения. Если он просто откроет бота — увидит, что нужна ссылка на курс.',
           unlinkSub:n=>`${n}: если по ссылке вошёл не сам участник. Согласие на обработку данных отзывается, прогресс остаётся. Затем выдайте новую ссылку.`,
           unlinkDone:'Telegram отвязан. Выдайте участнику новую ссылку.',
@@ -241,6 +289,7 @@
           tableTitle:'Қатысушылар',thName:'Қатысушы',noStudents:'Ағында әзірге қатысушылар жоқ — оларға сілтеме жіберіңіз.',
           helpSub:'Қатысушылар «Көмек керек» батырмасын басты. Өтініш мұнда да, сізге Telegram-да да келеді.',replyMsg:'Қатысушымен Telegram-дағы чат ашылады.',
           rosterTitle:'Ағын қатысушылары',
+          linkedTag:'Курста',
           rosterSub:'Тізімді курс авторы жүргізеді: қатысушыларды енгізеді және әрқайсысына жеке сілтеме береді. Қатысушы өз деректерін енгізбейді және өзгертпейді.',
           rTotal:'қатысушы',consentWait:'Ата-ана келісімі күтілуде',errMsg:'Қатысушы аты-жөніндегі қате туралы хабарлады',
           seqBtn:'QR кезекпен — бетпе-бет кездесуде',seqSub:'Экранда көрсетіңіз: қатысушы өз QR-ын сканерлейді. Келесісі — «Әрі қарай» батырмасымен.',seqEmpty:'Барлық қатысушы кірді.',
