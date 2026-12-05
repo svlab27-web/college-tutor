@@ -118,3 +118,7 @@ test('тексты реакций — на двух языках, без дли�
   }
   for (const line of js.split('\n').filter((l) => /rOk:|rSeries:/.test(l))) assert.ok(!line.includes('—'), line.slice(0, 60));
 });
+
+test('финал: «До серебра» только если в уроке есть самостоятельная задача (как на карте)', () => {
+  assert.match(js, /\$\{T\.medalNext\[md\]&&\(md!=='bronze'\|\|L\.steps\.some\(x=>x\.independent\)\)\?` \$\{T\.medalNext\[md\]\}`:''\}/);
+});
