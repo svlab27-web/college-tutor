@@ -366,6 +366,10 @@ test('«доступ до» — на курс: истёк курс А — его
   assert.equal((await call('GET', '/api/me', r.tg)).body.access_ended, false);
   const ask = (question: string, o: Record<string, unknown> = {}) =>
     call('POST', '/api/tutor', r.tg, { body: { lesson_id: lesson[subjA], step_id: 's1', mode: 'chat', request_id: crypto.randomUUID(), question, ...o } });
+  // D6 (решение Светланы 04.12): у эксперта заготовка — только в «Бережном режиме» потока. Выключен (по умолчанию) —
+  // тревожный текст как обычный вопрос: по курсу А урока нет — 404
+  assert.equal((await ask('всё, не хочу жить')).status, 404);
+  await sql`update groups set careful_mode = true where id = ${gA}`;
   // Тревожный вопрос с экрана урока истёкшего курса А, пока Б открыт, — тоже заготовка, не 404
   const partial = await ask('всё, не хочу жить');
   assert.deepEqual([partial.status, partial.body.kind], [200, 'crisis'], JSON.stringify(partial.body));

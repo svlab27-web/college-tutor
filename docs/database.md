@@ -67,7 +67,7 @@ erDiagram
 | `subjects` | Предметы: из `content/subjects.json` (`lessons:sync`) | `id` = имя папки уроков (`python`, `math`, …); `title`, `title_kk` (012), `position` — порядок вкладок |
 | `lessons` | Урок целиком из `content/*.json` на основном языке | `subject_id`, `slug`, `version`, `language` (003, по умолчанию `ru`), `content` (jsonb), `is_published`, `approved_by` |
 | `lesson_translations` | Урок на другом языке — из `*.kk.json` (003) | `(lesson_id, language)`, `content` (jsonb), `status` = `draft` / `review` / `approved`, `approved_by` |
-| `groups` | Учебные группы | `title`, `language` (`ru` / `kk`), `tutor_enabled` — включён ли ИИ-тьютор группе (009) |
+| `groups` | Учебные группы | `title`, `language` (`ru` / `kk`), `tutor_enabled` — включён ли ИИ-тьютор группе (009), `careful_mode` — «Бережный режим» потока у эксперта (017, по умолчанию `false`; в колледже не читается) |
 | `users` | Студенты и преподаватели; куратор создаёт заранее, Telegram привязывается при первом входе (004) | `telegram_user_id` (уникальный, пусто до первого входа), `role`, `full_name` + `full_name_source`, `birth_date` (004, если колледж даёт) / `birth_year`, `delete_after`, `ui_language` (003), `disabled_at` — уволенный сотрудник (007), настройки напоминаний |
 | `group_members` | Кто в какой группе и в какой роли | `(group_id, user_id)`, `role` = `student` / `teacher`, `invite_token` — по какой ссылке вступил (004) |
 | `invites` | Личная одноразовая ссылка студента или сотрудника (004; `staff` — 007) | `token` = `start_param`, `user_id` — чья ссылка, `group_id`, `role`, `expires_at`, `revoked_at`, `created_by`, `used_by` / `used_at` |

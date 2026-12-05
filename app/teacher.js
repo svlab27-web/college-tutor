@@ -286,7 +286,7 @@ let LIVE_ERR=null; // #108: ответ /curator/groups с ошибкой — в 
 // «Нет связи» по таймеру 12 с, а кабинет всё же загрузился (список учеников мог прийти и после таймера) — снять заглушку
 const edUngate=()=>{if(window.Ed)window.Ed.ungate()};
 let WEB=false; // кабинет открыт в браузере по сессии (expert)
-function liveStart(){api('GET','/curator/groups').then(r=>{LIVE={groups:r.groups||[],gid:(r.groups&&r.groups[0]||{}).id,st:{},pr:{},help:{}};LIVE.admin=!!r.admin;LIVE.methodist=!!r.methodist;LIVE.subjects=r.subjects||[];
+function liveStart(){api('GET','/curator/groups').then(r=>{LIVE={groups:r.groups||[],gid:(r.groups&&r.groups[0]||{}).id,st:{},pr:{},help:{}};LIVE.admin=!!r.admin;LIVE.methodist=!!r.methodist;LIVE.subjects=r.subjects||[];LIVE.carefulReady=!!r.careful_ready;
   if(window.Ed)window.Ed.set(r); // режим установки (#108) — до вкладок: в expert словарь кабинета и без демо-вкладок
   if(window.Ed)window.Ed.ungate(); // ответ пришёл после «нет связи» (12 с): снять и заглушку, и скрытие страницы (ревью Эльвиры 63182)
   if(window.Ed&&window.Ed.expert)webButtons(); // «В браузере» / «Выйти» — только когда сервер подтвердил автора
@@ -576,7 +576,7 @@ function roster(){if(LIVE&&!LIVE.gid)return `<h1>${T.rosterTitle}</h1><div class
     <button class="btn ${s.err?'secondary':'plain'}" data-act="edit" data-s="${s.id}">${T.edit}</button>${s.used!==null?`<button class="btn plain" data-act="unlink" data-s="${s.id}">${T.unlink}</button>`:`<button class="btn ${s.code?'plain':'primary'}" data-act="reissue" data-s="${s.id}">${T.newLink}</button>`}</div></div></div>`;
   const sel=LIVE?`<select class="i" id="lgrp" aria-label="${T.group}">${LIVE.groups.map(x=>`<option value="${x.id}" ${x.id===LIVE.gid?'selected':''}>${esc(x.title)}</option>`).join('')}</select>`:groupSelect();
   return `<h1>${T.rosterTitle}</h1><p class="sub">${T.rosterSub}</p>${LIVE?`<p><span class="tag t-ok">● ${T.live}</span></p><p class="muted" style="margin-top:6px">💡 ${T.linkHint}</p>`:''}
-  <div class="card"><div class="row"><div class="grow">${sel}</div><button class="btn primary" data-act="import">${T.uploadList}</button></div><div class="muted" style="margin-top:6px">${T.impFormats}</div></div>
+  <div class="card"><div class="row"><div class="grow">${sel}</div><button class="btn primary" data-act="import">${T.uploadList}</button></div><div class="muted" style="margin-top:6px">${T.impFormats}</div></div>${carefulCard()}
   ${R.length?`<div class="tiles"><div class="tile"><b>${R.length}</b><span>${T.rTotal}</span></div><div class="tile"><b>${inn.length}</b><span>${T.rIn}</span></div><div class="tile"><b>${R.filter(minor).length}</b><span>${T.rMinor}</span></div><div class="tile ${wait.length?'alert':''}"><b>${wait.length}</b><span>${T.rWait}</span></div></div>
   <nav style="margin:14px 0 4px;padding:0;flex-wrap:wrap">${Object.entries(T.rf).map(([k,v])=>`<button type="button" data-act="rf" data-f="${k}" class="${rf===k?'active':''}">${v}${k==='wait'&&wait.length?`<span class="count">${wait.length}</span>`:k==='err'&&errs.length?`<span class="count">${errs.length}</span>`:''}</button>`).join('')}</nav>
   <div class="card"><div class="row"><b class="grow">${T.tableTitle}</b><button class="btn lime" data-act="qrseq">${T.seqBtn}</button></div>${shown.map(row).join('')||`<div class="muted" style="padding:12px 0">—</div>`}</div>`:`<div class="card muted">${T.noRoster}</div>`}
@@ -584,6 +584,19 @@ function roster(){if(LIVE&&!LIVE.gid)return `<h1>${T.rosterTitle}</h1><div class
     <div><label class="f" for="s-name">${T.eName}</label><input class="i" id="s-name" maxlength="120"></div>
     <div><label class="f" for="s-birth">${T.eBirth}</label><input class="i" type="date" id="s-birth"></div>
     <button class="btn lime" data-act="sadd">${T.add}</button></div></div>`}
+// ── «Бережный режим» потока (эксперт, D6): переключатель автора, по умолчанию выключен ──
+// Только русский: у эксперта казахского нет (решение Светланы 04.12). Пока миграция 017 не применена — не показываем.
+const CR={title:'Бережный режим',on:'Включён',off:'Выключен',turnOn:'Включить',turnOff:'Выключить',
+  about:'Если участник напишет тьютору о тяжёлом состоянии, тьютор ответит спокойной заготовленной фразой, без ИИ и без игры, а вам в Telegram придёт уведомление: кто и когда, без текста сообщения. Уведомление приходит в часы, выбранные на вкладке «Обращения», там же его нужно подключить. Полезно психологам и всем, кто работает с личными темами.',
+  doneOn:'Бережный режим включён',doneOff:'Бережный режим выключен'};
+function carefulCard(){
+  if(!LIVE||!LIVE.carefulReady||!(window.Ed&&window.Ed.expert))return '';
+  const g=LIVE.groups.find(x=>x.id===LIVE.gid);if(!g||!g.can_manage||typeof g.careful_mode!=='boolean')return '';
+  return `<div class="card"><div class="row"><div class="grow"><b>${CR.title}</b> <span class="tag ${g.careful_mode?'t-ok':'t-none'}">${g.careful_mode?CR.on:CR.off}</span><div class="muted" style="margin-top:6px">${CR.about}</div></div>
+    <button class="btn ${g.careful_mode?'plain':'secondary'}" data-act="careful" aria-pressed="${g.careful_mode}">${g.careful_mode?CR.turnOff:CR.turnOn}</button></div></div>`}
+function toggleCareful(b){const g=LIVE&&LIVE.groups.find(x=>x.id===LIVE.gid);if(!g)return;const want=!g.careful_mode;b.disabled=true;
+  api('PATCH','/curator/groups/'+encodeURIComponent(g.id),{careful_mode:want}).then(r=>{g.careful_mode=!!(r.group&&r.group.careful_mode);render();toast(g.careful_mode?CR.doneOn:CR.doneOff)})
+    .catch(e=>{b.disabled=false;toast(e.message||T.errGeneric)})}
 // ── Импорт списка группы: вставка или файл → таблица для правки → сохранить ──
 let IMP=null,PENDING=null;
 const birthStr=b=>!b?'':b.date?b.date.split('-').reverse().join('.'):String(b.year);
@@ -662,6 +675,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   if(a==='toRoster'){cur=g.id;tab='roster';rf='all';render();window.scrollTo({top:0})}
   if(a==='rf'){rf=b.dataset.f;render()}
   if(a==='import')impOpen();
+  if(a==='careful'){toggleCareful(b);return}
   if(a==='addForce'&&PENDING){const body=Object.assign({},PENDING,{force:true});PENDING=null;liveDo(api('POST','/curator/students',body),T.added)}
   if(a==='impMode'){IMP.mode=b.dataset.m;impRender()}
   if(a==='impParse'){IMP.text=document.getElementById('imp-text').value;impSet(RosterImport.parseText(IMP.text))}

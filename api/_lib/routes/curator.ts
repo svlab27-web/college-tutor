@@ -14,6 +14,7 @@
 // POST  /api/curator/students/:id/unlink            — «отвязать Telegram», если ссылку перехватили (docs/api.md, п. 1)
 // GET   /api/curator/help?group_id=…&status=new|all  — обращения группы: «нужна помощь» и «ошибка в ФИО», новые сверху
 // PATCH /api/curator/help/:id                       — { status: 'resolved' | 'new' } — отметить «решено» / вернуть
+// PATCH /api/curator/groups/:id                     — { careful_mode: boolean } — «Бережный режим» потока (эксперт, D6)
 //
 // Дату рождения куратор видит — он её вносил. Студенту дата не отдаётся (me.ts).
 
@@ -23,6 +24,7 @@ import { issueInvite, rosterFields, UUID } from '../curator';
 import { consentVersion, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
 import { groupAccessSql, requireGroup, requireStaff, requireStudent, staffGroups } from '../staff';
+import { carefulOf, setCareful } from '../careful';
 import { editionInfo, isExpert } from '../edition';
 
 const NAME_ERROR_PREFIX = 'Ошибка в ФИО:'; // так help.ts записывает «сообщить об ошибке»
@@ -130,15 +132,36 @@ export async function getCuratorGroups(req: Request): Promise<Response> {
   const byId = new Map(counts.map((c) => [c.id, c]));
   // can_manage — список, ссылки, согласия (куратор группы, администратор колледжа);
   // без него группа только для «Прогресса» и «Обращений» (педагог, методист)
+  // «Бережный режим» (D6) — только эксперту; null — миграция 017 ещё не применена, переключатель не показываем
+  const careful = isExpert() ? await carefulOf(sql, mine.map((g) => g.id)) : null;
   const groups = mine.map((g) => ({
     ...g,
     can_manage: staff.admin || g.curator,
     students: byId.get(g.id)?.students ?? 0,
     linked: byId.get(g.id)?.linked ?? 0,
+    ...(careful ? { careful_mode: careful.get(g.id) ?? false } : {}),
   }));
   // Предметы колледжа — для вкладки «Отчёт»: названия, а методисту и администратору — выбор любого предмета
   const subjects = await sql<{ id: string; title: string; title_kk: string | null }[]>`select id, title, title_kk from subjects order by position, id`;
-  return json(200, { role: staff.role, admin: staff.admin, methodist: staff.methodist, groups, subjects, ...editionInfo() });
+  return json(200, { role: staff.role, admin: staff.admin, methodist: staff.methodist, groups, subjects, careful_ready: careful !== null, ...editionInfo() });
+}
+
+// «Бережный режим» потока (D6): включает и выключает автор курса (куратор потока) или администратор.
+// Только режим эксперта: в колледже защита от тревожного текста работает всегда, переключать нечего.
+export async function patchCuratorGroup(req: Request): Promise<Response> {
+  const identity = requireIdentity(req);
+  const id = new URL(req.url).pathname.split('/')[4] ?? '';
+  if (!UUID.test(id)) throw new HttpError(404, 'group_not_found', 'Поток не найден.');
+  if (!isExpert()) throw new HttpError(404, 'not_available', 'Недоступно в этой установке.');
+  const body = await readJson(req);
+  if (typeof body.careful_mode !== 'boolean') throw new HttpError(400, 'bad_request', 'Обновите страницу и попробуйте ещё раз.');
+  const sql = db();
+  const staff = await requireStaff(sql, identity.telegramUserId);
+  await requireGroup(sql, staff, id, 'manage');
+  if (!(await setCareful(sql, id, body.careful_mode))) {
+    throw new HttpError(409, 'careful_unavailable', 'Бережный режим пока недоступен: база ещё не обновлена. Напишите в поддержку.');
+  }
+  return json(200, { group: { id, careful_mode: body.careful_mode } });
 }
 
 export async function getCuratorStudents(req: Request): Promise<Response> {
