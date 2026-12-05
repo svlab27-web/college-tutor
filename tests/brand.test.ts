@@ -52,3 +52,10 @@ test('brand.js подключён сразу после terms.js у участн
   assert.match(app('index.html'), /h\.dataset\.theme=d&&!h\.classList\.contains\('ed-expert'\)\?'dark':'light'/);
   assert.match(app('terms.js'), /if\(Ed\.expert\)\{[^\n]*\n[^\n]*\n\s*if\(document\.documentElement\.dataset\)document\.documentElement\.dataset\.theme='light';/);
 });
+
+test('плашка «Вы вошли в поток» у эксперта в фирменных цветах: класс в session.js, правило в brand.js', () => {
+  assert.match(app('session.js'), /el\.className='join-notice'\+\(good\?' ok':' warn'\)/);
+  const css = brandCss();
+  assert.match(css, /html\.ed-expert \.join-notice\.ok\{background:#F6EFD9!important;color:#14213D!important\}/);
+  assert.match(css, /html\.ed-expert \.join-notice\{font-family:var\(--brand-b\)!important\}/);
+});
