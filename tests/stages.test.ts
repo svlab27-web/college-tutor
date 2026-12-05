@@ -56,7 +56,18 @@ const steps = [
 const lesson = { ...base, steps };
 const stageErrs = (st: Obj[]) => validateLesson({ ...base, steps: st }).filter((e) => /stage/.test(e));
 
-test('lessons:check: stage — непустая строка до 60 знаков; шаги одного этапа подряд; «Лук» этапом не делится', () => {
+const asEdition = (ed: string, fn: () => void) => {
+  const saved = process.env.EDITION;
+  process.env.EDITION = ed;
+  try { fn(); } finally { if (saved === undefined) delete process.env.EDITION; else process.env.EDITION = saved; }
+};
+
+test('lessons:check: в колледже этапов нет (карты урока там нет)', () => asEdition('college', () => {
+  assert.match(stageErrs([open('a', 'X')]).join('\n'), /steps\[0\]\.stage: этапы карты — только в режиме «эксперт»/);
+  assert.deepEqual(stageErrs([open('a'), open('b')]), []);
+}));
+
+test('lessons:check: stage — непустая строка до 60 знаков; шаги одного этапа подряд; «Лук» этапом не делится', () => asEdition('expert', () => {
   assert.deepEqual(stageErrs(steps), []);
   assert.match(stageErrs([open('a', 'X'), open('b'), open('c', 'X')]).join('\n'), /steps\[2\]\.stage: этап «X» уже был выше/);
   assert.match(stageErrs([{ ...open('a'), stage: '' }]).join('\n'), /steps\[0\]\.stage: непустая строка/);
@@ -64,7 +75,7 @@ test('lessons:check: stage — непустая строка до 60 знако�
   assert.match(stageErrs([open('a', 'Y')].map((s) => ({ ...s, stage: 3 }))).join('\n'), /steps\[0\]\.stage/);
   assert.match(stageErrs([video('v1', 'A', [0, 10]), luk('l1', 'A'), luk('l2', 'B')]).join('\n'), /steps\[2\]\.stage: выстрелы одного «Лука» — в одном этапе/);
   assert.match(stageErrs([video('v1', undefined, [0, 10]), luk('l1'), luk('l2', 'B')]).join('\n'), /выстрелы одного «Лука»/);
-});
+}));
 
 test('сервер: stage уходит участнику; уровни кабинета — с этапом, сами уровни прежние', () => {
   assert.equal(publicStep(steps[0] as Step, 0).stage, 'Часть 1');
@@ -103,7 +114,14 @@ test('приложение участника: на карте — этапы; �
 });
 
 test('приложение участника: этап не закончен — сразу следующий его уровень, без карты; карта и итог считают этапы', () => {
-  assert.match(learn, /if\(nx<ls\.length&&stOfLv\(ss,nx\)===stOfLv\(ss,li\)&&nx===curLv\(ls\)\)\{enterLvl\(nx\);return\}/);
+  // и при повторном проходе пройденного этапа: q1 → q2 → q3, видео → его «Лук»; «К карте» — всегда на карту
+  assert.match(learn, /if\(!toMap&&nx<ls\.length&&stOfLv\(ss,nx\)===stOfLv\(ss,li\)&&\(lvPassed\(ls\[nx\]\)\|\|nx===curLv\(ls\)\)\)\{enterLvl\(nx\);return\}/);
+  assert.match(learn, /if\(!was\)S\.justDone=li\}/);
+  assert.match(learn, /data-act="lend" data-map="1">\$\{T\.toMap\}/);
+  assert.match(learn, /if\(a==='lend'&&S\.lesson\)\{leaveLevel\(b\.dataset\.map==='1'\);return\}/);
+  // устаревший личный шаг этапа открывается с карты сразу; «Продолжить» — если начат любой уровень текущего этапа
+  assert.match(learn, /stale=st\.lv\.find\(j=>ls\[j\]\.idx\.some\(q=>isStale\(steps\[q\]\)\)\),go=stale!==undefined\?stale:cur\?ci:st\.lv\[0\]/);
+  assert.match(learn, /const started=!all&&ss\[sci\]\.lv\.flatMap\(j=>lvSteps\(ls\[j\]\)\)\.some\(/);
   assert.match(learn, /const items=ss\.map\(\(st,i\)=>\{/);
   assert.match(learn, /const k=Math\.min\(\.\.\.lvs\.map\(lvStars\)\)/); // ★★★ у этапа — только если весь этап с первой попытки
   assert.match(learn, /<b>\$\{st\.g\?esc\(st\.g\):lv\.luk\?T\.lukName\(lv\.idx\.length\):esc\(x\.title\)\}<\/b>/); // название этапа — из файла урока, экранировано

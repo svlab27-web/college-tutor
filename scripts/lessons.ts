@@ -470,7 +470,8 @@ function stageErrors(steps: unknown[], i: number, at: string): string[] {
   const s = steps[i] as Obj, prev = i > 0 && isObj(steps[i - 1]) ? (steps[i - 1] as Obj) : null;
   const e: string[] = [];
   if ('stage' in s) {
-    if (!isStr(s.stage) || (s.stage as string).length > STAGE_MAX) e.push(`${at}.stage: непустая строка до ${STAGE_MAX} знаков`);
+    if (!isExpert()) e.push(`${at}.stage: этапы карты — только в режиме «эксперт» (в колледже карты урока нет)`);
+    else if (!isStr(s.stage) || (s.stage as string).length > STAGE_MAX) e.push(`${at}.stage: непустая строка до ${STAGE_MAX} знаков`);
     else if (prev?.stage !== s.stage && steps.slice(0, i).some((x) => isObj(x) && x.stage === s.stage)) {
       e.push(`${at}.stage: этап «${s.stage}» уже был выше — шаги одного этапа идут подряд`);
     }
