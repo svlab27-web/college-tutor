@@ -34,6 +34,7 @@ type Sent = { body: any };
 let sent: Sent[] = [];
 let replies: string[] = [];
 let down = false;
+let slow = 0;
 const realFetch = globalThis.fetch;
 
 before(async () => {
@@ -53,6 +54,7 @@ before(async () => {
   globalThis.fetch = (async (_u: string | URL | Request, init?: RequestInit) => {
     sent.push({ body: JSON.parse(String(init?.body)) });
     if (down) throw new TypeError('fetch failed');
+    if (slow) await new Promise((r) => setTimeout(r, slow));
     const text = replies.shift() ?? '{"verdict":"accept","message":"Записал.","text":null}';
     return new Response(JSON.stringify({ choices: [{ message: { content: text }, finish_reason: 'stop' }], usage: { prompt_tokens: 500, completion_tokens: 30 } }), { status: 200 });
   }) as typeof fetch;
@@ -63,6 +65,7 @@ afterEach(() => {
   sent = [];
   replies = [];
   down = false;
+  slow = 0;
 });
 
 after(async () => {
@@ -135,7 +138,7 @@ test('accept: ответ в тетради (attempts) и прогресс; в з
   assert.equal(sent[0].body.user, undefined);
   assert.equal(sent[0].body.temperature, 0.3);
   const [m] = await db()<any[]>`select mode, status, reply_kind, prompt_version from ai_messages where user_id = ${p.id}`;
-  assert.deepEqual(m, { mode: 'ask', status: 'ok', reply_kind: 'confirm', prompt_version: 'ask-2026-12-04' });
+  assert.deepEqual(m, { mode: 'ask', status: 'ok', reply_kind: 'confirm', prompt_version: 'ask-2026-12-05' });
 });
 
 test('противоречие: ИИ видит «твёрдое да» с пьедестала и уточняет; два уточнения, третье — сохранить как есть', opts, async () => {
@@ -146,7 +149,7 @@ test('противоречие: ИИ видит «твёрдое да» с пь�
   const r1 = await ask(p.tg, { answer: 'Умею лучше всего, но заниматься этим совсем не хочется' });
   assert.equal(r1.body.verdict, 'clarify');
   assert.equal(r1.body.clarify_left, 1);
-  assert.match(sent[0].body.messages[2].content, /Пьедестал: Да, твёрдо/);
+  assert.match(sent[0].body.messages[3].content, /Пьедестал: Да, твёрдо/);
   assert.match(sent[0].body.messages[2].content, /Попытка: 0/);
   assert.equal((await attempts(p.id)).length, 0);
 
@@ -164,14 +167,14 @@ test('противоречие: ИИ видит «твёрдое да» с пь�
   assert.equal(r2.body.verdict, 'clarify');
   assert.equal(r2.body.clarify_left, 0);
   assert.match(sent[1].body.messages[2].content, /Попытка: 1/);
-  assert.match(sent[1].body.messages[2].content, /Твоё прошлое уточнение на этом шаге: «Вы написали/);
+  assert.match(sent[1].body.messages[3].content, /Твоё прошлое уточнение на этом шаге: «Вы написали/);
 
   replies = ['{"verdict":"clarify","message":"А всё-таки?","text":null}'];
-  const r3 = await ask(p.tg, { answer: 'просто не хочется' });
-  assert.equal(r3.body.verdict, 'fallback');
-  assert.equal(r3.body.text, 'просто не хочется');
+  const r3 = await ask(p.tg, { answer: 'всё равно не тянет' });
+  assert.equal(r3.body.verdict, 'fallback', JSON.stringify(r3.body));
+  assert.equal(r3.body.text, 'всё равно не тянет');
   assert.match(sent[2].body.messages[2].content, /Попытка: 2 — уточнений больше нет/);
-  assert.deepEqual((await attempts(p.id)).map((x) => x.answer), [{ text: 'просто не хочется' }]);
+  assert.deepEqual((await attempts(p.id)).map((x) => x.answer), [{ text: 'всё равно не тянет' }]);
 
   // после сохранения шаг можно ответить заново — счёт уточнений с нуля
   replies = ['{"verdict":"clarify","message":"Что изменилось?","text":null}'];
@@ -190,7 +193,7 @@ test('прошлые ответы open тоже в контексте; отве�
   sent = [];
   replies = ['{"verdict":"accept","message":"Понял.","text":"Нравится"}'];
   await ask(p.tg, { answer: 'Нравится' });
-  const ctx = sent[0].body.messages[2].content;
+  const ctx = sent[0].body.messages[3].content;
   assert.match(ctx, /Первый шаг: Настрою воронку знакомой/);
   assert.ok(!ctx.includes('Чужой'));
 });
@@ -271,6 +274,15 @@ test('эксперт: тревожная проверка до ИИ — толь
     // автор включил бережный режим — заготовка сразу, без ИИ
     await sql`alter table groups add column if not exists careful_mode boolean not null default false`;
     try {
+      // флаг в другом потоке участника (другой курс) — не в счёт
+      const [{ id: other }] = await sql<{ id: string }[]>`insert into groups (title, tutor_enabled, careful_mode) values (${'Другой-' + run.slice(-3)}, true, true) returning id`;
+      await sql`insert into group_members (group_id, user_id, role) values (${other}, ${p.id}, 'student')`;
+      replies = ['{"verdict":"say","message":"Слышу вас.","flags":["support"]}'];
+      sent = [];
+      const r1 = await ask(p.tg, { answer: 'я больше не хочу жить' });
+      assert.equal(r1.body.kind, undefined);
+      assert.equal(sent.length, 1);
+
       await sql`update groups set careful_mode = true where id = ${groupId}`;
       sent = [];
       const r2 = await ask(p.tg, { answer: 'я больше не хочу жить' });
@@ -284,13 +296,52 @@ test('эксперт: тревожная проверка до ИИ — толь
   }
 });
 
-test('телефон в ответе — не отправляем и не сохраняем, просим убрать', opts, async () => {
+test('личные данные в ответе (телефон, возраст) — не отправляем и не сохраняем, просим убрать из ответа', opts, async () => {
   const p = await participant();
-  const r = await ask(p.tg, { answer: 'Пишите мне +7 701 123 45 67, расскажу' });
-  assert.equal(r.body.verdict, 'say');
-  assert.equal(r.body.kind, 'blocked');
+  for (const answer of ['Пишите мне +7 701 123 45 67, расскажу', 'Мне 34 года, учу маркетингу']) {
+    const r = await ask(p.tg, { answer });
+    assert.equal(r.body.verdict, 'say', answer);
+    assert.equal(r.body.kind, 'blocked');
+    assert.match(r.body.message, /^Уберите из ответа личные данные:/);
+    assert.ok(!r.body.message.includes('—'));
+  }
   assert.equal(sent.length, 0);
   assert.equal((await attempts(p.id)).length, 0);
+  const logs = await db()<any[]>`select question, status from ai_messages where user_id = ${p.id} order by created_at`;
+  assert.ok(logs.every((l) => l.status === 'blocked' && l.question.startsWith('pii:')));
+});
+
+test('то же правило без ИИ: /api/answer на open с телефоном — 400, не сохраняем; пустой ответ — 400', opts, async () => {
+  const p = await participant();
+  const r = await call('/api/answer', p.tg, { step_id: 'why', answer: 'звоните +7 701 123 45 67', request_id: 'req-open-pii-' + run });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.error ?? r.body.code, 'pii_in_answer');
+  const e = await call('/api/answer', p.tg, { step_id: 'why', answer: '   ', request_id: 'req-open-empty-' + run });
+  assert.equal(e.status, 400);
+  assert.equal((await attempts(p.id)).length, 0);
+});
+
+test('обычный тьютор на шаге open — 400 (кроме термина); ask не съедает его обмены', opts, async () => {
+  const p = await participant();
+  for (const mode of ['explain', 'chat', 'hint']) {
+    const r = await call('/api/tutor', p.tg, { step_id: 'why', mode, question: 'почему?', request_id: randomUUID() });
+    assert.equal(r.status, 400, mode);
+  }
+  assert.equal(sent.length, 0);
+});
+
+test('повтор request_id параллельно (переотправка, пока первый ждёт ИИ) — оба 200, одна попытка', opts, async () => {
+  const p = await participant();
+  const request_id = randomUUID();
+  slow = 150;
+  replies = ['{"verdict":"accept","message":"Записал.","text":"Нравится учить"}', '{"verdict":"accept","message":"Понял.","text":"Учить нравится"}'];
+  const [a, b] = await Promise.all([ask(p.tg, { answer: 'Нравится учить', request_id }), ask(p.tg, { answer: 'Нравится учить', request_id })]);
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  assert.equal(a.body.attempt_id, b.body.attempt_id);
+  assert.equal((await attempts(p.id)).length, 1);
+  const again = [a, b].find((x) => x.body.repeated);
+  if (again) assert.ok(again.body.progress, 'повтор отдаёт прогресс');
 });
 
 test('повтор того же request_id — прежний ответ без второго вызова ИИ', opts, async () => {

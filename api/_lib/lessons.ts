@@ -215,7 +215,6 @@ const TEXT = {
     hidden: 'Ответ принят. Самостоятельную проверим, когда включится сохранение прогресса.',
     watched: 'Отмечено: видео просмотрено.',
     open: 'Записали ваш ответ.',
-    notOpen: 'Напишите ответ своими словами.',
   },
   kk: {
     correct: 'Дұрыс!',
@@ -227,7 +226,6 @@ const TEXT = {
     hidden: 'Жауап қабылданды. Өзіндік тапсырманы прогресс сақтала бастағанда тексереміз.',
     watched: 'Белгіленді: бейне қаралды.',
     open: 'Жауабыңыз жазылды.',
-    notOpen: 'Жауапты өз сөзіңізбен жазыңыз.',
   },
 };
 
@@ -360,7 +358,7 @@ export function checkAnswer(step: Step, variant: number, answer: unknown, lang: 
   if (step.answer_type === 'open') {
     if (typeof answer !== 'string' || answer.length > OPEN_ANSWER_MAX * 2 || Array.from(answer).length > OPEN_ANSWER_MAX) throw new BadAnswer('open');
     const text = answer.replace(/\s+/g, ' ').trim();
-    if (!text) return { correct: false, feedback: t.notOpen, stored: { text: '' } };
+    if (!text) throw new BadAnswer('open'); // пустой ответ — не попытка: не портит «с первой попытки» и медаль
     return { correct: true, feedback: t.open, stored: { text }, typed: { full: text, lessonText: false } };
   }
 

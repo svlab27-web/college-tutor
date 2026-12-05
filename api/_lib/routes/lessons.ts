@@ -34,6 +34,7 @@ import {
   type Step,
 } from '../lessons';
 import { HIDDEN_TEXT, typedPii } from '../pii';
+import { ASK_PII_MESSAGE } from '../ask';
 import { loadPiiDict } from '../piiDict';
 import { consentVersion, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
@@ -146,7 +147,7 @@ async function solvedSteps(sql: Sql, userId: string, lessonId: string): Promise<
   return new Set(rows.map((r) => r.step_id));
 }
 
-async function lessonProgress(sql: Sql, userId: string, lessonId: string, content: Obj): Promise<LessonProgress | null> {
+export async function lessonProgress(sql: Sql, userId: string, lessonId: string, content: Obj): Promise<LessonProgress | null> {
   const steps = stepsOf(content);
   const rows = await sql<{ step_id: string; solved: boolean; first_correct: boolean; hints: number }[]>`
     select step_id, bool_or(is_correct) as solved,
@@ -334,7 +335,10 @@ export async function postAnswer(req: Request): Promise<Response> {
   // как вопрос в чате (pii:…). Сначала проверка (верно ли, разбор), потом фильтр — по ответу целиком, до обрезки
   // до 100 знаков (иначе хвост телефона или ИИН ушёл бы в базу). Верный ответ и частая ошибка педагога — текст урока,
   // не личное: их храним как есть, даже если похожи («мне 16 лет» в уроке перевода). Ревью #103, п. 1.
-  const stored = typed && !typed.lessonText && typedPii(typed.full, await loadPiiDict()) ? { ...HIDDEN_TEXT } : checked;
+  const pii = typed && !typed.lessonText && typedPii(typed.full, await loadPiiDict());
+  // Личный вопрос (open): ответ с личными данными не прячем целиком, а просим убрать — как в mode ask (ревью Светы к #119)
+  if (pii && step.answer_type === 'open') throw new HttpError(400, 'pii_in_answer', ASK_PII_MESSAGE[language]);
+  const stored = pii ? { ...HIDDEN_TEXT } : checked;
 
   const userId = v.user.id;
   const hints = step.independent ? 0 : Math.min(3, Math.max(0, Number.isInteger(body.hints_used) ? (body.hints_used as number) : 0));

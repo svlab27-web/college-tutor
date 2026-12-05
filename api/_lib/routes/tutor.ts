@@ -105,6 +105,11 @@ export async function postTutor(req: Request): Promise<Response> {
   if (step.independent && mode !== 'term' && !distress) {
     throw new HttpError(403, 'independent_step', 'В самостоятельной задаче тьютор не подсказывает — реши её самостоятельно.');
   }
+  // Личный вопрос (open): Тьютор ведёт его сам (mode ask); «объясни мой ответ», подсказка и чат здесь не к месту —
+  // верного ответа нет. Термин — можно; тревожный текст в чате — как везде (ревью Светы к #119)
+  if (step.answer_type === 'open' && mode !== 'term' && !distress) {
+    throw new HttpError(400, 'open_step', 'В личном вопросе Тьютор спрашивает сам. Напишите ответ своими словами.');
+  }
   const hintsUsed = Number.isInteger(body.hints_used) ? Math.max(0, Math.min(3, body.hints_used as number)) : 0;
 
   // Повтор того же нажатия — прежний ответ, без второго вызова ИИ
@@ -223,7 +228,7 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   const [{ n: shownFallbacks }] = await sql<{ n: number }[]>`
     select count(*)::int as n from ai_messages
      where user_id = ${userId} and lesson_id = ${row.id} and step_id = ${step.id}
-       and status in ('fallback', 'limit', 'error') and mode <> 'term' and run_id is null and created_at >= ${since0}`;
+       and status in ('fallback', 'limit', 'error') and mode not in ('term', 'ask') and run_id is null and created_at >= ${since0}`;
   const nextHint = () => fallbackReply(step, hintsUsed + shownFallbacks, language);
 
   // Лимиты (#58) — после согласий, до фильтра: заблокированные вопросы тоже считаются (ревью #71, п. 3).
@@ -255,7 +260,7 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   const history = runId ? [] : await sql<{ question: string; answer: string }[]>`
     select question, answer from ai_messages
      where user_id = ${userId} and lesson_id = ${row.id} and step_id = ${step.id}
-       and status = 'ok' and answer is not null and run_id is null and created_at >= ${since}
+       and status = 'ok' and answer is not null and mode <> 'ask' and run_id is null and created_at >= ${since}
      order by created_at`;
   if (history.length >= EXCHANGES_MAX) {
     const reply = enoughText(language);
@@ -403,7 +408,7 @@ export async function maybeStuck(sql: postgres.Sql, userId: string, lessonId: st
          select is_correct from attempts where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${stepId}
           order by created_at desc limit 3) t where t.is_correct = false) as wrong_tail,
       (select count(*)::int from ai_messages where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${stepId}
-          and status in ('ok','fallback') and run_id is null and created_at >= ${since}) as talks,
+          and status in ('ok','fallback') and mode <> 'ask' and run_id is null and created_at >= ${since}) as talks,
       exists (select 1 from learning_events where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${stepId}
           and kind = 'step_stuck' and created_at >= ${since}) as already`;
   if (s.solved || s.already || (s.wrong_tail < 3 && s.talks < 4)) return false;
