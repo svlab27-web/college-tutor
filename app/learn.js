@@ -47,6 +47,7 @@
     vOpen:'▶ Смотреть видео ↗',vOut:'Не показывается видео? Смотреть видео ↗',vText:'Текст видео',vDone:'Видео просмотрено — дальше',
     mapBack:'‹ К карте урока',levelOf:(a,b)=>`Уровень ${a} из ${b}`,go:'Начать уровень',goOn:'Продолжить уровень',goEnd:'Итог урока',
     askSend:'Ответить',askPh:'Ответьте своими словами. Без имён, телефонов и других личных данных',askWait:'Ответ ещё готовится. Нажмите «Ответить» ещё раз через минуту.',askSaved:'📓 Записано в тетрадь',askEdit:'Изменить ответ',
+    askScores:'Ваши баллы',askTyping:'Тьютор печатает…',
     tpAdd:'Добавить тему',tpPh:'Впишите тему',tpNeed:n=>`Нужно ещё ${n}`,tpDone:n=>`Готово: ${n} ${plural(n,['тема','темы','тем'])}`,tpDel:'Убрать тему',tpDup:'Такая тема уже есть.',tpFull:n=>`Не больше ${n} ${plural(n,['темы','тем','тем'])}.`,psEdit:'Изменить',psStaleSc:'Темы изменились. Оцените их заново, чтобы таблица в тетради совпадала с темами.',psStalePod:'Оценка изменилась. Проверьте тему на пьедестале заново.',psStaleMap:'нужно обновить',
     scOf:(k,n)=>`Оценка · тема ${k} из ${n}`,scHow:(a,b)=>`Оцените от ${a} до ${b} по каждому критерию. Сумму посчитаю сам.`,scSum:'Сумма баллов',scPrev:'‹ Прошлая тема',scNext:'Следующая тема',scDone:'Готово',scNoTopics:'Сначала запишите свои темы на уровне выше.',
     podTitle:'Ваш пьедестал тем',podPts:(n,m)=>`${n} из ${m}`,podCheck:t=>`Проверим тему «${t}». Отвечайте честно, как чувствуете.`,podQ:(k,n)=>`Самопроверка · вопрос ${k} из ${n}`,psYes:'Да',psNo:'Нет',
@@ -104,6 +105,7 @@
     vOpen:'▶ Бейнені көру ↗',vOut:'Бейне көрінбей ме? Бейнені көру ↗',vText:'Бейне мәтіні',vDone:'Бейне қаралды — әрі қарай',
     mapBack:'‹ Сабақ картасына',levelOf:(a,b)=>`Деңгей ${a}/${b}`,go:'Деңгейді бастау',goOn:'Деңгейді жалғастыру',goEnd:'Сабақ қорытындысы',
     askSend:'Жауап беру',askPh:'Өз сөзіңізбен жауап беріңіз. Есімсіз, телефонсыз және басқа жеке мәліметсіз',askWait:'Жауап әлі дайындалуда. Бір минуттан кейін «Жауап беру» батырмасын қайта басыңыз.',askSaved:'📓 Дәптерге жазылды',askEdit:'Жауапты өзгерту',
+    askScores:'Сіздің ұпайларыңыз',askTyping:'Тьютор жазып жатыр…',
     tpAdd:'Тақырып қосу',tpPh:'Тақырыпты жазыңыз',tpNeed:n=>`Тағы ${n} керек`,tpDone:n=>`Дайын: ${n} тақырып`,tpDel:'Тақырыпты алып тастау',tpDup:'Мұндай тақырып бар.',tpFull:n=>`${n} тақырыптан артық емес.`,psEdit:'Өзгерту',psStaleSc:'Тақырыптар өзгерді. Дәптердегі кесте сәйкес болуы үшін оларды қайта бағалаңыз.',psStalePod:'Бағалау өзгерді. Тұғырдағы тақырыпты қайта тексеріңіз.',psStaleMap:'жаңарту керек',
     scOf:(k,n)=>`Бағалау · ${n} тақырыптың ${k}-сі`,scHow:(a,b)=>`Әр критерий бойынша ${a}-ден ${b}-ге дейін бағалаңыз. Қосындыны өзім есептеймін.`,scSum:'Балдар қосындысы',scPrev:'‹ Алдыңғы тақырып',scNext:'Келесі тақырып',scDone:'Дайын',scNoTopics:'Алдымен жоғарыдағы деңгейде тақырыптарыңызды жазыңыз.',
     podTitle:'Тақырыптар тұғыры',podPts:(n,m)=>`${n} / ${m}`,podCheck:t=>`«${t}» тақырыбын тексерейік. Шын көңілмен жауап беріңіз.`,podQ:(k,n)=>`Өзін-өзі тексеру · ${n} сұрақтың ${k}-сі`,psYes:'Иә',psNo:'Жоқ',
@@ -209,6 +211,9 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
 @media (prefers-reduced-motion:reduce){.lv-plat.pop .lv-stars,.lv-plat.hop .n{animation:none}}
 .lv-tsay{display:flex;gap:6px;align-items:flex-end;margin-top:10px}.lv-msgs>.lv-tsay{margin-top:0}.lv-tsay .lv-pose{width:56px;height:84px;object-fit:contain;flex:0 0 auto}.lv-tsay .lv-msg{max-width:none;flex:1;min-width:0}
 .lv-tsay .lv-msg p{margin:6px 0 0;white-space:normal}.lv-tsay .lv-ser{display:block;margin-top:6px;font-weight:700}
+.lv-typing span{display:inline-flex;gap:4px;padding:4px 0}.lv-typing i{width:6px;height:6px;border-radius:50%;background:#3a6b4a;animation:lvdot 1s infinite}.lv-typing i:nth-child(2){animation-delay:.15s}.lv-typing i:nth-child(3){animation-delay:.3s}html[data-theme=dark] .lv-typing i{background:#9fcfa9}
+@keyframes lvdot{50%{opacity:.25;transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){.lv-typing i{animation:none}}
 .lv-tsay.miss .lv-msg.ai{background:#fbf3e2;border-color:#ecd9ad}.lv-tsay.miss .lv-msg.ai b{color:#7a5a1a}
 .lv-tsay.jump .lv-pose{animation:lvbounce .8s ease-out}
 .lv-hero{position:absolute;top:calc(50% - 51px);width:68px;height:102px;object-fit:contain;pointer-events:none}.lv-map li:nth-child(odd) .lv-hero{right:-74px}.lv-map li:nth-child(even) .lv-hero{left:-74px}.lv-hero.jump{animation:lvbounce .8s ease-out}
@@ -558,7 +563,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const res=S.result[s.id],sel=S.sel[s.id]||{},solved=S.solved.has(s.id);
     const head=`<div class="step-header"><span>${S.game?(ls=>lvNoOf(ls,lvOf(ls,i)))(levels()):T.stepOf(i+1,n)}</span>${s.independent?`<span>${T.indep}</span>`:''}</div><h2>${esc(s.title)}</h2>`;
     const marked=markTerms(s.prompt);
-    let body=isPers(s)?tSay(s.answer_type==='score'?'clarify':'listen',marked.html)+persHtml(s):s.answer_type==='open'?tSay('listen',marked.html)+askHtml(s)
+    let body=isPers(s)?tSay(s.answer_type==='score'?'clarify':'listen',marked.html)+persHtml(s):s.answer_type==='open'?askIntro(s)+tSay('listen',marked.html+askScores(s))+askHtml(s)
       :`<p class="lv-prompt">${marked.html}</p>${s.code?`<pre class="code">${esc(s.code)}</pre>`:''}`;
     S.marked[s.id]=marked.used;
     const parts=res&&res.parts||{};
@@ -580,11 +585,11 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     // Подсказки — по одной; «объясни проще»
     const hs=s.hints||[],shown=S.hints[s.id]||0,hl=hs.slice(0,shown).map(h=>`<p>💡 ${esc(h)}</p>`).join('');
     const gr=S.game&&res&&res.correct!==null&&s.answer_type!=='video'; // A12: у эксперта ответ комментирует Тьютор, подсказки при промахе — в его пузыре
-    const hints=shown&&!(gr&&res.correct===false)?(S.game&&!gr?tSay('hint',hl):`<div class="lv-hints">${hl}</div>`):''; // рядом с реакцией — без второй фигуры
+    const hints=shown&&!(gr&&res.correct===false)&&!fuPend(s)?(S.game&&!gr?tSay('hint',hl):`<div class="lv-hints">${hl}</div>`):''; // рядом с реакцией — без второй фигуры
     const simple=S.showSimple[s.id]&&s.simple?`<div class="concept" style="margin:12px 0 0">${esc(s.simple)}</div>`:'';
     const fb=gr?`<div role="status">${reactHtml(s,res,res.correct===false?hl:'')}</div>`:res?`<div class="feedback${res.correct===true?'':res.correct===null?' neutral':' warn'}" role="status">${esc(res.feedback||'')}${res.correct===false&&res.parts?` ${T.partsBad}`:''}</div>`:'';
     const last=i===n-1;
-    const actions=isPers(s)&&selOf(s).edit?'':`<div class="actions">${solved?`<span class="lv-done">${T.solved}</span><button type="button" class="btn primary" data-act="next">${last?T.finish:T.next}</button>`:
+    const actions=isPers(s)&&selOf(s).edit?'':fuPend(s)?fuActs(s):`<div class="actions">${solved?`<span class="lv-done">${T.solved}</span><button type="button" class="btn primary" data-act="next">${last?T.finish:T.next}</button>`:
       `${s.answer_type==='open'||isPers(s)?'':`<button type="button" class="btn primary" data-act="check" ${S.busy?'disabled':''}>${s.answer_type==='video'?T.vDone:T.check}</button>`}${!s.independent&&hs.length?`<button type="button" class="btn secondary" data-act="hint" ${shown>=hs.length?'disabled':''}>${shown>=hs.length?T.noHints:T.hint(shown+1,hs.length)}</button>`:''}${s.simple&&!s.independent?`<button type="button" class="btn plain" data-act="simple">${T.simple}</button>`:''}${res&&res.correct===null?`<button type="button" class="btn plain" data-act="next">${last?T.finish:T.next}</button>`:''}`}</div>`;
     const rv=S.reveal[s.id]||(solved?{checks:s.checks,free_input:s.free_input}:null);
     const help=S.helpOpen===s.id?helpForm(T.helpTitle,T.helpPh,''):`<div style="margin-top:8px"><button type="button" class="btn plain lv-small" data-act="help">${T.help}</button></div>`;
@@ -725,7 +730,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(a==='simple'){S.showSimple[s.id]=!S.showSimple[s.id];keepInputs();lesson();return}
     if(S.lesson&&S.view==='step'&&['tpadd','tpdel','psave','pedit','sc','scprev','scnext','pyes','pno','prescore','pother'].includes(a)){persClick(a,b);return}
     if(a==='osend'&&S.lesson&&S.view==='step'){const s=S.lesson.steps[S.idx];if(s&&s.answer_type==='open')askSend(s);return}
-    if(a==='oedit'&&S.lesson&&S.view==='step'){const s=S.lesson.steps[S.idx],x=askOf(s);x.edit=true;x.draft=S.notebook[s.id]||'';lesson();return}
+    if(a==='oedit'&&S.lesson&&S.view==='step'){const s=S.lesson.steps[S.idx],x=askOf(s),v=S.notebook[s.id]||'',k=fuOf(s)?v.indexOf('\n'):-1;x.edit=true;x.draft=k<0?v:v.slice(0,k);x.fuDraft=k<0?'':v.slice(k+1);lesson();return}
+    if(a==='fuhint'&&S.lesson&&S.view==='step'){const s=S.lesson.steps[S.idx];if(s)fuHint(s);return}
     if(a==='nbcopy'&&S.lesson){copyNb();return}
     if(a==='next'){S.helpOpen=null;
       if(S.game){ // A11: после уровня — на карту; последний пройденный впервые — итог урока
@@ -804,31 +810,49 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // ── A15: личный вопрос (answer_type open, сервер A10 — docs/ai-ask.md) ──
   // Тьютор задаёт вопрос шага, участник отвечает своими словами; Тьютор уточняет или записывает ответ в тетрадь.
   // Тьютор выключен, демо или нет согласий — обычный ответ: любой непустой текст записывается как есть.
+  // Задание как разговор (закрытая v2): вступление (intro), «Ваши баллы» (scores.from), уточнение автора (followup) —
+  // Тьютор задаёт его после ответа без ИИ, ответ дописывается в ту же строку тетради через перевод строки, и только
+  // потом «Записано в тетрадь». Пока Тьютор отвечает, у эксперта — «печатает» (три точки).
   function askOf(s){return S.ask[s.id]=S.ask[s.id]||{msgs:[],busy:false,draft:'',edit:false}}
+  const fuOf=s=>s.answer_type==='open'&&s.followup&&typeof s.followup.text==='string'&&s.followup.text.trim()?s.followup:null;
+  // ждём ответ на уточнение: ответ на вопрос записан, второй строки нет (open сжимает пробелы — своего перевода строки в ответе нет)
+  const fuPend=s=>{const v=S.notebook[s.id];return !!fuOf(s)&&S.solved.has(s.id)&&typeof v==='string'&&!!v.trim()&&!v.includes('\n')&&!askOf(s).edit};
+  const fuActs=s=>{const f=fuOf(s),a=askOf(s);return f.help&&!a.fuHint?`<div class="actions"><button type="button" class="btn secondary" data-act="fuhint" ${a.busy||a.typing?'disabled':''}>${T.hint(1,1)}</button></div>`:''};
+  function fuHint(s){const a=askOf(s),f=fuOf(s);if(!f||!f.help||a.fuHint||a.busy||a.typing)return;
+    a.fuHint=true;a.typing=true;lesson();
+    setTimeout(()=>{a.typing=false;a.msgs.push({who:'ai',text:f.help,pose:'hint'});if(S.view==='step'&&S.lesson&&S.lesson.steps[S.idx]===s)lesson()},S.game?700:0)}
+  const askIntro=s=>typeof s.intro==='string'&&s.intro.trim()?`<div class="lv-msgs"><div class="lv-msg ai"><b>${tName()}</b>${esc(s.intro)}</div></div>`:'';
+  // «Ваши баллы» под вопросом: темы шага score (scores.from) из тетради по сумме баллов
+  function askScores(s){const src=s.scores&&S.lesson.steps.find(x=>x.id===s.scores.from),nb=src&&src.score?nbOf(src.id):null;if(!nb||!Array.isArray(nb.rows)||!nb.rows.length)return '';
+    const rs=nb.rows.map(r=>({topic:r.topic,sum:r.values.reduce((x,y)=>x+y,0)})).sort((x,y)=>y.sum-x.sum);
+    return `\n\n<strong>${T.askScores}:</strong>${rs.map(r=>`\n${esc(r.topic)}: ${T.podPts(r.sum,nb.max)}`).join('')}`}
+  const typingHtml=()=>S.game?`<div class="lv-msg ai lv-typing" role="status" aria-label="${T.askTyping}"><b>${T.tutor}</b><span aria-hidden="true"><i></i><i></i><i></i></span></div>`:`<div class="lv-msg note">${T.thinking}</div>`;
   function askHtml(s){
-    const a=askOf(s),saved=S.notebook[s.id],solved=S.solved.has(s.id);
+    const a=askOf(s),saved=S.notebook[s.id],solved=S.solved.has(s.id),pend=fuPend(s);
+    if(pend&&!a.msgs.length)a.msgs.push({who:'me',text:saved},{who:'ai',text:fuOf(s).text,pose:'clarify'}); // вернулись к уроку: ответ записан, уточнение ждёт
     const lastAi=a.msgs.map(m=>m.who).lastIndexOf('ai'); // A12: последняя реплика Тьютора с позой (уточняет, спокоен), прежние с подписью «Тьютор»
-    const msgs=a.msgs.map((m,i)=>m.who==='me'?`<div class="lv-msg me">${esc(m.text)}</div>`:m.who==='note'?`<div class="lv-msg note">${esc(m.text)}</div>`:S.game&&i===lastAi?tSay(m.pose||'listen',esc(m.text)):`<div class="lv-msg ai"><b>${tName()}</b>${esc(m.text)}</div>`).join('')+(a.busy?`<div class="lv-msg note">${T.thinking}</div>`:'');
-    const note=solved&&saved&&!a.edit?`<div class="lv-nb"><b>${T.askSaved}</b><p>${esc(saved)}</p><button type="button" class="btn plain lv-small" data-act="oedit">${T.askEdit}</button></div>`:'';
-    const form=!solved||a.edit||!saved?`<div class="lv-ask"><textarea maxlength="1000" data-oq aria-label="${T.txtLabel}" placeholder="${esc(T.askPh)}" ${a.busy?'disabled':''}>${esc(a.draft)}</textarea><div class="row"><button type="button" class="btn primary" data-act="osend" ${a.busy||S.busy?'disabled':''}>${T.askSend}</button><span class="cnt" data-ocnt>${a.draft.length}/1000</span></div></div>`:'';
+    const msgs=a.msgs.map((m,i)=>m.who==='me'?`<div class="lv-msg me">${esc(m.text)}</div>`:m.who==='note'?`<div class="lv-msg note">${esc(m.text)}</div>`:S.game&&i===lastAi?tSay(m.pose||'listen',esc(m.text)):`<div class="lv-msg ai"><b>${tName()}</b>${esc(m.text)}</div>`).join('')+(a.busy||a.typing?typingHtml():'');
+    const note=solved&&saved&&!a.edit&&!pend?`<div class="lv-nb"><b>${T.askSaved}</b><p>${esc(saved)}</p><button type="button" class="btn plain lv-small" data-act="oedit">${T.askEdit}</button></div>`:'';
+    const form=!solved||a.edit||!saved||pend?`<div class="lv-ask"><textarea maxlength="1000" data-oq aria-label="${T.txtLabel}" placeholder="${esc(T.askPh)}" ${a.busy?'disabled':''}>${esc(a.draft)}</textarea><div class="row"><button type="button" class="btn primary" data-act="osend" ${a.busy||S.busy?'disabled':''}>${T.askSend}</button><span class="cnt" data-ocnt>${a.draft.length}/1000</span></div></div>`:'';
     return (msgs?`<div class="lv-msgs">${msgs}</div>`:'')+note+form;
   }
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   async function askSend(s){
-    const a=askOf(s);if(a.busy||S.busy)return; // двойное нажатие — молча
+    const a=askOf(s);if(a.busy||a.typing||S.busy)return; // двойное нажатие — молча
     const text=(a.draft||'').trim();if(!text){say(T.txt);return}
-    const L=S.lesson,rid=uuid();
+    const L=S.lesson,rid=uuid(),fu=fuPend(s),t0=Date.now(),more=fu?{followup:true}:{}; // fu — ответ на уточнение автора
     a.msgs.push({who:'me',text});a.draft='';a.busy=true;S.busy=true;lesson();
     let r=null,ai=S.canSave&&S.tutorOn;
-    if(ai){const send=()=>api('/api/tutor',{method:'POST',body:JSON.stringify({lesson_id:L.id,step_id:s.id,mode:'ask',request_id:rid,answer:text,lang})},55000);
+    if(ai){const send=()=>api('/api/tutor',{method:'POST',body:JSON.stringify({lesson_id:L.id,step_id:s.id,mode:'ask',request_id:rid,answer:text,lang,...more})},55000);
       // обрыв и «ответ ещё готовится» (409 in_progress) — тем же request_id: сервер не спросит ИИ второй раз и не запишет вторую попытку (#127).
       // Сервер ждёт первый запрос до ~40 с, поэтому ждём дольше (55 с).
       const until=Date.now()+90000; // всего не дольше полутора минут, даже на медленной сети
       for(let k=0;k<4;k++){r=await send().catch(()=>null);const wait=r&&r.status===409&&r.j&&r.j.error==='in_progress';if(!wait&&r)break;if(k<3&&Date.now()+2500<until)await sleep(2500);else break}
       // тьютор выключили или нет согласий — тот же ответ обычным путём, шаг не застревает
       if(r&&r.status===403&&r.j&&(r.j.error==='tutor_off'||r.j.error==='no_consent')){S.tutorOn=false;if(r.j.error==='no_consent')S.canSave=false;ai=false;r=null}}
-    if(!ai){const send=()=>api('/api/answer',{method:'POST',body:JSON.stringify({lesson_id:L.id,step_id:s.id,request_id:rid,hints_used:S.hints[s.id]||0,lang,answer:text})});
+    if(!ai){const send=()=>api('/api/answer',{method:'POST',body:JSON.stringify({lesson_id:L.id,step_id:s.id,request_id:rid,hints_used:S.hints[s.id]||0,lang,answer:text,...more})});
       r=await send().catch(()=>null);if(!r)r=await send().catch(()=>null)}
+    if(S.game&&r&&r.ok)await sleep(Math.max(0,700-(Date.now()-t0))); // «печатает»: без ИИ ответ приходит сразу, а Тьютор как будто пишет
     if(S.lesson!==L)return; // участник уже ушёл из урока: занятость снимет новый урок (open)
     a.busy=false;S.busy=false;
     const keep=m=>{a.msgs.pop();a.draft=text;a.msgs.push({who:'note',text:m})}; // не записано — текст возвращаем в поле
@@ -836,13 +860,19 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     else if(r.status===409&&r.j&&r.j.error==='in_progress')keep(T.askWait);
     else if(!r.ok)keep(r.j&&r.j.error==='pii_in_answer'&&r.j.message?r.j.message:srvMsg(r)); // просьбу убрать личные данные сервер пишет на языке урока
     else if(ai){const j=r.j;
-      if(j.verdict==='accept'||j.verdict==='fallback')askSaved(s,typeof j.text==='string'&&j.text.trim()?j.text:text,j.progress,j.message,j.verdict==='accept'?'happy':'listen');
-      else{a.msgs.push({who:'ai',text:j.message||'',pose:j.verdict==='clarify'?'clarify':j.kind==='crisis'?'calm':'listen'});if(j.kind==='blocked'){a.msgs.splice(-2,1);a.draft=text}}} // личные данные: свой ответ — в поле, исправить
-    else if(r.j.correct===true)askSaved(s,text,r.j.progress,'');
+      if(j.verdict==='accept'||j.verdict==='fallback')askDone(s,fu,typeof j.text==='string'&&j.text.trim()?j.text:text,j.progress,j.message,j.verdict==='accept'?'happy':'listen');
+      else{a.msgs.push({who:'ai',text:j.message||'',pose:j.verdict==='clarify'?'clarify':j.verdict==='help'?'hint':j.kind==='crisis'?'calm':'listen'});if(j.kind==='blocked'){a.msgs.splice(-2,1);a.draft=text}if(j.verdict==='help'&&fu)a.fuHint=true}} // личные данные: свой ответ — в поле, исправить
+    else if(r.j.help){a.msgs.push({who:'ai',text:r.j.feedback||'',pose:'hint'});if(fu)a.fuHint=true} // «не знаю»: подсказка, ответ не записан
+    else if(r.j.correct===true)askDone(s,fu,typeof r.j.text==='string'&&r.j.text?r.j.text:fu?S.notebook[s.id]+'\n'+text.replace(/\s+/g,' '):text,r.j.progress,''); // демо: строку тетради собираем сами
     else keep(r.j.feedback||T.fail);
     // перерисовать то, что сейчас на экране: участник мог уйти на карту или другой уровень, пока ответ готовился
     if(S.view==='step')lesson();else if(S.view==='luk')showLuk();else if(S.view==='map')showMap();
   }
+  // Ответ записан. На вопрос шага с уточнением автора Тьютор сразу уточняет (реплику ИИ не показываем: уточнение одно),
+  // «Записано в тетрадь» — после ответа на уточнение. «Изменить ответ» — разговор заново, прежний ответ на уточнение — в поле.
+  function askDone(s,fu,text,progress,msg,pose){const a=askOf(s),f=fuOf(s);
+    if(f&&!fu){askSaved(s,text,progress,'');a.msgs.push({who:'ai',text:f.text,pose:'clarify'});a.draft=a.fuDraft||'';a.fuDraft='';a.fuHint=false;return}
+    askSaved(s,text,progress,fu?'':msg,pose)}
   function askSaved(s,text,progress,msg,pose){const a=askOf(s);
     if(msg)a.msgs.push({who:'ai',text:msg,pose:pose||'happy'});
     S.notebook[s.id]=text;a.edit=false;S.solved.add(s.id);if(progress)S.progress=progress;

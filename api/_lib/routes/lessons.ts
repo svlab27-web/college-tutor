@@ -36,7 +36,7 @@ import {
 } from '../lessons';
 import { applyFiles, filesOf, missingTable } from '../lessonFiles';
 import { HIDDEN_TEXT, typedPii } from '../pii';
-import { ASK_PII_MESSAGE } from '../ask';
+import { ASK_PII_MESSAGE, askHelp, followupOf, followupPending, isHelpRequest } from '../ask';
 import { isPersonal, notebookEntry } from '../personal';
 import { loadPiiDict } from '../piiDict';
 import { consentVersion, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
@@ -352,6 +352,9 @@ export async function postAnswer(req: Request): Promise<Response> {
     throw new HttpError(400, 'bad_request_id', 'Обновите приложение и попробуйте ещё раз.');
   }
   const requestId = body.request_id;
+  // Ответ на уточнение автора (followup шага open) — дописывается в строку тетради шага (docs/ai-ask.md)
+  const followup = body.followup === true;
+  if (followup && (step.answer_type !== 'open' || !followupOf(step))) throw new HttpError(400, 'no_followup', 'У этого шага нет уточнения. Обновите приложение.');
 
   const variant = variantIndex(seedOf(v), row.id, step);
   let result;
@@ -363,6 +366,11 @@ export async function postAnswer(req: Request): Promise<Response> {
     throw e;
   }
   const { stored: checked, typed, ...check } = result;
+  // «Не знаю», «подскажите» на личном вопросе — не ответ и без ИИ (как в mode ask, решение Светы 04.12): подсказка и тот же
+  // вопрос (или уточнение автора), в тетрадь не пишем
+  if (step.answer_type === 'open' && isHelpRequest(String(checked.text))) {
+    return json(200, { correct: null, help: true, feedback: askHelp(step, language, undefined, followup), saved: false, progress: null });
+  }
   // Таблица проверки и «напиши код» — только после верного ответа (они выдают ответ шага)
   const reveal = check.correct ? afterSolved(step) : undefined;
 
@@ -382,13 +390,32 @@ export async function postAnswer(req: Request): Promise<Response> {
   const pii = typed && !typed.lessonText && typedPii(typed.full, await loadPiiDict());
   // Личный вопрос (open): ответ с личными данными не прячем целиком, а просим убрать — как в mode ask (ревью Светы к #119)
   if (pii && (step.answer_type === 'open' || isPersonal(step.answer_type))) throw new HttpError(400, 'pii_in_answer', ASK_PII_MESSAGE[language]);
-  const stored = pii ? { ...HIDDEN_TEXT } : checked;
-
   const userId = v.user.id;
+  const text = followup ? await followupText(sql, userId, row.id, step, String(checked.text), requestId) : null;
+  const stored = pii ? { ...HIDDEN_TEXT } : text !== null ? { text } : checked;
+
   const hints = step.independent ? 0 : Math.min(3, Math.max(0, Number.isInteger(body.hints_used) ? (body.hints_used as number) : 0));
   const outcome = await saveAttempt(sql, { userId, row, step, stored, correct: check.correct, hints, requestId, language });
-  // attempt_id — для «Объясни мой ответ» (POST /api/tutor, mode = explain)
-  return json(200, { ...check, ...(reveal ? { reveal } : {}), saved: true, attempt_id: outcome.attemptId, progress: outcome.progress });
+  // attempt_id — для «Объясни мой ответ» (POST /api/tutor, mode = explain); text — строка тетради после уточнения
+  return json(200, { ...check, ...(reveal ? { reveal } : {}), ...(text !== null ? { text } : {}), saved: true, attempt_id: outcome.attemptId, progress: outcome.progress });
+}
+
+/**
+ * Ответ на уточнение автора (followup шага open, docs/ai-ask.md) — общее для POST /api/answer и mode ask. Строка тетради
+ * шага остаётся строкой: ответ на уточнение дописывается к записанному ответу через перевод строки (в самих ответах
+ * переводов строк нет: open сжимает пробелы). Берём последний записанный ответ, кроме попытки этого же нажатия:
+ * повтор request_id собирает тот же текст. Ответа ещё нет — 400; на уточнение уже ответили — 409.
+ */
+export async function followupText(sql: Sql, userId: string, lessonId: string, step: Step, answer: string, requestId: string): Promise<string> {
+  const [prev] = await sql<{ answer: Obj }[]>`
+    select answer from attempts
+     where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${step.id} and is_correct
+       and request_id is distinct from ${requestId}
+     order by created_at desc limit 1`;
+  const first = prev && typeof prev.answer.text === 'string' ? prev.answer.text : '';
+  if (!first.trim()) throw new HttpError(400, 'followup_first', 'Сначала ответьте на вопрос шага.');
+  if (!followupPending(first)) throw new HttpError(409, 'followup_done', 'Ответ на уточнение уже записан. Обновите урок.');
+  return `${first}\n${answer}`;
 }
 
 /**

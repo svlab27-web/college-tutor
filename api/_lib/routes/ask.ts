@@ -4,9 +4,11 @@
 // Порядок: согласия → выключатель тьютора → урок и шаг → повтор request_id → тревожный текст (заготовка сразу,
 // без ИИ; у эксперта — только в бережном режиме) → «не знаю / подскажите» (подсказка, без ИИ) → лимиты →
 // фильтр личных данных → ИИ (15 с, один повтор) → проверка ответа ИИ → журнал ai_messages.
-// accept / fallback — сервер сам пишет попытку (attempts.answer.text — строка тетради) и прогресс урока.
-// clarify — одно уточнение, не больше двух на шаг (считает сервер по ai_messages). Любой сбой ИИ и лимит —
-// fallback: ответ сохраняется как есть, участник идёт дальше. Ответ ИИ, который не показали, — в ai_raw.
+// accept / fallback — сервер сам пишет попытку (attempts.answer.text — строка тетради, слова участника дословно)
+// и прогресс урока. clarify — одно уточнение, не больше двух на шаг (считает сервер по ai_messages). Любой сбой ИИ
+// и лимит — fallback: ответ сохраняется как есть, участник идёт дальше. Ответ ИИ, который не показали, — в ai_raw.
+// Уточнение автора (followup шага): ИИ на таком шаге сам не уточняет; ответ на уточнение (followup: true) — без ИИ,
+// после тех же проверок (тревожный текст, личные данные, «не знаю»), дописывается в строку тетради (followupText).
 
 import type postgres from 'postgres';
 import { chat, AiUnavailable, type AiResult } from '../ai';
@@ -20,6 +22,7 @@ import {
   askFallback,
   askHelp,
   buildAskMessages,
+  followupOf,
   isHelpRequest,
   parseAskReply,
   type AskReply,
@@ -34,7 +37,7 @@ import { hitLimits, TUTOR_LIMITS } from '../rateLimit';
 import { say } from '../terms';
 import { crisisText, isDistress } from '../tutor';
 import { tutorAllowed } from '../tutorAccess';
-import { contentOf, lessonProgress, requireLesson, saveAttempt, subjectTitle, type LessonRow, type Viewer } from './lessons';
+import { contentOf, followupText, lessonProgress, requireLesson, saveAttempt, subjectTitle, type LessonRow, type Viewer } from './lessons';
 import { AI_TIMEOUT_MS, logMessage, rawForTeacher, RETRY_BEFORE_MS, type LogRow } from './tutor';
 
 type Obj = Record<string, unknown>;
@@ -49,7 +52,7 @@ const PENDING_DEAD_S = 90;
 // Попытка уже лежит, а бронь стоит дольше этого — оборвалось между попыткой и журналом: отвечаем по попытке
 const ATTEMPT_ORPHAN_S = 10;
 
-type Out = { verdict: 'accept' | 'clarify' | 'fallback' | 'say' | 'help'; message: string; kind?: 'crisis' | 'blocked'; text?: string; attempt_id?: string; progress?: unknown; clarify_left: number; source: 'ai' | 'fallback' | 'crisis' | 'blocked' | 'help'; repeated?: boolean };
+type Out = { verdict: 'accept' | 'clarify' | 'fallback' | 'say' | 'help'; message: string; kind?: 'crisis' | 'blocked'; text?: string; attempt_id?: string; progress?: unknown; clarify_left: number; source: 'ai' | 'fallback' | 'crisis' | 'blocked' | 'help' | 'followup'; repeated?: boolean };
 
 export async function postAsk(sql: postgres.Sql, v0: Viewer, body: Obj, lang: Lang): Promise<Response> {
   const raw = typeof body.answer === 'string' ? body.answer : '';
@@ -70,6 +73,8 @@ export async function postAsk(sql: postgres.Sql, v0: Viewer, body: Obj, lang: La
   const step = steps.find((s) => s.id === body.step_id);
   if (typeof body.step_id !== 'string' || !step) throw new HttpError(404, 'step_not_found', 'Шаг урока не найден.');
   if (step.answer_type !== 'open') throw new HttpError(400, 'not_open', 'Тьютор спрашивает сам только в личном вопросе урока.');
+  const followup = body.followup === true; // ответ на уточнение автора
+  if (followup && !followupOf(step)) throw new HttpError(400, 'no_followup', 'У этого шага нет уточнения. Обновите приложение.');
 
   // Повтор того же нажатия: готовый ответ — сразу; первый запрос ещё идёт — ждём его, ИИ второй раз не зовём
   const waitFirst = async (): Promise<Response> => {
@@ -138,10 +143,18 @@ export async function postAsk(sql: postgres.Sql, v0: Viewer, body: Obj, lang: La
     // «Не знаю», «подскажите», «что вы имеете в виду» — не ответ (решение Светы 04.12): без ИИ и лимитов, в тетрадь
     // не пишем, уточнение не тратим. Подсказка и тот же вопрос — или прошлое уточнение Тьютора, если оно было.
     if (isHelpRequest(answer)) {
-      const asked = round > 0 ? (await lastClarify(sql, userId, row.id, st.id))?.asked : undefined;
-      const message = askHelp(st, lang, asked);
+      const asked = round > 0 && !followup ? (await lastClarify(sql, userId, row.id, st.id))?.asked : undefined;
+      const message = askHelp(st, lang, asked, followup);
       await log({ ...base, question: answer, answer: message, replyKind: 'explain', status: 'ok' });
       return json(200, { verdict: 'help', message, clarify_left: left(round), source: 'help' } satisfies Out);
+    }
+
+    // Ответ на уточнение автора — без ИИ и лимитов: дословно в ту же строку тетради, через перевод строки
+    if (followup) {
+      const text = await followupText(sql, userId, row.id, st, answer, requestId);
+      const saved = await saveAttempt(sql, { userId, row, step: st, stored: { text }, correct: true, hints: 0, requestId, language: lang });
+      await log({ ...base, question: answer, answer: null, replyKind: 'confirm', status: 'ok' });
+      return json(200, { verdict: 'accept', message: '', text, attempt_id: saved.attemptId, progress: saved.progress, clarify_left: 0, source: 'followup' } satisfies Out);
     }
 
     // Сохранить как есть — общий исход для лимита, сбоя ИИ и третьей попытки (личных данных в ответе здесь уже нет)
@@ -155,12 +168,14 @@ export async function postAsk(sql: postgres.Sql, v0: Viewer, body: Obj, lang: La
     const limit = await hitLimits(userId, TUTOR_LIMITS);
     if (!limit.ok) return keep(askFallback(st, lang), 'limit', undefined, null, '[лимит] ask');
 
+    // У шага с уточнением автора уточнение одно, заготовленное: ИИ сам не уточняет (как на последней попытке)
+    const aiRound = followupOf(st) ? ASK_MAX_CLARIFY : round;
     const messages = buildAskMessages({
       lang,
       course: subjectTitle(row, lang),
       step: st,
       answer: r.text,
-      round,
+      round: aiRound,
       confirmed: await confirmedAnswers(sql, userId, row, steps, st.id, dict),
       prev: await lastClarify(sql, userId, row.id, st.id),
     });
@@ -172,7 +187,7 @@ export async function postAsk(sql: postgres.Sql, v0: Viewer, body: Obj, lang: La
       if (i > 0 && Date.now() - started >= RETRY_BEFORE_MS) break;
       try {
         ai = await chat(i === 0 ? messages : [...messages, { role: 'user', content: NUDGE }], { timeoutMs: AI_TIMEOUT_MS, maxTokens: ASK_MAX_TOKENS, temperature: ASK_TEMPERATURE });
-        parsed = parseAskReply(ai.text, r.text, round);
+        parsed = parseAskReply(ai.text, r.text, aiRound);
         if (!parsed) raws.push(rawForTeacher(ai) ?? '');
       } catch (e) {
         if (!(e instanceof AiUnavailable)) throw e;
@@ -182,8 +197,8 @@ export async function postAsk(sql: postgres.Sql, v0: Viewer, body: Obj, lang: La
     }
     if (!parsed) return keep(askFallback(st, lang), ai ? 'fallback' : 'error', ai, raws.length ? raws.join('\n⟂ ') : rawForTeacher(ai));
 
-    // Ответ ИИ — тоже через фильтр: личные данные в реплике или формулировке — не показываем
-    const shown = redactPii(parsed.message + ('text' in parsed ? '\n' + parsed.text : ''), dict);
+    // Реплика ИИ — тоже через фильтр: личные данные в ней — не показываем
+    const shown = redactPii(parsed.message, dict);
     if (shown.block.length || shown.replaced.length) return keep(askFallback(st, lang), 'fallback', ai, parsed.message);
 
     if (parsed.verdict === 'clarify') {
@@ -197,8 +212,8 @@ export async function postAsk(sql: postgres.Sql, v0: Viewer, body: Obj, lang: La
       await log({ ...base, question: answer, answer: message, replyKind: crisis ? 'crisis' : 'redirect', status: 'ok', ai });
       return json(200, { verdict: 'say', ...(crisis ? { kind: 'crisis' as const } : {}), message, clarify_left: left(round), source: 'ai' } satisfies Out);
     }
-    // accept / fallback: в тетрадь — формулировка ИИ (accept) или слова участника
-    const text = parsed.verdict === 'accept' ? parsed.text : answer;
+    // accept / fallback: в тетрадь — слова участника дословно, не пересказ ИИ (замечание Эльвиры 05.12, п. 11)
+    const text = answer;
     const saved = await saveAttempt(sql, { userId, row, step: st, stored: { text }, correct: true, hints: 0, requestId, language: lang });
     await log({ ...base, question: answer, answer: parsed.message, replyKind: 'confirm', status: parsed.verdict === 'accept' ? 'ok' : 'fallback', ai });
     return json(200, { verdict: parsed.verdict, message: parsed.message, text, attempt_id: saved.attemptId, progress: saved.progress, clarify_left: 0, source: 'ai' } satisfies Out);

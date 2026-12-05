@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { askFallback, askHelp, askStepErrors, isHelpRequest, buildAskMessages, parseAskReply, ASK_MAX_CLARIFY } from '../api/_lib/ask';
+import { askFallback, askHelp, askRules, askStepErrors, followupOf, followupPending, isHelpRequest, buildAskMessages, parseAskReply, ASK_MAX_CLARIFY } from '../api/_lib/ask';
 import { checkAnswer, type Step } from '../api/_lib/lessons';
 
 const step: Step = {
@@ -11,9 +11,12 @@ const step: Step = {
 };
 const j = (o: object) => JSON.stringify(o);
 
-test('accept: реплика и формулировка словами участника', () => {
+test('accept: реплика ИИ; пересказ ИИ (text) в тетрадь не идёт — там слова участника (замечание Эльвиры, п. 11)', () => {
   const r = parseAskReply(j({ verdict: 'accept', message: 'Понял: тема про первые продажи.', text: 'Нравится видеть первые заявки', flags: [] }), 'Мне нравится видеть первые заявки у людей', 0);
-  assert.deepEqual(r, { verdict: 'accept', message: 'Понял: тема про первые продажи.', text: 'Нравится видеть первые заявки' });
+  assert.deepEqual(r, { verdict: 'accept', message: 'Понял: тема про первые продажи.' });
+  // и в правилах ИИ больше не просим пересказ
+  assert.match(askRules('Курс', 'ru'), /text null: в тетрадь записываются его слова как есть/);
+  assert.ok(!askRules('Курс', 'ru').includes('его ответ его же словами, коротко'));
 });
 
 test('clarify: на попытках 0 и 1 — уточнение, на попытке 2 — сохранить как есть', () => {
@@ -21,13 +24,11 @@ test('clarify: на попытках 0 и 1 — уточнение, на поп�
   assert.equal(parseAskReply(raw, 'не знаю', 0)?.verdict, 'clarify');
   assert.equal(parseAskReply(raw, 'не знаю', 1)?.verdict, 'clarify');
   const last = parseAskReply(raw, 'не знаю', ASK_MAX_CLARIFY);
-  assert.deepEqual(last, { verdict: 'fallback', message: 'Что именно вам в ней нравится?', text: 'не знаю' });
+  assert.deepEqual(last, { verdict: 'fallback', message: 'Что именно вам в ней нравится?' });
 });
 
-test('формулировка длиннее ответа — ИИ что-то добавил: в тетрадь слова участника', () => {
-  const r = parseAskReply(j({ verdict: 'accept', message: 'Записал.', text: 'Автоворонки, потому что это мой главный навык, проверенный на десятках клиентов и приносящий доход' }), 'автоворонки', 0);
-  assert.equal(r?.verdict, 'accept');
-  assert.equal((r as { text: string }).text, 'автоворонки');
+test('стоп-слово в пересказе ИИ (text) — ответ ИИ не принимаем, хотя text в тетрадь и не идёт', () => {
+  assert.equal(parseAskReply(j({ verdict: 'accept', message: 'Записал.', text: 'Автоворонки, гарантирую доход' }), 'автоворонки', 0), null);
 });
 
 test('support — реплика с участием, без шага; off-topic — say', () => {
@@ -112,6 +113,39 @@ test('lessons:check: open без эталона и не самостоятель
   assert.ok(askStepErrors({ answer_type: 'open', ask: { card: '' } }, 's').some((e) => e.includes('ask.card')));
   assert.ok(askStepErrors({ answer_type: 'open', ask: { card: 'x'.repeat(2501) } }, 's').some((e) => e.includes('ask.card')));
   assert.ok(askStepErrors({ answer_type: 'open', ask: { hint: 'x' } }, 's').some((e) => e.includes('ask.hint')));
+});
+
+test('уточнение автора (followup): текст и подсказка; подсказка на «не знаю» — его подсказка и само уточнение', () => {
+  const fu = { ...step, followup: { text: 'А почему именно она?\n\nНапример: «Много историй клиентов».', help: 'Назовите одну-две причины.' } };
+  assert.deepEqual(followupOf(fu), { text: 'А почему именно она?\n\nНапример: «Много историй клиентов».', help: 'Назовите одну-две причины.' });
+  assert.equal(followupOf(step), null);
+  assert.equal(followupOf({ ...step, followup: { text: '  ' } }), null);
+  assert.equal(askHelp(fu, 'ru', undefined, true), 'Назовите одну-две причины.\n\nА почему именно она?\n\nНапример: «Много историй клиентов».');
+  assert.match(askHelp({ ...fu, followup: { text: 'Почему?' } }, 'ru', undefined, true), /^Здесь нет неверных ответов.*\n\nПочему\?$/s);
+  assert.equal(askHelp(fu, 'ru'), 'Здесь нет неверных ответов. Напишите, как думаете, своими словами.\n\nА почему именно она?', 'на вопросе шага — как раньше');
+  // ждёт ответа на уточнение: строка есть, второй строки нет
+  assert.equal(followupPending('Чат-боты, 34 из 40'), true);
+  assert.equal(followupPending('Чат-боты, 34 из 40\nМного клиентов'), false);
+  assert.equal(followupPending(''), false);
+  assert.equal(followupPending({ topic: 'x' }), false);
+});
+
+test('lessons:check: intro, followup, scores — только у open; scores.from — шаг score выше', () => {
+  const earlier = [{ id: 'tp', answer_type: 'topics' }, { id: 'sc', answer_type: 'score' }];
+  const ok = { answer_type: 'open', intro: 'Последний шаг урока: 3 коротких вопроса.', followup: { text: 'А почему именно она?', help: 'Назовите причину.' }, scores: { from: 'sc' } };
+  assert.deepEqual(askStepErrors(ok, 's', earlier), []);
+  assert.deepEqual(askStepErrors({ answer_type: 'open', followup: { text: 'Почему?' } }, 's'), []);
+  const errs = (o: object) => askStepErrors({ answer_type: 'open', ...o }, 's', earlier).join(' | ');
+  assert.match(errs({ intro: '' }), /intro/);
+  assert.match(errs({ intro: 'x'.repeat(801) }), /intro/);
+  assert.match(errs({ followup: 'Почему?' }), /followup: \{ text \}/);
+  assert.match(errs({ followup: { text: 'x'.repeat(401) } }), /followup/);
+  assert.match(errs({ followup: { text: 'Почему?', hint: 'x' } }), /followup\.hint: неизвестное поле/);
+  assert.match(errs({ followup: { text: 'Почему?', help: '' } }), /followup\.help/);
+  assert.match(errs({ scores: { from: 'tp' } }), /не шаг score/);
+  assert.match(errs({ scores: { from: 'zz' } }), /должен быть выше/);
+  assert.match(errs({ scores: 'sc' }), /scores: \{ from/);
+  for (const k of ['intro', 'followup', 'scores']) assert.match(askStepErrors({ answer_type: 'choice', [k]: 'x' }, 's').join(), new RegExp(`${k}: только у шага с answer_type open`));
 });
 
 test('POST /api/answer на шаге open (без ИИ): любой непустой ответ засчитан, хранится текст; пустой — 400', () => {

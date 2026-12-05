@@ -10,11 +10,40 @@ const js = readFileSync(resolve(__dirname, '..', '..', 'app', 'learn.js'), 'utf8
 test('шаг open: запрос ask с request_id, 409 и обрыв — тем же request_id; без тьютора — обычный ответ', () => {
   assert.match(js, /mode:'ask',request_id:rid,answer:text/);
   assert.match(js, /const wait=r&&r\.status===409&&r\.j&&r\.j\.error==='in_progress';if\(!wait&&r\)break;/);
-  assert.match(js, /answer:text,lang\}\)\},55000\)/); // клиент ждёт дольше, чем сервер ждёт первый запрос (~40 с)
-  assert.match(js, /const L=S\.lesson,rid=uuid\(\);/); // один request_id на нажатие
+  assert.match(js, /answer:text,lang,\.\.\.more\}\)\},55000\)/); // клиент ждёт дольше, чем сервер ждёт первый запрос (~40 с)
+  assert.match(js, /const L=S\.lesson,rid=uuid\(\),/); // один request_id на нажатие
   // тьютор выключили посреди урока — тот же ответ обычным путём
   assert.match(js, /r\.j\.error==='tutor_off'\|\|r\.j\.error==='no_consent'\)\)\{S\.tutorOn=false;if\(r\.j\.error==='no_consent'\)S\.canSave=false;ai=false;r=null\}/);
-  assert.match(js, /api\('\/api\/answer',\{method:'POST',body:JSON\.stringify\(\{lesson_id:L\.id,step_id:s\.id,request_id:rid,hints_used:S\.hints\[s\.id\]\|\|0,lang,answer:text\}\)\}\)/);
+  assert.match(js, /api\('\/api\/answer',\{method:'POST',body:JSON\.stringify\(\{lesson_id:L\.id,step_id:s\.id,request_id:rid,hints_used:S\.hints\[s\.id\]\|\|0,lang,answer:text,\.\.\.more\}\)\}\)/);
+});
+
+test('задание как разговор: вступление, «Ваши баллы», уточнение автора без ИИ, «Записано» — после ответа на уточнение', () => {
+  // вступление перед вопросом и «Ваши баллы» в реплике вопроса (scores.from → тетрадь шага score, по сумме)
+  assert.match(js, /s\.answer_type==='open'\?askIntro\(s\)\+tSay\('listen',marked\.html\+askScores\(s\)\)\+askHtml\(s\)/);
+  assert.match(js, /function askScores\(s\)\{const src=s\.scores&&S\.lesson\.steps\.find\(x=>x\.id===s\.scores\.from\)/);
+  assert.match(js, /\$\{esc\(r\.topic\)\}: \$\{T\.podPts\(r\.sum,nb\.max\)\}/); // тема участника — через esc
+  assert.match(js, /<div class="lv-msg ai"><b>\$\{tName\(\)\}<\/b>\$\{esc\(s\.intro\)\}<\/div>/);
+  // ответ на вопрос записан → сразу уточнение (поза «уточняет»); ответ на уточнение — с followup:true, тем же путём (ask или answer)
+  assert.match(js, /if\(f&&!fu\)\{askSaved\(s,text,progress,''\);a\.msgs\.push\(\{who:'ai',text:f\.text,pose:'clarify'\}\)/);
+  assert.match(js, /fu=fuPend\(s\),t0=Date\.now\(\),more=fu\?\{followup:true\}:\{\}/);
+  // ждём ответ на уточнение: строка тетради без перевода строки; «Записано» и «Дальше» — только после него
+  assert.match(js, /const fuPend=s=>\{const v=S\.notebook\[s\.id\];return !!fuOf\(s\)&&S\.solved\.has\(s\.id\)&&typeof v==='string'&&!!v\.trim\(\)&&!v\.includes\('\\n'\)&&!askOf\(s\)\.edit\}/);
+  assert.match(js, /const note=solved&&saved&&!a\.edit&&!pend\?/);
+  assert.match(js, /const form=!solved\|\|a\.edit\|\|!saved\|\|pend\?/);
+  assert.match(js, /selOf\(s\)\.edit\?'':fuPend\(s\)\?fuActs\(s\):/);
+  // вернулись к уроку посреди разговора — ответ и уточнение снова на экране
+  assert.match(js, /if\(pend&&!a\.msgs\.length\)a\.msgs\.push\(\{who:'me',text:saved\},\{who:'ai',text:fuOf\(s\)\.text,pose:'clarify'\}\)/);
+  // «Изменить ответ»: первая строка — в поле, ответ на уточнение ждёт в поле уточнения
+  assert.match(js, /k=fuOf\(s\)\?v\.indexOf\('\\n'\):-1;x\.edit=true;x\.draft=k<0\?v:v\.slice\(0,k\);x\.fuDraft=k<0\?'':v\.slice\(k\+1\)/);
+  // подсказка к уточнению — реплика Тьютора с позой «подсказка»; «не знаю» без ИИ — тоже подсказка, ответ не записан
+  assert.match(js, /a\.msgs\.push\(\{who:'ai',text:f\.help,pose:'hint'\}\)/);
+  assert.match(js, /else if\(r\.j\.help\)\{a\.msgs\.push\(\{who:'ai',text:r\.j\.feedback\|\|'',pose:'hint'\}\)/);
+  // «печатает»: три точки у эксперта, без анимации по настройке; в колледже — как раньше «Тьютор думает…»
+  assert.match(js, /const typingHtml=\(\)=>S\.game\?`<div class="lv-msg ai lv-typing" role="status" aria-label="\$\{T\.askTyping\}">/);
+  assert.match(js, /:`<div class="lv-msg note">\$\{T\.thinking\}<\/div>`;/);
+  assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-typing i\{animation:none\}\}/);
+  assert.match(js, /html\[data-theme=dark\] \.lv-typing i\{/);
+  for (const k of ['askScores', 'askTyping']) assert.equal((js.match(new RegExp(`[\\s,{]${k}:`, 'g')) ?? []).length, 2, k);
 });
 
 test('личные данные: ответ убираем из переписки и возвращаем в поле; не записано — тоже в поле', () => {

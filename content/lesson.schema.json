@@ -157,6 +157,31 @@
               "fallback": { "type": "string", "maxLength": 300, "description": "Что скажет Тьютор, если ИИ не ответил: ответ сохраняется как есть" }
             }
           },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800,
+            "description": "Только у answer_type open: вступление Тьютора перед вопросом шага (например, у первого вопроса задания: зачем вопросы и что будет с ответами)"
+          },
+          "followup": {
+            "type": "object",
+            "description": "Только у answer_type open: уточнение автора. После ответа Тьютор задаёт его без ИИ, ответ на него дописывается в ту же строку тетради через перевод строки. У такого шага ИИ сам не уточняет (docs/ai-ask.md)",
+            "additionalProperties": false,
+            "required": ["text"],
+            "properties": {
+              "text": { "type": "string", "minLength": 1, "maxLength": 400, "description": "Что спрашивает Тьютор, можно с примером ответа" },
+              "help": { "type": "string", "minLength": 1, "maxLength": 300, "description": "Подсказка к уточнению: по кнопке «Подсказка» и на «не знаю»" }
+            }
+          },
+          "scores": {
+            "type": "object",
+            "description": "Только у answer_type open: «Ваши баллы» под вопросом шага — темы шага score from по сумме баллов",
+            "additionalProperties": false,
+            "required": ["from"],
+            "properties": {
+              "from": { "type": "string", "description": "id шага score выше в уроке" }
+            }
+          },
           "video": {
             "type": "object",
             "description": "Только у answer_type video (#110): видео лежит там, где его хранят (YouTube, Google Диск, Kinescope, Vimeo, Аксель), здесь — ссылка. Узнали площадку — плеер в уроке, иначе кнопка «Смотреть видео ↗». Ответа нет: ученик отмечает «посмотрел»; hints — пустой массив",
