@@ -8,7 +8,7 @@
 import { db } from '../db';
 import { groupSubjects } from '../groupSubjects';
 import { json } from '../http';
-import { stepsOf } from '../lessons';
+import { levelsOf, medalOf, starsOf, stepsOf, type Medal, type StepStars } from '../lessons';
 import { consentVersion, profileStatus, todayInKazakhstan } from '../profile';
 import { requireIdentity } from '../session';
 import { requireGroup, requireStaff, staffGroups } from '../staff';
@@ -76,10 +76,45 @@ export async function getCuratorProgress(req: Request): Promise<Response> {
       left join progress p on p.user_id = a.user_id and p.lesson_id = a.lesson_id
      group by a.user_id, a.lesson_id, p.completed_steps, p.current_step, p.completed_at`;
 
+  // A16: по шагу — решён ли, первая попытка, подсказки → звёзды и медаль (карта урока в кабинете).
+  // Только факты прохождения, ответов участников здесь нет.
+  const stepStats = await sql<{ user_id: string; lesson_id: string; step_id: string; solved: boolean; first_correct: boolean | null; hints: number }[]>`
+    select a.user_id, a.lesson_id, a.step_id, coalesce(bool_or(a.is_correct), false) as solved,
+           (array_agg(a.is_correct order by a.created_at))[1] as first_correct, max(a.hints_used)::int as hints
+      from attempts a
+      join group_members m on m.user_id = a.user_id and m.group_id = ${groupId} and m.role = 'student'
+     group by a.user_id, a.lesson_id, a.step_id`;
+  // Один проход: попытки по «участник|урок» → шаг; шаги урока — один раз на урок
+  const byId = new Map(lessons.map((l) => [l.id, { steps: stepsOf(l.content) }]));
+  const statsOf = new Map<string, Map<string, (typeof stepStats)[number]>>();
+  for (const r of stepStats) {
+    const k = `${r.user_id}|${r.lesson_id}`;
+    if (!statsOf.has(k)) statsOf.set(k, new Map());
+    statsOf.get(k)!.set(r.step_id, r);
+  }
+  const mapOf = (userId: string, lessonId: string, completedAt: Date | null): { stars: Record<string, StepStars>; medal: Medal } | null => {
+    const l = byId.get(lessonId);
+    if (!l) return null; // попытки по прежней версии урока — шаги могли смениться, карту не рисуем
+    const steps = l.steps;
+    const rs = [...(statsOf.get(`${userId}|${lessonId}`)?.values() ?? [])];
+    const at = (id: string) => statsOf.get(`${userId}|${lessonId}`)?.get(id);
+    const indep = steps.find((s) => s.independent);
+    const hints = rs.reduce((n, r) => n + (r.hints || 0), 0);
+    return {
+      stars: Object.fromEntries(steps.map((s) => { const r = at(s.id); return [s.id, r ? starsOf({ solved: r.solved, firstCorrect: r.first_correct, hints: r.hints || 0 }) : 0]; })),
+      medal: medalOf({
+        completed: Boolean(completedAt),
+        allFirstTry: steps.every((s) => at(s.id)?.first_correct === true),
+        hints,
+        independentFirstTry: indep ? Boolean(at(indep.id)?.first_correct) : null,
+      }),
+    };
+  };
+
   const today = todayInKazakhstan();
   return json(200, {
     group_id: groupId,
-    lessons: lessons.map((l) => ({ id: l.id, subject: l.subject, slug: l.slug, title: l.title, steps_total: stepsOf(l.content).length })),
+    lessons: lessons.map((l) => ({ id: l.id, subject: l.subject, slug: l.slug, title: l.title, steps_total: stepsOf(l.content).length, levels: levelsOf(stepsOf(l.content)) })),
     students: students.map((s) => ({
       id: s.id,
       full_name: s.full_name,
@@ -103,6 +138,7 @@ export async function getCuratorProgress(req: Request): Promise<Response> {
               attempts: r.attempts,
               hints_used: r.hints_used,
               independent: { solved: Boolean(r.ind_solved), first_try: r.ind_first === null ? null : Boolean(r.ind_first) },
+              ...(mapOf(s.id, r.lesson_id, r.completed_at) ?? {}),
             },
           ]),
       ),

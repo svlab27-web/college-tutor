@@ -382,6 +382,29 @@ export interface LessonProgress {
 // 1 — пройден не с первой попытки; 0 — ещё не пройден.
 export type StepStars = 0 | 1 | 2 | 3;
 
+// ── A16: уровни карты урока для кабинета — та же группировка, что levels() в app/learn.js ──
+// Подряд идущие шаги «Лука» — один уровень; остальные шаги — уровень на шаг. kind — для блока «Материалы урока».
+export type LevelKind = 'video' | 'luk' | 'independent' | 'task';
+export interface Level {
+  title: string | null; // у «Лука» null: кабинет пишет «Лук: N вопросов»
+  kind: LevelKind;
+  steps: string[];
+}
+export function levelsOf(steps: Step[]): Level[] {
+  const out: Level[] = [];
+  for (const s of steps) {
+    const prev = out[out.length - 1];
+    if (s.game === 'luk' && prev?.kind === 'luk') prev.steps.push(s.id);
+    else
+      out.push({
+        title: s.game === 'luk' ? null : typeof s.title === 'string' ? s.title : null,
+        kind: s.game === 'luk' ? 'luk' : s.answer_type === 'video' ? 'video' : s.independent ? 'independent' : 'task',
+        steps: [s.id],
+      });
+  }
+  return out;
+}
+
 export function starsOf(f: { solved: boolean; firstCorrect: boolean | null; hints: number }): StepStars {
   if (!f.solved) return 0;
   if (f.firstCorrect !== true) return 1;
