@@ -88,8 +88,8 @@
     const put=()=>{
       const t=GATE[lang==='kk'?'kk':'ru'];
       const el=document.createElement('div');el.id='ed-gate';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
-      el.style.cssText='position:fixed;inset:0;z-index:55;background:var(--bg,#f5f6f1);color:var(--ink,#182c29);display:grid;place-items:center;padding:24px;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:center';
-      el.innerHTML='<div style="max-width:380px"><div aria-hidden="true" style="width:52px;height:52px;border-radius:16px;background:#21614c;color:#e0ef94;display:grid;place-items:center;font-size:28px;margin:0 auto 14px">↗</div><h1 style="font-size:22px;margin:0 0 10px"></h1><p style="margin:0"></p></div>';
+      el.style.cssText='position:fixed;inset:0;z-index:55;background:var(--bg,#f5f6f1);color:var(--ink,#182c29);display:grid;place-items:center;padding:24px;font:15px/1.55 var(--brand-b,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);text-align:center';
+      el.innerHTML='<div style="max-width:380px"><div aria-hidden="true" style="width:52px;height:52px;border-radius:16px;background:#14213D;color:#E3C77E;display:grid;place-items:center;font-size:28px;margin:0 auto 14px">↗</div><h1 style="font-size:22px;margin:0 0 10px"></h1><p style="margin:0"></p></div>';
       el.querySelector('h1').textContent=Ed.school;el.querySelector('p').textContent=note||t[kind]||t.link;
       document.body.appendChild(el);
     };
@@ -112,7 +112,7 @@
       const C=Ed.TERMS&&Ed.TERMS.consent?Ed.TERMS.consent(Ed.school).ru:null,paras=C&&Array.isArray(C.adultText)?C.adultText:[];
       const max=new Date().toISOString().slice(0,10);
       g.style.placeItems='start center';g.style.overflow='auto';g.style.textAlign='left';
-      const fs='display:block;width:100%;box-sizing:border-box;border:1.5px solid #c9cfc4;border-radius:12px;padding:11px 12px;font-size:16px;font-family:inherit;background:#fff;color:inherit;margin-top:6px';
+      const fs='display:block;width:100%;box-sizing:border-box;border:1.5px solid #D9D1BF;border-radius:12px;padding:11px 12px;font-size:16px;font-family:inherit;background:#fff;color:inherit;margin-top:6px';
       g.innerHTML=`<form id="jf" novalidate style="max-width:420px;width:100%;margin:8px auto 24px">
         <h1 style="font-size:22px;margin:0 0 8px;text-align:center"></h1>
         <p style="margin:0 0 14px">${esc(JF.lead(title))}</p>
@@ -122,7 +122,7 @@
         ${paras.length?`<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">${JF.read}</summary><div style="font-size:13px;line-height:1.5;margin-top:6px">${paras.map(p=>`<p style="margin:0 0 8px">${esc(p)}</p>`).join('')}</div></details>`:''}
         <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer"><input id="jf-ok" type="checkbox" style="width:20px;height:20px;margin:2px 0 0;flex:0 0 auto"><span>${JF.agree}</span></label>
         <div id="jf-err" role="alert" style="color:#b3261e;font-weight:600;margin-top:10px;min-height:1em"></div>
-        <button id="jf-go" type="submit" style="display:block;width:100%;margin-top:8px;border:0;border-radius:14px;padding:14px;font-weight:700;font-size:16px;font-family:inherit;background:#21614c;color:#fff;cursor:pointer">${JF.go}</button></form>`;
+        <button id="jf-go" type="submit" style="display:block;width:100%;margin-top:8px;border:0;border-radius:14px;padding:14px;font-weight:700;font-size:16px;font-family:inherit;background:#14213D;color:#fff;cursor:pointer">${JF.go}</button></form>`;
       g.querySelector('h1').textContent=Ed.school||'';
       const f=g.querySelector('#jf'),err=g.querySelector('#jf-err'),go=g.querySelector('#jf-go');
       f.addEventListener('submit',e=>{e.preventDefault();err.textContent='';
@@ -153,17 +153,27 @@
       ru:{brand:s,week:n=>`Модуль ${n}`,code:'Напишите код сами',
         someFail:(a,b)=>`Пройдено ${a} из ${b}. Посмотрите, где не совпало.`,
         firstTry:'Самостоятельная задача решена с первой попытки 🎯',
-        notFirst:'Самостоятельная задача решена — не с первой попытки. Хорошо, что вы дошли до конца.',
-        demoGuest:'Демо — прогресс не сохраняется. Чтобы сохранять, откройте ссылку на курс от автора.',
-        demoParent:'Демо — прогресс не сохраняется, пока автор курса не отметит согласие родителя.',
-        empty:'Уроков пока нет — автор курса ещё не опубликовал их.',
+        notFirst:'Самостоятельная задача решена, хоть и не с первой попытки. Хорошо, что вы дошли до конца.',
+        demoGuest:'Демо: прогресс не сохраняется. Чтобы он сохранялся, откройте курс по ссылке от автора курса.',
+        demoParent:'Демо: прогресс не сохраняется, пока автор курса не отметит согласие родителя.',
+        demoConsent:'Демо: прогресс не сохраняется, пока вы не дадите согласие на обработку данных.',
+        offline:'Нет связи с сервером, поэтому прогресс не сохраняется. Проверьте интернет.',
+        empty:'Уроков пока нет: автор курса ещё не опубликовал их.',
         helpTitle:'Напишите автору курса, что непонятно',helpPh:'Например: не понимаю третий шаг урока',
-        helpSent:'Отправлено — автор курса увидит ваше сообщение.',helpDemo:'Написать автору курса можно после входа по ссылке на курс и согласия.',
+        helpSent:'Отправлено. Автор курса увидит ваше сообщение.',helpDemo:'Написать автору курса можно после входа по ссылке на курс и согласия.',
         labNote:'Сравните с правилом из условия: на каком значении программа ошибается?',
         streakStart:'🔥 Начните серию сегодня',streakToday:'сегодня вы уже занимались ✓',streakKeep:'позанимайтесь сегодня, чтобы не прервать серию',
-        nameSent:'Отправлено — автор курса исправит.',
+        nameSent:'Отправлено. Автор курса исправит.',
         // золота, серебра и бронзы у эксперта нет: одна медаль урока из файла урока (learn.js, lMedal)
-        tutorPh:'Пишите только вопрос по уроку — без имён и личного',tutorFail:'Тьютор не ответил. Проверьте интернет и спросите ещё раз.'},
+        // 05.12 вычитка надписей (корректор + Света): без длинных тире, «Тир», без «Подсказка 1 из 1»
+        vDone:'Видео просмотрено, дальше',indep:'Самостоятельно, без подсказок',saved:'Прогресс сохранён',
+        hint:(a,b)=>b>1?`Подсказка ${a} из ${b}`:'Подсказка',
+        lukHitLate:'Есть попадание!',
+        lukHow:'Нажмите на мишень с верным ответом. Звёзды уровня даются за попадания с первого выстрела. Если промахнётесь, появится подсказка и можно выстрелить ещё раз.',
+        // попадание со 2-го выстрела или с подсказкой (1–2 звезды); пояснение «почему верно» идёт ниже
+        ask:'💬 Спросить Тьютора',reply:'Ответить Тьютору',demoMedal:'В демо медаль урока не сохраняется.',
+        starsHow:'Звёзды уровня: чем больше верных ответов с первой попытки и без подсказок, тем больше звёзд.',
+        tutorPh:'Ваш вопрос по уроку, без имён и личных данных',tutorFail:'Тьютор не ответил. Проверьте интернет и спросите ещё раз.'},
       kk:{brand:s,week:n=>`${n}-модуль`,code:'Кодты өзіңіз жазыңыз',
         someFail:(a,b)=>`Өтті: ${a}/${b}. Қай жерде сәйкес келмегенін қараңыз.`,
         firstTry:'Өз бетінше есепті бірінші әрекеттен шештіңіз 🎯',
@@ -176,6 +186,15 @@
         labNote:'Шарттағы ережемен салыстырыңыз: бағдарлама қай мәнде қателеседі?',labYour:'өзіңіздің',
         streakStart:'🔥 Серияны бүгін бастаңыз',streakToday:'бүгін оқыдыңыз ✓',streakKeep:'серия үзілмеуі үшін бүгін оқыңыз',
         nameSent:'Жіберілді — курс авторы түзетеді.',
+        // пара к ru (у эксперта казахский скрыт, ключи ru = kk): тексты базового kk
+        vDone:'Бейне қаралды, әрі қарай',indep:'Өз бетінше, кеңессіз',saved:'Сақталды',
+        hint:(a,b)=>b>1?`Кеңес ${a}/${b}`:'Кеңес',
+        lukHitLate:'Дәл тиді!',
+        lukHow:'Дұрыс жауабы бар нысананы басыңыз. Деңгей жұлдыздары бірінші атыстан дәл тигендер бойынша есептеледі. Тимесе, кеңес шығады, қайта атыңыз.',
+        demoConsent:'Демо: деректерді өңдеуге келісім бермейінше прогресс сақталмайды.',
+        offline:'Сервермен байланыс жоқ, сондықтан прогресс сақталмайды. Интернетті тексеріңіз.',
+        ask:'💬 Тьютордан сұрау',reply:'Тьюторға жауап беру',demoMedal:'Демода сабақ медалі сақталмайды.',
+        starsHow:'Деңгей жұлдыздары: бірінші әрекеттен кеңессіз дұрыс жауап неғұрлым көп болса, жұлдыз да соғұрлым көп.',
         tutorPh:'Тек сабақ бойынша сұрақ жазыңыз — есімсіз және жеке мәліметсіз',tutorFail:'Тьютор жауап бермеді. Интернетті тексеріп, қайта сұраңыз.'}
     }),
     // app/session.js — итог входа по ссылке

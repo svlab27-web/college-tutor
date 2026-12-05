@@ -266,3 +266,24 @@ test('terms.js: заглушка с причиной — «срок ссылки
   Ed.apply('session', s, 'ru');
   assert.match(s.full, /^По этой ссылке уже вошло столько участников/);
 });
+
+// 05.12 вычитка надписей эксперта (корректор + Света): без длинных тире, без «Лук», без «Подсказка 1 из 1»
+test('expert: надписи урока на русском без длинного тире, тир называется «Тир», одна подсказка — просто «Подсказка»', () => {
+  const ru = loadEd().Ed.TERMS.learn('Школа').ru as Obj;
+  const show = (v: unknown) => (typeof v === 'function' ? (v as (...a: number[]) => unknown)(1, 2) : v);
+  for (const [k, v] of Object.entries(ru)) {
+    const s = show(v);
+    if (typeof s === 'string') assert.ok(!s.includes(' — '), `длинное тире в ${k}: ${s}`);
+  }
+  assert.equal(ru.hint(1, 1), 'Подсказка');
+  assert.equal(ru.hint(1, 2), 'Подсказка 1 из 2');
+  assert.match(app('learn.js'), /lukName:n=>`🎯 Тир: \$\{n\}/);
+  assert.match(app('teacher.js'), /luk:n=>`Тир: \$\{n\}/);
+  assert.doesNotMatch(app('terms.js'), /#21614c/i); // заглушка эксперта в фирменных цветах
+});
+
+test('финал: тему с пьедестала не повторяем, если участник уже написал её в задании (63712)', () => {
+  const js = app('learn.js');
+  assert.match(js, /const said=S\.lesson\.steps\.filter\(x=>x\.answer_type==='open'\)\.map\(x=>S\.notebook\[x\.id\]\)\.filter\(e=>typeof e==='string'\)\.map\(kOf\);/);
+  assert.match(js, /if\(e\.topic\.trim\(\)&&said\.some\(t=>t\.includes\(kOf\(e\.topic\)\)\)\)continue;/);
+});

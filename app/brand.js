@@ -42,6 +42,8 @@
     `${E} .lv-opt.bad,${E} .lv-num input.bad{border-color:#B3261E}`,
     `${E} .lv-lab{border-color:var(--line);background:#FFFDF8}${E} .lv-term{color:#1E2F55}${E} .lv-terms button{border-color:var(--line)}`,
     `${E} .lv-streak i{color:#14213D}`,
+    // Плашка «Вы вошли в поток» (session.js): цвет и шрифт вписаны в style элемента, поэтому !important
+    `${E} .join-notice{font-family:var(--brand-b)!important}${E} .join-notice.ok{background:#F6EFD9!important;color:#14213D!important}`,
     // Конфетти: четвёртый цвет (светло-зелёный) — светлое золото; цвет задан в style, поэтому !important
     `${E} .lv-conf:nth-child(4n){background:#E3C77E!important}`,
   ].join('\n');
