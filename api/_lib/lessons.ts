@@ -62,7 +62,8 @@ function variantOf(step: Step, index: number): Obj | null {
 // terms — термины с определениями педагога: студент видит их у «Что значит …?» (docs/ai-dialog.md, разд. 2а)
 const LESSON_FIELDS = ['subject', 'slug', 'title', 'skill', 'minutes', 'week', 'order', 'story', 'material', 'terms'] as const;
 // lab — лаборатория шага (content/lesson.schema.json): только входные значения и формула, ответов в ней нет
-const STEP_FIELDS = ['id', 'title', 'prompt', 'code', 'answer_type', 'options', 'hints', 'simple', 'independent', 'lab'] as const;
+// game: 'luk' — A14: шаг выбора показывается мишенями «Лука» (эксперт); подряд идущие — один уровень на карте
+const STEP_FIELDS = ['id', 'title', 'prompt', 'code', 'answer_type', 'options', 'hints', 'simple', 'independent', 'lab', 'game'] as const;
 const FREE_INPUT_FIELDS = ['prompt', 'answer_type', 'starter_code', 'tests', 'expected', 'label'] as const;
 
 function pick(source: Obj, fields: readonly string[]): Obj {
@@ -208,6 +209,8 @@ const TEXT = {
     correct: 'Верно!',
     wrong: 'Пока не так. Возьмите подсказку — готовый ответ не дадим.',
     wrongIndependent: 'Пока не так. Вернитесь к материалам урока и попробуйте ещё раз.',
+    // A14 «Лук»: подсказка уже на экране, кнопки «Подсказка» нет
+    wrongLuk: 'Мимо. Прочитайте подсказку и стреляйте ещё раз.',
     notNumber: 'Введите число — например, 1700.',
     notText: 'Введите ответ словом или фразой.',
     mixed: 'В ответе смешаны русские и латинские буквы — проверьте раскладку клавиатуры.',
@@ -218,6 +221,7 @@ const TEXT = {
     correct: 'Дұрыс!',
     wrong: 'Әзірге дұрыс емес. Кеңесті алыңыз — дайын жауап берілмейді.',
     wrongIndependent: 'Әзірге дұрыс емес. Сабақ материалын қайта қарап, тағы байқап көріңіз.',
+    wrongLuk: 'Тимеді. Кеңесті оқып, қайта атыңыз.',
     notNumber: 'Санды енгізіңіз — мысалы, 1700.',
     notText: 'Жауапты сөзбен немесе сөз тіркесімен енгізіңіз.',
     mixed: 'Жауапта орыс және латын әріптері араласып кеткен — пернетақта тілін тексеріңіз.',
@@ -281,7 +285,7 @@ function mistake(step: Step, key: string): string | undefined {
 export function checkAnswer(step: Step, variant: number, answer: unknown, lang: Lang): CheckResult {
   const t = TEXT[lang];
   const v = variantOf(step, variant);
-  const wrong = step.independent ? t.wrongIndependent : t.wrong;
+  const wrong = step.independent ? t.wrongIndependent : step.game === 'luk' ? t.wrongLuk : t.wrong;
   const np = (v && isObj(v.number_part) ? v.number_part : step.number_part) as Obj | undefined;
   const npExpected = isObj(np) ? numberExpected(np.expected) : null;
 
