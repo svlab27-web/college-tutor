@@ -966,12 +966,12 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Эксперт: одна медаль урока — название и значок из файла урока (lesson.medal), за пройденный урок; без поля — общий вариант
   const lMedal=l=>{const m=l&&l.medal;return m&&typeof m.icon==='string'&&m.icon&&typeof m.title==='string'&&m.title?{icon:m.icon,title:m.title,own:true}:{icon:'🏅',title:T.lmDone,own:false}};
   // «Ваш результат в тетради» на финале: по порядку шагов урока — тема с пьедестала и её баллы из оценки (сумма из максимума),
-  // ответы на личные вопросы (open): заголовок шага и ответ как есть (уточнение Тьютора — с новой строки). Тексты — из урока и тетради
+  // ответы на личные вопросы (open): подпись шага (result_label, иначе заголовок) и ответ как есть (уточнение Тьютора — с новой строки). Тексты — из урока и тетради
   function resultHtml(){const out=[];
     for(const x of S.lesson.steps){const e=S.notebook[x.id];if(!e)continue;
       if(x.answer_type==='podium'&&typeof e.topic==='string'){const r=rowsFor(x),w=r&&r.rows.find(z=>kOf(z.topic)===kOf(e.topic)),m=r&&(r.max||r.src.score.max*r.src.score.criteria.length);
         out.push(`<div class="lv-resi"><b>${T.resTopic}</b><p>${esc(e.topic)}${w&&m?`, ${T.resPts(w.sum,m)}`:''}</p></div>`)}
-      else if(x.answer_type==='open'&&typeof e==='string'&&e.trim())out.push(`<div class="lv-resi"><b>${esc(x.title)}</b><p>${esc(e)}</p></div>`)}
+      else if(x.answer_type==='open'&&typeof e==='string'&&e.trim())out.push(`<div class="lv-resi"><b>${esc(typeof x.result_label==='string'&&x.result_label.trim()?x.result_label:x.title)}</b><p>${esc(e)}</p></div>`)}
     return out.length?`<div class="lv-res"><div class="eyebrow">${T.resTitle}</div>${out.join('')}</div>`:''}
   // Эксперт: финал урока как в закрытой v2 — медаль урока с лучами и конфетти, «Поздравляю, {имя}!» (имя из Telegram),
   // звёзды урока, «Ваш результат в тетради». Золота, серебра и бронзы у эксперта нет

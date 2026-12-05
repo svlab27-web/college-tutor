@@ -300,6 +300,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
     errors.push(...askStepErrors(s, at)); // личный вопрос open (A10, docs/ai-ask.md); ask — только у него
     errors.push(...personalErrors(s, at, (steps as unknown[]).slice(0, i).filter(isObj))); // A15б: темы, оценка, пьедестал
     errors.push(...stageErrors(steps as unknown[], i, at));
+    errors.push(...resultLabelErrors(s, at));
     if (type === 'video') checkVideo(s, at, errors, srcs[i] >= 0);
     else if ('video' in s) errors.push(`${at}.video: только у шага с answer_type video`);
     if (type === 'code' && 'tests' in s) checkTests(s.tests, `${at}.tests`, errors);
@@ -480,6 +481,17 @@ function stageErrors(steps: unknown[], i: number, at: string): string[] {
   // подряд идущие выстрелы «Лука» — один уровень: этап не делит серию
   if (s.game === 'luk' && prev?.game === 'luk' && prev.stage !== s.stage) e.push(`${at}.stage: выстрелы одного «Лука» — в одном этапе`);
   return e;
+}
+
+// Подпись ответа в «Ваш результат в тетради» на финале урока (result_label, только эксперт, только open):
+// короткая, вместо заголовка шага. Текст — переводится, как title (в «скелет» перевода не входит).
+export const RESULT_LABEL_MAX = 60;
+function resultLabelErrors(s: Obj, at: string): string[] {
+  if (!('result_label' in s)) return [];
+  if (!isExpert()) return [`${at}.result_label: подпись в «Ваш результат в тетради» — только в режиме «эксперт»`];
+  if (s.answer_type !== 'open') return [`${at}.result_label: только у шага с answer_type open (личный вопрос)`];
+  if (!isStr(s.result_label) || Array.from(s.result_label as string).length > RESULT_LABEL_MAX) return [`${at}.result_label: непустая строка до ${RESULT_LABEL_MAX} знаков`];
+  return [];
 }
 
 // Медаль урока (medal, только эксперт): одна на урок, за пройденный урок — { title: название, icon: эмодзи }.

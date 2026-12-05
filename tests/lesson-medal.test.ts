@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { lessonMedal, publicLesson } from '../api/_lib/lessons';
+import { lessonMedal, publicLesson, publicStep, type Step } from '../api/_lib/lessons';
 import { structureDiff, structureOf, validateLesson, type Obj } from '../scripts/lessons';
 
 const APP = resolve(__dirname, '..', '..', 'app');
@@ -80,6 +80,30 @@ test('перевод: медаль та же и значок тот же, наз
   assert.deepEqual(structureDiff(structureOf(ru), structureOf(base)), ['medal']);
 });
 
+// Подпись ответа в «Ваш результат в тетради» (как в закрытой v2: «Что показала оценка», а не «Задание, вопрос 2 из 3»)
+const openStep = (extra: Obj = {}): Obj => ({ id: 'q1', title: 'Задание, вопрос 1 из 3', prompt: 'Ваш ответ?', answer_type: 'open', hints: [], ...extra });
+const labelErrs = (s: Obj) => validateLesson({ ...base, steps: [s] } as Obj).filter((e) => /result_label/.test(e));
+
+test('lessons:check: result_label — только у open и только у эксперта, строка до 60 знаков', () => {
+  asEdition('college', () => assert.match(labelErrs(openStep({ result_label: 'Подпись' })).join('\n'), /steps\[0\]\.result_label: .*только в режиме «эксперт»/));
+  asEdition('expert', () => {
+    assert.deepEqual(labelErrs(openStep({ result_label: 'Что показала оценка' })), []);
+    assert.deepEqual(labelErrs(openStep()), []); // необязательное
+    assert.match(labelErrs(openStep({ result_label: '' })).join('\n'), /непустая строка до 60 знаков/);
+    assert.match(labelErrs(openStep({ result_label: 'x'.repeat(61) })).join('\n'), /до 60 знаков/);
+    assert.match(labelErrs(openStep({ result_label: 7 })).join('\n'), /result_label/);
+    const choice = { id: 'c1', title: 'Выбор', prompt: '?', answer_type: 'choice', options: ['а', 'б'], expected: 0, hints: [], result_label: 'Подпись' };
+    assert.match(labelErrs(choice).join('\n'), /steps\[0\]\.result_label: только у шага с answer_type open/);
+  });
+});
+
+test('result_label: участнику приходит в шаге; в переводе переводится, как title', () => {
+  assert.equal(publicStep(openStep({ result_label: 'Что показала оценка' }) as Step, 0).result_label, 'Что показала оценка');
+  assert.equal('result_label' in publicStep(openStep() as Step, 0), false);
+  const ru = { ...base, steps: [openStep({ result_label: 'Что показала оценка' })] };
+  assert.deepEqual(structureDiff(structureOf(ru), structureOf({ ...ru, steps: [openStep({ result_label: 'Бағалау нені көрсетті' })] })), []);
+});
+
 test('сервер: медаль урока уходит участнику; без поля или с битым полем — нет (браузер покажет общий вариант)', () => {
   assert.deepEqual(lessonMedal({ medal }), medal);
   assert.equal(lessonMedal({}), null);
@@ -109,6 +133,8 @@ const steps = [
   { id: 'pod', title: 'Пьедестал', answer_type: 'podium', podium: { from: 'sc', questions: ['?'] } },
   { id: 'q1', title: 'Вопрос 1', answer_type: 'open' },
   { id: 'q2', title: 'Вопрос <2>', answer_type: 'open' },
+  { id: 'q4', title: 'Задание, вопрос 4', answer_type: 'open', result_label: 'Чем <займусь>' },
+  { id: 'q5', title: 'Задание, вопрос 5', answer_type: 'open', result_label: ' ' },
   { id: 'q3', title: 'Вопрос 3', answer_type: 'open' },
 ];
 const nb = {
@@ -135,6 +161,11 @@ test('«Ваш результат в тетради»: тема с пьедес�
   assert.match(sandbox({ steps }, { ...nb, pod: { topic: 'бета ' } }).resultHtml(), /<p>бета , 24 из 40 баллов<\/p>/);
   // перевод строки (уточнение Тьютора) остаётся в строке: блок с white-space:pre-wrap
   assert.match(h, /<b>Вопрос 1<\/b><p>Ответ первый\nУточнение: &lt;b&gt;потому что&lt;\/b&gt; &amp; так<\/p>/);
+  // подпись — result_label шага (экранирована), без неё или пустая — заголовок шага
+  const lb: string = sandbox({ steps }, { q4: 'В среду', q5: 'Пост' }).resultHtml();
+  assert.match(lb, /<b>Чем &lt;займусь&gt;<\/b><p>В среду<\/p>/);
+  assert.doesNotMatch(lb, /Задание, вопрос 4/);
+  assert.match(lb, /<b>Задание, вопрос 5<\/b><p>Пост<\/p>/);
   assert.doesNotMatch(h, /Вопрос &lt;2&gt;/); // без ответа — пункта нет
   assert.ok(h.indexOf('Ваша тема') < h.indexOf('Вопрос 1') && h.indexOf('Вопрос 1') < h.indexOf('Вопрос 3'));
   assert.doesNotMatch(h, /Мои темы|Оценка/); // темы и таблица — в тетради ниже, не здесь
