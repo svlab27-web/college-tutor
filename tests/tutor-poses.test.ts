@@ -127,14 +127,14 @@ test('финал колледжа: «До серебра» только если
 });
 
 // Замечания Эльвиры 05.12 (прошла урок участником): Тьютор на карте мелкий, «Лук» без тира, в чате непонятная голова
-test('карта: Тьютор у уровня крупнее (68×102 вместо 40×60) и не наезжает на соседние уровни', () => {
-  assert.match(js, /\.lv-hero\{position:absolute;top:calc\(50% - 51px\);width:68px;height:102px;/);
-  assert.match(js, /\.lv-map li:nth-child\(odd\) \.lv-hero\{right:-74px\}\.lv-map li:nth-child\(even\) \.lv-hero\{left:-74px\}/);
+test('карта: Тьютор у уровня крупнее (80×120; 05.12 Света: «мелкая фигурка теряется») и не наезжает на соседние уровни', () => {
+  assert.match(js, /\.lv-hero\{position:absolute;top:calc\(50% - 60px\);width:80px;height:120px;/);
+  assert.match(js, /\.lv-map li:nth-child\(odd\) \.lv-hero\{right:-84px\}\.lv-map li:nth-child\(even\) \.lv-hero\{left:-84px\}/);
   assert.match(js, /\.lv-map li\{position:relative;width:62%;margin:16px 0\}/); // фигура выше уровня: запас по вертикали
 });
 
 test('«Лук» как тир в закрытой v2: мишени покачиваются, кольцо вздрагивает, «+1 ⭐» всплывает, конфетти на итоге', () => {
-  assert.match(js, /\.lv-targets\{[^}]*background:linear-gradient\(/); // сцена: небо и трава
+  assert.match(js, /\.lv-targets\{[^}]*background:linear-gradient\(/); // сцена: небо и земля
   assert.match(js, /\.lv-target\{[^}]*animation:lvsway 4s ease-in-out infinite\}/);
   assert.match(js, /@keyframes lvsway\{50%\{transform:translateY\(-8px\)\}\}/);
   assert.match(js, /\.lv-target\.hit\.fly \.ring\{animation:lvhitr \.5s \.4s\}/);

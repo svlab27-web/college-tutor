@@ -185,7 +185,7 @@ document.getElementById('t-ava').textContent=nm.split(/\s|-/).filter(Boolean).ma
 if(!(window.Ed&&window.Ed.expert))document.title=(lang==='kk'?'Менің колледжім — оқытушы кабинеті':'Мой колледж — кабинет преподавателя');
 document.querySelectorAll('.lang-switch button').forEach(b=>{b.classList.toggle('active',b.dataset.lang===lang);b.onclick=()=>{if(b.dataset.lang===lang)return;try{localStorage.setItem('my-college-lang',b.dataset.lang)}catch(e){}location.reload()}});
 const resetLink=document.createElement('a');resetLink.href='#';resetLink.textContent=T.reset;resetLink.onclick=e=>{e.preventDefault();try{localStorage.removeItem(STORE)}catch(err){}location.reload()};document.querySelector('footer').appendChild(resetLink);
-if(inTg){tg.ready();tg.expand();try{if(tg.isVersionAtLeast('7.7'))tg.disableVerticalSwipes();const c=document.documentElement.dataset.theme==='dark'?'#121916':'#f5f6f1';tg.setHeaderColor(c);tg.setBackgroundColor(c)}catch(e){}}
+if(inTg){tg.ready();tg.expand();try{if(tg.isVersionAtLeast('7.7'))tg.disableVerticalSwipes();const c=document.documentElement.classList.contains('ed-expert')?'#FBF8F1':document.documentElement.dataset.theme==='dark'?'#121916':'#f5f6f1';tg.setHeaderColor(c);tg.setBackgroundColor(c)}catch(e){}}
 
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.remove('hidden');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.add('hidden'),3200)}
 function modal(html){const m=document.getElementById('modal');m.innerHTML=`<section class="modal" role="dialog" aria-modal="true">${html}</section>`;m.classList.remove('hidden');return m}
