@@ -9,6 +9,7 @@ import { isExpert } from '../edition';
 import { env, requireEnv } from '../env';
 import { json, sameSecret } from '../http';
 import { findStaff } from '../staff';
+import { lessonFileReply, missingTable } from '../lessonFiles';
 import { appOrigin, createLoginLink, LOGIN_TTL_MIN, revokeAll } from '../webSession';
 
 const SECRET_HEADER = 'x-telegram-bot-api-secret-token';
@@ -35,6 +36,16 @@ export async function postBot(req: Request): Promise<Response> {
         : null;
     });
     if (web) return json(200, web);
+    // E2a: автор прислал файл для урока (после «Загрузить через бота» в кабинете)
+    const file = await lessonFileReply(db(), update, (tg) => findStaff(db(), tg)).catch((e) => {
+      if (missingTable(e)) return null; // 018 ещё не применена — загрузки нет, отвечает обычный бот
+      console.error('bot lesson file', (e as Error)?.message);
+      const chatId = (update as { message?: Msg })?.message?.chat?.id;
+      return typeof chatId === 'number'
+        ? ({ method: 'sendMessage', chat_id: chatId, text: 'Не получилось сохранить файл — попробуйте через минуту.' } as BotReply)
+        : null;
+    });
+    if (file) return json(200, file);
   }
 
   const reply = handleUpdate(update, {

@@ -337,6 +337,17 @@ async function runAiCases(){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='pcard'){MP.card=b.dataset.sid;render();window.scrollTo({top:0});return} // A16: карточка участника
   if(a==='pback'){MP.card=null;render();return}
+  if(a==='fawait'){b.disabled=true;api('POST','/curator/lesson-files',{action:'await',lesson_id:b.dataset.lesson,slot:b.dataset.slot})
+    .then(r=>{MP.wait={lesson:b.dataset.lesson,slot:b.dataset.slot,until:r.until,minutes:r.minutes,bot:r.bot_url};render();const m=document.getElementById('mats');m&&m.scrollIntoView({block:'start'});
+      if(r.bot_url&&inTg&&tg.openTelegramLink)try{tg.openTelegramLink(r.bot_url)}catch(e){}})
+    .catch(e=>{b.disabled=false;toast(e.message||T.errGeneric)});return}
+  if(a==='freload'){MP.wait=null;reloadMats();return}
+  if(a==='flink'){MP.linkFor=b.dataset.slot;render();const i=document.getElementById('flink-url');i&&i.focus();return}
+  if(a==='flinkcancel'){MP.linkFor=null;render();return}
+  if(a==='flinksave'){const i=document.getElementById('flink-url'),u=(i&&i.value||'').trim();if(!u){i&&i.focus();return}b.disabled=true;
+    api('POST','/curator/lesson-files',{action:'link',lesson_id:b.dataset.lesson,slot:b.dataset.slot,url:u}).then(()=>{MP.linkFor=null;toast(TM.linkSaved);reloadMats()}).catch(e=>{b.disabled=false;toast(e.message||T.errGeneric)});return}
+  if(a==='fdel'){if(MP.delArm!==b.dataset.id){MP.delArm=b.dataset.id;render();return} // второе нажатие — удалить
+    MP.delArm=null;b.disabled=true;api('DELETE','/curator/lesson-files/'+encodeURIComponent(b.dataset.id)).then(()=>{toast(TM.deleted);reloadMats()}).catch(e=>{b.disabled=false;toast(e.message||T.errGeneric)});return}
   if(a==='airun'&&!AI.busy){runAiCases();return}
   if(a==='aifilter'){AI.onlyNew=!AI.onlyNew;render();return}
   if(a==='aiv'){const id=b.dataset.id,v=b.dataset.v;b.disabled=true;api('PATCH','/admin/ai-cases/review/'+id,{verdict:v}).then(()=>{const x=AI.data&&AI.data.items.find(i=>i.message_id===id);if(x)x.verdict=v;loadAiRun()}).catch(e=>{b.disabled=false;toast(e.message||TA.err)})}
@@ -437,7 +448,13 @@ const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейч�
   levelOf:(a,b)=>`уровень ${a} из ${b}`,allLevels:'все уровни пройдены',medal:{gold:'🥇 золото',silver:'🥈 серебро',bronze:'🥉 бронза'},
   whereTitle:'Где сейчас участники',whereLine:(n,t)=>`${n} ${plural(n,['участник','участника','участников'])}: ${t}`,whereNone:'Пока никто не в пути: урок ещё не начинали или уже прошли.',
   luk:n=>`Лук: ${n} ${plural(n,['вопрос','вопроса','вопросов'])}`,
-  matsTitle:'Материалы урока',matsSub:'Из чего состоит урок, по уровням.',
+  matsTitle:'Материалы урока',matsSub:'Из чего состоит урок, по уровням. Видео и файлы загружаете здесь: вы сами или тот, кто помогает вам с курсом.',
+  vFile:(t,s)=>`Загружено: ${t}${s?`, ${s}`:''}`,vLink:h=>`Ссылка: ${h}`,vFromLesson:'Видео по ссылке из урока',vNone:'Видео пока нет',
+  upBot:'Загрузить через бота',upLink:'Вставить ссылку',upDel:'Удалить',upSave:'Сохранить',upCancel:'Отмена',linkPh:'https://… (YouTube, Kinescope, Vimeo, Google Диск, Аксель)',
+  forUsers:'Файлы для участников',forUsersSub:'Рабочая тетрадь, PDF, аудио, картинки. Участник откроет их со страницы урока.',noFiles:'Файлов пока нет.',addFile:'Добавить файл через бота',
+  awaitTitle:'Отправьте файл боту',awaitText:(m,v)=>`Откройте чат с ботом и в течение ${m} минут отправьте ${v?'видео (как видео или файлом .mp4)':'файл: PDF, документ, аудио, фото или видео'}. Бот ответит, когда сохранит. Потом нажмите «Обновить».`,
+  openBot:'Открыть чат с ботом',refresh:'Обновить',delSure:'Точно удалить? Участники перестанут его видеть',deleted:'Удалено.',linkSaved:'Ссылка сохранена.',
+  notReady:'Загрузка материалов включится после обновления сервера.',authorOnly:'Видео и файлы загружает автор курса.',big:'больше 20 МБ: участнику бот пришлёт в чат',
   kinds:{video:'Видео',luk:'Вопросы по видео',independent:'Самостоятельная задача',task:'Задание'},
   back:'‹ К прогрессу',card:'Карточка участника',last:'Последнее занятие',never:'ещё не занимался(ась)',path:'Путь по уроку',now:'сейчас',
   why:'Почему «нужна поддержка»',whyLine:(a,h)=>`Урок не закончен: ${a} ${plural(a,['попытка','попытки','попыток'])}, ${h} ${plural(h,['подсказка','подсказки','подсказок'])}. Стоит написать участнику.`,other:'Другие уроки',noAnswers:'Ответы участника здесь не показываем, только путь по уроку и звёзды.',
@@ -448,12 +465,18 @@ const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейч�
   levelOf:(a,b)=>`деңгей ${a}/${b}`,allLevels:'барлық деңгей өтілді',medal:{gold:'🥇 алтын',silver:'🥈 күміс',bronze:'🥉 қола'},
   whereTitle:'Қатысушылар қазір қайда',whereLine:(n,t)=>`${n} қатысушы: ${t}`,whereNone:'Әзірге ешкім жолда емес: сабақ басталмаған немесе өтілген.',
   luk:n=>`Садақ: ${n} сұрақ`,
-  matsTitle:'Сабақ материалдары',matsSub:'Сабақ деңгейлер бойынша неден тұрады.',
+  matsTitle:'Сабақ материалдары',matsSub:'Сабақ деңгейлер бойынша неден тұрады. Бейне мен файлдарды осында жүктейсіз: өзіңіз немесе курсқа көмектесетін адам.',
+  vFile:(t,s)=>`Жүктелді: ${t}${s?`, ${s}`:''}`,vLink:h=>`Сілтеме: ${h}`,vFromLesson:'Сабақтағы сілтеме бойынша бейне',vNone:'Бейне әзірге жоқ',
+  upBot:'Бот арқылы жүктеу',upLink:'Сілтеме қою',upDel:'Жою',upSave:'Сақтау',upCancel:'Болдырмау',linkPh:'https://… (YouTube, Kinescope, Vimeo, Google Диск, Аксель)',
+  forUsers:'Қатысушыларға арналған файлдар',forUsersSub:'Жұмыс дәптері, PDF, аудио, суреттер. Қатысушы оларды сабақ бетінен ашады.',noFiles:'Әзірге файл жоқ.',addFile:'Бот арқылы файл қосу',
+  awaitTitle:'Файлды ботқа жіберіңіз',awaitText:(m,v)=>`Ботпен чатты ашып, ${m} минут ішінде ${v?'бейнені (бейне ретінде немесе .mp4 файлымен)':'файлды: PDF, құжат, аудио, фото немесе бейне'} жіберіңіз. Бот сақтағанда жауап береді. Содан кейін «Жаңарту» басыңыз.`,
+  openBot:'Ботпен чатты ашу',refresh:'Жаңарту',delSure:'Жою керек пе? Қатысушылар оны көрмейді',deleted:'Жойылды.',linkSaved:'Сілтеме сақталды.',
+  notReady:'Материалдарды жүктеу сервер жаңартылғаннан кейін қосылады.',authorOnly:'Бейне мен файлдарды курс авторы жүктейді.',big:'20 МБ-тан үлкен: қатысушыға бот чатқа жібереді',
   kinds:{video:'Бейне',luk:'Бейне бойынша сұрақтар',independent:'Өз бетінше есеп',task:'Тапсырма'},
   back:'‹ Прогреске',card:'Қатысушы картасы',last:'Соңғы сабақ',never:'әлі оқымаған',path:'Сабақтағы жол',now:'қазір',
   why:'Неге «қолдау керек»',whyLine:(a,h)=>`Сабақ аяқталмаған: ${a} әрекет, ${h} кеңес. Қатысушыға жазған жөн.`,other:'Басқа сабақтар',noAnswers:'Қатысушының жауаптарын мұнда көрсетпейміз, тек сабақтағы жол мен жұлдыздар.',
   starsAria:n=>`Жұлдыз: ${n}/3`}}[lang];
-const MP={lesson:null,card:null};
+const MP={lesson:null,card:null,wait:null,linkFor:null,delArm:null}; // wait — ждём файл в боте {slot,lesson,until,bot}; linkFor — поле ссылки у слота
 const medalTxt=md=>TM.medal[md]||'🏅'; // незнакомое значение с сервера — без «undefined» // выбранный урок карты, открытая карточка участника (id)
 const lvName=lv=>lv.kind==='luk'?TM.luk(lv.steps.length):esc(lv.title||'—');
 const lvIcon={video:'🎬',luk:'🏹',independent:'🎯',task:'✏️'};
@@ -487,8 +510,25 @@ function mapProgress(L,rows,hoursAgo){
     <p class="muted" style="margin:8px 0 0">${TM.noRank}</p></div>`;
   const where=lv.map((v,i)=>({v,n:M.filter(x=>x.m.cur===i).length})).filter(x=>x.n);
   const whereCard=`<div class="card"><b>${TM.whereTitle}</b>${where.length?where.map(x=>`<div class="muted" style="margin-top:6px">${TM.whereLine(x.n,`${TM.levelOf(lv.indexOf(x.v)+1,lv.length)}, ${lvName(x.v)}`)}</div>`).join(''):`<div class="muted" style="margin-top:6px">${TM.whereNone}</div>`}</div>`;
-  const mats=`<div class="card"><b>${TM.matsTitle}</b><div class="muted">${TM.matsSub}</div><ol class="mmats">${lv.map(v=>`<li><span aria-hidden="true">${lvIcon[v.kind]||'✏️'}</span><span><b>${lvName(v)}</b><small class="muted">${TM.kinds[v.kind]||''}</small></span></li>`).join('')}</ol></div>`;
-  return sel+tiles+list+whereCard+mats}
+  return sel+tiles+list+whereCard+matsCard(l)}
+// E2a: «Материалы урока» с загрузкой — видео у шагов-видео (файл через бота или ссылка), файлы для участников
+function matsCard(l){
+  const lv=l.levels,fs=Array.isArray(l.files)?l.files:[],ready=!!(LIVE&&LIVE.pr[LIVE.gid]&&LIVE.pr[LIVE.gid].files_ready&&l.can_upload);
+  const host=u=>{try{return new URL(u).hostname}catch(e){return u}};
+  const btns=(slot,f)=>ready?`<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn secondary lv-sm" data-act="fawait" data-lesson="${esc(l.id)}" data-slot="${esc(slot)}">${TM.upBot}</button>${slot!=='lesson'?`<button class="btn plain lv-sm" data-act="flink" data-slot="${esc(slot)}">${TM.upLink}</button>`:''}${f?`<button class="btn plain lv-sm" data-act="fdel" data-id="${esc(f.id)}">${MP.delArm===f.id?TM.delSure:TM.upDel}</button>`:''}</div>`:'';
+  const linkForm=slot=>MP.linkFor===slot?`<div class="row" style="gap:6px;margin-top:6px"><input class="i grow" id="flink-url" maxlength="500" inputmode="url" placeholder="${esc(TM.linkPh)}"><button class="btn primary lv-sm" data-act="flinksave" data-lesson="${esc(l.id)}" data-slot="${esc(slot)}">${TM.upSave}</button><button class="btn plain lv-sm" data-act="flinkcancel">${TM.upCancel}</button></div>`:'';
+  const items=lv.map(v=>{
+    let src='';
+    if(v.kind==='video'){const slot='step:'+v.steps[0],f=fs.find(x=>x.slot===slot);
+      src=`<small class="${f||v.has_video?'muted':'mwarn'}">${f?(f.kind==='link'?TM.vLink(esc(host(f.url))):esc(TM.vFile(f.title,f.size_text))+(f.size>20*1024*1024?` · ${TM.big}`:'')):v.has_video?TM.vFromLesson:TM.vNone}</small>${btns(slot,f)}${linkForm(slot)}`}
+    return `<li><span aria-hidden="true">${lvIcon[v.kind]||'✏️'}</span><span class="grow"><b>${lvName(v)}</b><small class="muted">${TM.kinds[v.kind]||''}</small>${src}</span></li>`}).join('');
+  const mine=fs.filter(f=>f.slot==='lesson');
+  const users=`<h3 style="margin:14px 0 4px;font-size:15px">${TM.forUsers}</h3><div class="muted">${TM.forUsersSub}</div>
+    ${mine.length?`<ol class="mmats">${mine.map(f=>`<li><span aria-hidden="true">📄</span><span class="grow"><b>${esc(f.title)}</b><small class="muted">${esc(f.size_text||'')}${f.size>20*1024*1024?` · ${TM.big}`:''}</small></span>${ready?`<button class="btn plain lv-sm" data-act="fdel" data-id="${esc(f.id)}">${MP.delArm===f.id?TM.delSure:TM.upDel}</button>`:''}</li>`).join('')}</ol>`:`<div class="muted" style="margin-top:6px">${TM.noFiles}</div>`}
+    ${ready?`<button class="btn secondary lv-sm" style="margin-top:8px" data-act="fawait" data-lesson="${esc(l.id)}" data-slot="lesson">${TM.addFile}</button>`:''}`;
+  const w=MP.wait&&MP.wait.lesson===l.id&&Date.parse(MP.wait.until)>Date.now()?`<div class="mnote mwait"><b>${TM.awaitTitle}</b><div>${TM.awaitText(MP.wait.minutes,MP.wait.slot!=='lesson')}</div><div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${MP.wait.bot?`<a class="btn primary lv-sm" data-act="fbot" href="${esc(MP.wait.bot)}" target="_blank" rel="noopener">${TM.openBot}</a>`:''}<button class="btn secondary lv-sm" data-act="freload">${TM.refresh}</button></div></div>`:'';
+  return `<div class="card" id="mats"><b>${TM.matsTitle}</b><div class="muted">${ready?TM.matsSub:TM.matsSub.split('. ')[0]+'.'}</div>${ready?'':`<div class="muted" style="margin-top:6px">${LIVE&&LIVE.pr[LIVE.gid]&&LIVE.pr[LIVE.gid].files_ready?TM.authorOnly:TM.notReady}</div>`}${w}<ol class="mmats">${items}</ol>${users}</div>`}
+function reloadMats(){if(LIVE&&LIVE.gid){delete LIVE.pr[LIVE.gid];render();setTimeout(()=>{const m=document.getElementById('mats');m&&m.scrollIntoView({block:'start'})},600)}}
 function mapCard(r,l,all,hoursAgo){
   const x=(r.s.lessons||{})[l.id],lv=l.levels,m=mapOf(l,x),stuck=stuckIn(x,hoursAgo)?[TM.whyLine(x.attempts||0,x.hints_used||0)]:[];
   const last=r.last?T.ago(hoursAgo(r.last)):TM.never;
@@ -646,17 +686,19 @@ function roster(){if(LIVE&&!LIVE.gid)return `<h1>${T.rosterTitle}</h1><div class
   const shown=R.filter(s=>rf==='wait'?minor(s)&&!s.consent:rf==='out'?s.used===null:rf==='err'?s.err:true);
   const ref=c=>c.ref?esc(c.ref):T.refN(c.n);
   const row=s=>`<div class="topic" style="align-items:flex-start"><span class="num">${R.indexOf(s)+1}</span><div class="grow"><b>${esc(s.name)}</b><div class="muted">${birthText(s)}</div>
-    <div class="row" style="gap:6px;margin-top:6px">${minor(s)?(s.consent?`<span class="tag t-ok">${T.consentOk(ref(s.consent))}</span>`:`<span class="tag t-draft">${T.consentWait}</span>`):`<span class="tag t-none">18+</span>`}
+    <div class="row" style="gap:6px;margin-top:6px">${minor(s)?(s.consent?`<span class="tag t-ok">${T.consentOk(ref(s.consent))}</span>`:`<span class="tag t-draft">${T.consentWait}</span>`):(window.Ed&&window.Ed.expert?'':`<span class="tag t-none">18+</span>`)}
     ${s.used!==null?`<span class="tag t-ok">${s.live?T.linkedTag:T.entered(T.ago(s.used))}</span>`:s.code?`<span class="tag t-violet">${T.linkFree}</span>`:`<span class="tag t-draft">${T.noLink}</span>`}
     ${minor(s)&&!s.consent&&s.used!==null?`<span class="tag t-draft">${T.demoOnly}</span>`:''}${s.err?`<span class="tag t-draft">⚠ ${T.errMsg}</span>`:''}${s.help?`<span class="tag t-draft">🙋 ${T.helpOpen(s.help)}</span>`:''}</div>
     <div class="row" style="gap:6px;margin-top:8px">${minor(s)&&!s.consent?`<button class="btn primary" data-act="consent" data-s="${s.id}">${T.markConsent}</button>`:''}
     ${s.used===null&&s.code?`<button class="btn secondary" data-act="scopy" data-s="${s.id}">${T.copy}</button><button class="btn secondary" data-act="sqr" data-s="${s.id}">${T.sqr}</button>`:''}
     <button class="btn ${s.err?'secondary':'plain'}" data-act="edit" data-s="${s.id}">${T.edit}</button>${s.used!==null?`<button class="btn plain" data-act="unlink" data-s="${s.id}">${T.unlink}</button>`:`<button class="btn ${s.code?'plain':'primary'}" data-act="reissue" data-s="${s.id}">${T.newLink}</button>`}</div></div></div>`;
   const sel=LIVE?`<select class="i" id="lgrp" aria-label="${T.group}">${LIVE.groups.map(x=>`<option value="${x.id}" ${x.id===LIVE.gid?'selected':''}>${esc(x.title)}</option>`).join('')}</select>`:groupSelect();
+  // Эксперт: только взрослые участники (решение Светланы 04.12) — без плиток и фильтра про согласие родителя
+  const adultsOnly=!!(window.Ed&&window.Ed.expert);
   return `<h1>${T.rosterTitle}</h1><p class="sub">${T.rosterSub}</p>${LIVE?`<p><span class="tag t-ok">● ${T.live}</span></p><p class="muted" style="margin-top:6px">💡 ${T.linkHint}</p>`:''}
   <div class="card"><div class="row"><div class="grow">${sel}</div><button class="btn primary" data-act="import">${T.uploadList}</button></div><div class="muted" style="margin-top:6px">${T.impFormats}</div></div>${carefulCard()}
-  ${R.length?`<div class="tiles"><div class="tile"><b>${R.length}</b><span>${T.rTotal}</span></div><div class="tile"><b>${inn.length}</b><span>${T.rIn}</span></div><div class="tile"><b>${R.filter(minor).length}</b><span>${T.rMinor}</span></div><div class="tile ${wait.length?'alert':''}"><b>${wait.length}</b><span>${T.rWait}</span></div></div>
-  <nav style="margin:14px 0 4px;padding:0;flex-wrap:wrap">${Object.entries(T.rf).map(([k,v])=>`<button type="button" data-act="rf" data-f="${k}" class="${rf===k?'active':''}">${v}${k==='wait'&&wait.length?`<span class="count">${wait.length}</span>`:k==='err'&&errs.length?`<span class="count">${errs.length}</span>`:''}</button>`).join('')}</nav>
+  ${R.length?`<div class="tiles"><div class="tile"><b>${R.length}</b><span>${T.rTotal}</span></div><div class="tile"><b>${inn.length}</b><span>${T.rIn}</span></div>${adultsOnly?'':`<div class="tile"><b>${R.filter(minor).length}</b><span>${T.rMinor}</span></div><div class="tile ${wait.length?'alert':''}"><b>${wait.length}</b><span>${T.rWait}</span></div>`}</div>
+  <nav style="margin:14px 0 4px;padding:0;flex-wrap:wrap">${Object.entries(T.rf).filter(([k])=>!(adultsOnly&&k==='wait')).map(([k,v])=>`<button type="button" data-act="rf" data-f="${k}" class="${rf===k?'active':''}">${v}${k==='wait'&&wait.length?`<span class="count">${wait.length}</span>`:k==='err'&&errs.length?`<span class="count">${errs.length}</span>`:''}</button>`).join('')}</nav>
   <div class="card"><div class="row"><b class="grow">${T.tableTitle}</b><button class="btn lime" data-act="qrseq">${T.seqBtn}</button></div>${shown.map(row).join('')||`<div class="muted" style="padding:12px 0">—</div>`}</div>`:`<div class="card muted">${T.noRoster}</div>`}
   <div class="card"><b>${T.addTitle}</b><div class="form" style="grid-template-columns:2fr 1.2fr auto">
     <div><label class="f" for="s-name">${T.eName}</label><input class="i" id="s-name" maxlength="120"></div>
