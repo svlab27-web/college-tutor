@@ -1,0 +1,130 @@
+// Этапы карты урока (stage): подряд идущие шаги с одним stage — одна остановка на карте участника и в кабинете автора.
+// Уровни внутри не меняются (часть видео → «Лук», вопросы задания по очереди). Без базы: сервер — функциями,
+// приложения (app/learn.js, app/teacher.js) — вынутыми функциями в песочнице и по разметке.
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { test } from 'node:test';
+import vm from 'node:vm';
+import { levelsOf, publicStep, stepsOf, type Step } from '../api/_lib/lessons';
+import { structureDiff, structureOf, validateLesson, type Obj } from '../scripts/lessons';
+
+const APP = resolve(__dirname, '..', '..', 'app');
+const learn = readFileSync(resolve(APP, 'learn.js'), 'utf8');
+const teacher = readFileSync(resolve(APP, 'teacher.js'), 'utf8');
+type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const base = JSON.parse(readFileSync(resolve(__dirname, '..', '..', 'content', 'python/01-skidka-v-kafe.json'), 'utf8')) as Obj;
+
+/** Исходник функции по имени: от «function имя(» до парной скобки. */
+function fnSrc(js: string, name: string): string {
+  const at = js.indexOf(`function ${name}(`);
+  assert.ok(at >= 0, name);
+  let i = js.indexOf('{', at), depth = 0;
+  for (; i < js.length; i++) {
+    if (js[i] === '{') depth++;
+    else if (js[i] === '}' && --depth === 0) break;
+  }
+  return js.slice(at, i + 1);
+}
+/** Строка-определение «const имя=…» целиком (до конца строки). */
+function constSrc(js: string, name: string): string {
+  const m = new RegExp(`const ${name}=[^\\n]*`).exec(js);
+  assert.ok(m, name);
+  return m[0];
+}
+
+const video = (id: string, stage?: string, part?: [number, number]): Obj => ({
+  id, title: `Видео ${id}`, prompt: 'Посмотрите часть.', answer_type: 'video', hints: [],
+  video: { transcript: 'Текст', ...(part ? { part } : {}), ...(id === 'v1' ? { url: 'https://youtu.be/dQw4w9WgXcQ' } : {}) },
+  ...(stage ? { stage } : {}),
+});
+const luk = (id: string, stage?: string): Obj => ({
+  id, title: 'Вопрос по видео', prompt: 'Какой ответ верный?', answer_type: 'choice', game: 'luk', options: ['А', 'Б'], expected: 0, hints: ['Подсказка'],
+  ...(stage ? { stage } : {}),
+});
+const open = (id: string, stage?: string): Obj => ({ id, title: `Вопрос ${id}`, prompt: 'Ваш ответ?', answer_type: 'open', hints: [], ...(stage ? { stage } : {}) });
+
+// как Практика 1: 4 части видео с «Луком», шаг без этапа, самопроверка, три вопроса задания
+const steps = [
+  video('v1', 'Часть 1', [0, 10]), luk('l11', 'Часть 1'), luk('l12', 'Часть 1'),
+  video('v2', 'Часть 2', [10, 20]), luk('l21', 'Часть 2'),
+  open('t1'),
+  video('v5', 'Пьедестал', [20, 30]), open('pod', 'Пьедестал'),
+  open('q1', 'Задание'), open('q2', 'Задание'), open('q3', 'Задание'),
+];
+const lesson = { ...base, steps };
+const stageErrs = (st: Obj[]) => validateLesson({ ...base, steps: st }).filter((e) => /stage/.test(e));
+
+test('lessons:check: stage — непустая строка до 60 знаков; шаги одного этапа подряд; «Лук» этапом не делится', () => {
+  assert.deepEqual(stageErrs(steps), []);
+  assert.match(stageErrs([open('a', 'X'), open('b'), open('c', 'X')]).join('\n'), /steps\[2\]\.stage: этап «X» уже был выше/);
+  assert.match(stageErrs([{ ...open('a'), stage: '' }]).join('\n'), /steps\[0\]\.stage: непустая строка/);
+  assert.match(stageErrs([open('a', 'x'.repeat(61))]).join('\n'), /до 60 знаков/);
+  assert.match(stageErrs([open('a', 'Y')].map((s) => ({ ...s, stage: 3 }))).join('\n'), /steps\[0\]\.stage/);
+  assert.match(stageErrs([video('v1', 'A', [0, 10]), luk('l1', 'A'), luk('l2', 'B')]).join('\n'), /steps\[2\]\.stage: выстрелы одного «Лука» — в одном этапе/);
+  assert.match(stageErrs([video('v1', undefined, [0, 10]), luk('l1'), luk('l2', 'B')]).join('\n'), /выстрелы одного «Лука»/);
+});
+
+test('сервер: stage уходит участнику; уровни кабинета — с этапом, сами уровни прежние', () => {
+  assert.equal(publicStep(steps[0] as Step, 0).stage, 'Часть 1');
+  assert.equal(publicStep(steps[5] as Step, 0).stage, undefined);
+  const lv = levelsOf(stepsOf(lesson));
+  assert.deepEqual(lv.map((x) => [x.steps.join('+'), x.stage ?? null]), [
+    ['v1', 'Часть 1'], ['l11+l12', 'Часть 1'], ['v2', 'Часть 2'], ['l21', 'Часть 2'], ['t1', null], ['v5', 'Пьедестал'], ['pod', 'Пьедестал'],
+    ['q1', 'Задание'], ['q2', 'Задание'], ['q3', 'Задание'],
+  ]);
+});
+
+test('перевод: этапы те же (где начинается и продолжается), название этапа переводится', () => {
+  const kk = { ...lesson, steps: steps.map((s) => (s.stage ? { ...s, stage: `${s.stage} (kk)` } : s)) };
+  assert.deepEqual(structureDiff(structureOf(lesson), structureOf(kk)), []);
+  const moved = { ...lesson, steps: steps.map((s) => (s.id === 'q3' ? { ...s, stage: 'Другое' } : s)) };
+  assert.ok(structureDiff(structureOf(lesson), structureOf(moved)).some((d) => /stage/.test(d)));
+  const none = { ...lesson, steps: steps.map((s) => (s.id === 't1' ? { ...s, stage: 'Новый' } : s)) };
+  assert.ok(structureDiff(structureOf(lesson), structureOf(none)).some((d) => /stage/.test(d)));
+});
+
+test('приложение участника: на карте — этапы; номер «Уровень k из n» — по этапам', () => {
+  const ctx: Any = { S: { lesson: { steps } }, T: { levelOf: (a: number, b: number) => `${a}/${b}` } };
+  vm.runInNewContext(`${fnSrc(learn, 'levels')}${constSrc(learn, 'stageOf')}${fnSrc(learn, 'stations')}${constSrc(learn, 'stOfLv')}${constSrc(learn, 'lvNoOf')}
+    this.levels=levels;this.stations=stations;this.lvNoOf=lvNoOf;`, ctx);
+  const ls = ctx.levels();
+  assert.equal(ls.length, 10); // уровни прежние
+  const ss = ctx.stations(ls);
+  assert.deepEqual(JSON.parse(JSON.stringify(ss)), [
+    { g: 'Часть 1', lv: [0, 1] }, { g: 'Часть 2', lv: [2, 3] }, { g: null, lv: [4] }, { g: 'Пьедестал', lv: [5, 6] }, { g: 'Задание', lv: [7, 8, 9] },
+  ]);
+  assert.equal(ctx.lvNoOf(ls, 1), '1/5'); // «Лук» части 1 — тот же этап 1
+  assert.equal(ctx.lvNoOf(ls, 9), '5/5');
+  // урок без stage — этап на уровень, как раньше
+  ctx.S.lesson = { steps: steps.map(({ stage, ...s }) => s) }; // eslint-disable-line @typescript-eslint/no-unused-vars
+  assert.equal(ctx.stations(ctx.levels()).length, 10);
+});
+
+test('приложение участника: этап не закончен — сразу следующий его уровень, без карты; карта и итог считают этапы', () => {
+  assert.match(learn, /if\(nx<ls\.length&&stOfLv\(ss,nx\)===stOfLv\(ss,li\)&&nx===curLv\(ls\)\)\{enterLvl\(nx\);return\}/);
+  assert.match(learn, /const items=ss\.map\(\(st,i\)=>\{/);
+  assert.match(learn, /const k=Math\.min\(\.\.\.lvs\.map\(lvStars\)\)/); // ★★★ у этапа — только если весь этап с первой попытки
+  assert.match(learn, /<b>\$\{st\.g\?esc\(st\.g\):lv\.luk\?T\.lukName\(lv\.idx\.length\):esc\(x\.title\)\}<\/b>/); // название этапа — из файла урока, экранировано
+  assert.match(learn, /T\.endLevels\(ss\.filter\(st=>st\.lv\.every\(j=>lvPassed\(ls\[j\]\)\)\)\.length,ss\.length\)/);
+  assert.match(learn, /say\(T\.locked\(stOfLv\(ss,ci\)\+1\)\)/);
+});
+
+test('кабинет автора: путь участника и «где застревают» — по этапам, как у участника', () => {
+  const ctx: Any = { esc: (x: string) => String(x).replace(/</g, '&lt;'), TM: { luk: (n: number) => `Лук ${n}` } };
+  vm.runInNewContext(`${constSrc(teacher, 'lvName')}${fnSrc(teacher, 'stagesOf')}${constSrc(teacher, 'stName')}${fnSrc(teacher, 'mapOf')}
+    this.mapOf=mapOf;this.stName=stName;`, ctx);
+  const l = { levels: levelsOf(stepsOf(lesson)) };
+  const st = { v1: 3, l11: 3, l12: 1, v2: 3, l21: 3, t1: 3 }; // этап 1: видео 3, «Лук» 1 из 2 попаданий → 2; этап — по слабому, 2
+  const m = ctx.mapOf(l, { stars: st, medal: null });
+  assert.equal(m.n, 5);
+  assert.deepEqual([...m.done], [true, true, true, false, false]);
+  assert.equal(m.cur, 3);
+  assert.equal(m.stars[0], 2);
+  assert.equal(m.stars[1], 3);
+  assert.equal(ctx.stName(l, m.ss[3]), 'Пьедестал');
+  assert.equal(ctx.stName(l, m.ss[2]), 'Вопрос t1'); // без этапа — название уровня
+  assert.match(teacher, /const path=`<ol class="mpath">\$\{m\.ss\.map\(/);
+  assert.match(teacher, /TM\.levelOf\(x\.i\+1,ss\.length\)/);
+});

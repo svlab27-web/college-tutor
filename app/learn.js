@@ -333,6 +333,12 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
   // A14: подряд идущие шаги game:"luk" — один уровень «Лук» (серия выстрелов); остальные шаги — уровень на шаг
   function levels(){const out=[];S.lesson.steps.forEach((x,i)=>{const p=out[out.length-1];if(x.game==='luk'&&p&&p.luk)p.idx.push(i);else out.push({luk:x.game==='luk',idx:[i]})});return out}
   const lvSteps=lv=>lv.idx.map(i=>S.lesson.steps[i]);
+  // Этапы карты: подряд идущие уровни, у первого шага которых одинаковый stage (из файла урока), — одна остановка на карте.
+  // Внутри этапа уровни те же (часть видео → «Лук», вопросы задания по очереди); без stage этап = уровень.
+  const stageOf=lv=>{const g=S.lesson.steps[lv.idx[0]].stage;return typeof g==='string'&&g?g:null};
+  function stations(ls){const out=[];ls.forEach((lv,i)=>{const g=stageOf(lv),p=out[out.length-1];if(g&&p&&p.g===g)p.lv.push(i);else out.push({g,lv:[i]})});return out}
+  const stOfLv=(ss,li)=>ss.findIndex(x=>x.lv.includes(li));
+  const lvNoOf=(ls,li)=>{const ss=stations(ls);return T.levelOf(stOfLv(ss,li)+1,ss.length)};
   const lvPassed=lv=>lvSteps(lv).every(passed);
   const lvOf=(ls,i)=>ls.findIndex(l=>l.idx.includes(i));
   // Звёзды «Лука» — доля попаданий с первого выстрела (★★★ у выстрела = с первой попытки без подсказки)
@@ -344,19 +350,21 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
   function showMap(toTop){
     const L=S.lesson,steps=L.steps,ls=levels(),n=ls.length,ci=curLv(ls),all=ci>=n,p=S.progress;
     S.view='map';S.lukSum=false;S.lukAnim=null;
-    const total=ls.reduce((a,lv)=>a+lvStars(lv),0);
+    const total=stations(ls).reduce((a,st)=>a+Math.min(...st.lv.map(j=>lvStars(ls[j]))),0),sN=stations(ls).length; // звёзды этапа — по самому слабому его уровню
     const md=p&&p.medal?p.medal:null,hasIndep=steps.some(x=>x.independent);
     const how=md?`${T.medalWhy[md]}${T.medalNext[md]&&(md!=='bronze'||hasIndep)?` ${T.medalNext[md]}`:''}`
       :`${T.medal.gold}: ${T.medalWhy.gold}${hasIndep?`<br>${T.medal.silver}: ${T.medalWhy.silver}`:''}<br>${T.medal.bronze}: ${T.medalWhy.bronze}`;
-    const medal=`<section class="card" style="margin-bottom:12px"><div class="lv-mhead"><div class="lv-medal" aria-hidden="true">${md?T.medal[md].split(' ')[0]:'🏅'}</div><div><div class="eyebrow">${T.medalLesson}</div><b>${md?T.medal[md].split(' ').slice(1).join(' '):T.starsCount(total,3*n)}</b><p class="small">${how}</p></div></div></section>`;
-    const items=ls.map((lv,i)=>{
-      const done=lvPassed(lv),cur=i===ci,lock=!done&&!cur,k=lvStars(lv),x=steps[lv.idx[0]];
-      const cls=`lv-plat${done?' done':''}${cur?' cur':''}${lock?' lock':''}${S.justDone===i?' pop':''}${cur&&S.justDone!==null?' hop':''}`;
-      const hero=cur||all&&i===n-1?`<img class="lv-hero${S.justDone!==null?' jump':''}" src="${TI(all||S.justDone!==null?'jump':'walk')}" alt="" aria-hidden="true">`:''; // A12: Тьютор у текущего уровня; прыжок — только сразу после пройденного
-      return `<li>${hero}<button type="button" class="${cls}" data-lvl="${i}" ${lock?'aria-disabled="true"':''}><span class="n" aria-hidden="true">${done?'✓':lock?'🔒':i+1}</span><span><b>${lv.luk?T.lukName(lv.idx.length):esc(x.title)}</b><small>${lv.idx.some(j=>isStale(steps[j]))?`↻ ${T.psStaleMap}`:done?starsHtml(k):cur?`▶ ${T.here}`:T.levelOf(i+1,n)}</small></span></button></li>`}).join('');
+    const medal=`<section class="card" style="margin-bottom:12px"><div class="lv-mhead"><div class="lv-medal" aria-hidden="true">${md?T.medal[md].split(' ')[0]:'🏅'}</div><div><div class="eyebrow">${T.medalLesson}</div><b>${md?T.medal[md].split(' ').slice(1).join(' '):T.starsCount(total,3*sN)}</b><p class="small">${how}</p></div></div></section>`;
+    const ss=stations(ls),sn=ss.length,sci=all?sn:stOfLv(ss,ci),jd=S.justDone!==null&&ss[stOfLv(ss,S.justDone)],jdi=jd&&jd.lv.every(j=>lvPassed(ls[j]))?ss.indexOf(jd):-1;
+    const items=ss.map((st,i)=>{
+      const lvs=st.lv.map(j=>ls[j]),lv=lvs[0],done=lvs.every(lvPassed),cur=i===sci,lock=!done&&!cur,x=steps[lv.idx[0]];
+      const k=Math.min(...lvs.map(lvStars)),go=cur?ci:st.lv[0],ix=st.lv.flatMap(j=>ls[j].idx);
+      const cls=`lv-plat${done?' done':''}${cur?' cur':''}${lock?' lock':''}${jdi===i?' pop':''}${cur&&S.justDone!==null?' hop':''}`;
+      const hero=cur||all&&i===sn-1?`<img class="lv-hero${S.justDone!==null?' jump':''}" src="${TI(all||S.justDone!==null?'jump':'walk')}" alt="" aria-hidden="true">`:''; // A12: Тьютор у текущего уровня; прыжок — только сразу после пройденного
+      return `<li>${hero}<button type="button" class="${cls}" data-lvl="${go}" ${lock?'aria-disabled="true"':''}><span class="n" aria-hidden="true">${done?'✓':lock?'🔒':i+1}</span><span><b>${st.g?esc(st.g):lv.luk?T.lukName(lv.idx.length):esc(x.title)}</b><small>${ix.some(j=>isStale(steps[j]))?`↻ ${T.psStaleMap}`:done?starsHtml(k):cur?`▶ ${T.here}`:T.levelOf(i+1,sn)}</small></span></button></li>`}).join('');
     const started=!all&&lvSteps(ls[ci]).some(x=>passed(x)||S.result[x.id]||S.lastAttempt&&S.lastAttempt[x.id]);
-    const go=all?`<button type="button" class="btn primary" data-act="end">${T.goEnd}</button>`:`<button type="button" class="btn primary" data-lvl="${ci}">${started?T.goOn:T.go} ${ci+1}</button>`;
-    const top=`<div class="lv-head"><button type="button" class="btn plain" data-act="list" style="padding-left:0">${T.all}</button><div class="eyebrow">${esc(L.skill)}</div><h1>${esc(L.title)}</h1><p class="small" style="margin:0">${all?T.mapAll:T.levelOf(ci+1,n)}</p></div>`;
+    const go=all?`<button type="button" class="btn primary" data-act="end">${T.goEnd}</button>`:`<button type="button" class="btn primary" data-lvl="${ci}">${started?T.goOn:T.go} ${sci+1}</button>`;
+    const top=`<div class="lv-head"><button type="button" class="btn plain" data-act="list" style="padding-left:0">${T.all}</button><div class="eyebrow">${esc(L.skill)}</div><h1>${esc(L.title)}</h1><p class="small" style="margin:0">${all?T.mapAll:T.levelOf(sci+1,sn)}</p></div>`;
     root.innerHTML=header()+top+medal+matsHtml()+nbHtml()+`<section class="card"><ol class="lv-map">${items}</ol><p class="small" style="margin:10px 0 0">${T.starsHow}</p><div class="actions" style="margin-top:12px">${go}</div></section>`;
     S.justDone=null;
     back(true);
@@ -368,7 +376,7 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
     const L=S.lesson,ls=levels(),lv=ls[lvOf(ls,S.idx)],shots=lvSteps(lv),n=shots.length,k=lv.idx.indexOf(S.idx),s=L.steps[S.idx];
     S.view='luk';
     const top=`<div class="lv-head"><button type="button" class="btn plain" data-act="map" style="padding-left:0">${T.mapBack}</button><div class="eyebrow">${esc(L.skill)}</div><h1>${esc(L.title)}</h1></div>`;
-    const lvNo=T.levelOf(ls.indexOf(lv)+1,ls.length);
+    const lvNo=lvNoOf(ls,ls.indexOf(lv));
     let body;
     if(S.lukSum){
       const hits=lukHits(lv),k3=lvStars(lv);
@@ -421,7 +429,9 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
   // Выйти с уровня: пройден впервые — «прыжок» на карте; последний уровень впервые — итог урока
   function leaveLevel(){
     const ls=levels(),li=lvOf(ls,S.idx),was=S.entered&&S.entered.lvl===li&&S.entered.was;S.entered=null;S.lukSum=false;
-    if(!was&&li>=0&&lvPassed(ls[li]))S.justDone=li;
+    if(!was&&li>=0&&lvPassed(ls[li])){const ss=stations(ls),nx=li+1;
+      if(nx<ls.length&&stOfLv(ss,nx)===stOfLv(ss,li)&&nx===curLv(ls)){enterLvl(nx);return} // этап не закончен — следующий его уровень, без карты
+      S.justDone=li}
     !was&&curLv(ls)>=ls.length?end():showMap(true);
   }
 
@@ -528,7 +538,7 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
     if(res.correct===false&&!s.independent&&!S.hints[s.id]&&(s.hints||[]).length)S.hints[s.id]=1}
   function stepHtml(s,i,n){
     const res=S.result[s.id],sel=S.sel[s.id]||{},solved=S.solved.has(s.id);
-    const head=`<div class="step-header"><span>${S.game?(ls=>T.levelOf(lvOf(ls,i)+1,ls.length))(levels()):T.stepOf(i+1,n)}</span>${s.independent?`<span>${T.indep}</span>`:''}</div><h2>${esc(s.title)}</h2>`;
+    const head=`<div class="step-header"><span>${S.game?(ls=>lvNoOf(ls,lvOf(ls,i)))(levels()):T.stepOf(i+1,n)}</span>${s.independent?`<span>${T.indep}</span>`:''}</div><h2>${esc(s.title)}</h2>`;
     const marked=markTerms(s.prompt);
     let body=isPers(s)?tSay(s.answer_type==='score'?'clarify':'listen',marked.html)+persHtml(s):s.answer_type==='open'?tSay('listen',marked.html)+askHtml(s)
       :`<p class="lv-prompt">${marked.html}</p>${s.code?`<pre class="code">${esc(s.code)}</pre>`:''}`;
@@ -670,7 +680,7 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
     if(b.dataset.open){open(b.dataset.open);return}
     if(b.dataset.run){runCode(b.dataset.run,b);return}
     if(b.dataset.lvl!==undefined&&S.lesson){const ls=levels(),i=+b.dataset.lvl,lv=ls[i],ci=curLv(ls);
-      if(!lv)return;if(!lvPassed(lv)&&i!==ci){say(T.locked(ci+1));return}
+      if(!lv)return;if(!lvPassed(lv)&&i!==ci){const ss=stations(ls);say(T.locked(stOfLv(ss,ci)+1));return}
       enterLvl(i);return}
     const s=S.lesson&&S.lesson.steps[S.idx];
     if(b.dataset.shot!==undefined&&s&&S.view==='luk'){if(passed(s)||S.busy)return;S.sel[s.id]={choice:+b.dataset.shot};check(s,b);return}
@@ -930,7 +940,7 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
       md=all&&hints===0?'gold':ft?'silver':'bronze'}
     const medal=md?`<div class="lv-medal" aria-hidden="true">${T.medal[md].split(' ')[0]}</div><h2>${T.medal[md].split(' ').slice(1).join(' ')}</h2><p class="small">${T.medalWhy[md]}${T.medalNext[md]&&(md!=='bronze'||L.steps.some(x=>x.independent))?` ${T.medalNext[md]}`:''}${S.canSave?'':` ${T.demoMedal}`}</p>`:''; // нет самостоятельной — серебра не бывает, «до серебра» не пишем (как на карте)
     back(true);
-    root.innerHTML=header()+`<section class="card lv-end">${S.game?`<img class="lv-endpose" src="${TI('jump')}" alt="" aria-hidden="true">`:''}${medal||'<div class="badge" aria-hidden="true">🏁</div>'}<h1>${T.endTitle}</h1><p>${esc(L.title)}</p><p class="small">${S.game?(ls=>T.endLevels(ls.filter(lvPassed).length,ls.length))(levels()):T.endSteps(n,tot)} · ${S.canSave?T.saved:T.notSaved}</p>${indepSolved?`<p>${ft?T.firstTry:T.notFirst}</p>`:''}${collectionHtml(md)}<div class="actions" style="justify-content:center">${S.game?`<button type="button" class="btn secondary" data-act="map">${T.mapBack}</button>`:''}<button type="button" class="btn primary" data-act="list">${T.back}</button></div></section>`+nbHtml();
+    root.innerHTML=header()+`<section class="card lv-end">${S.game?`<img class="lv-endpose" src="${TI('jump')}" alt="" aria-hidden="true">`:''}${medal||'<div class="badge" aria-hidden="true">🏁</div>'}<h1>${T.endTitle}</h1><p>${esc(L.title)}</p><p class="small">${S.game?(ls=>{const ss=stations(ls);return T.endLevels(ss.filter(st=>st.lv.every(j=>lvPassed(ls[j]))).length,ss.length)})(levels()):T.endSteps(n,tot)} · ${S.canSave?T.saved:T.notSaved}</p>${indepSolved?`<p>${ft?T.firstTry:T.notFirst}</p>`:''}${collectionHtml(md)}<div class="actions" style="justify-content:center">${S.game?`<button type="button" class="btn secondary" data-act="map">${T.mapBack}</button>`:''}<button type="button" class="btn primary" data-act="list">${T.back}</button></div></section>`+nbHtml();
     S.view='end';
     window.scrollTo(0,0);
   }
