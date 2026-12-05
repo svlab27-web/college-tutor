@@ -15,6 +15,7 @@
 // GET   /api/curator/help?group_id=…&status=new|all  — обращения группы: «нужна помощь» и «ошибка в ФИО», новые сверху
 // PATCH /api/curator/help/:id                       — { status: 'resolved' | 'new' } — отметить «решено» / вернуть
 // PATCH /api/curator/groups/:id                     — { careful_mode: boolean } — «Бережный режим» потока (эксперт, D6)
+// POST  /api/curator/groups                         — { title, subject_id } — новый поток автора (эксперт): автор — куратор, курс привязан
 //
 // Дату рождения куратор видит — он её вносил. Студенту дата не отдаётся (me.ts).
 
@@ -26,6 +27,7 @@ import { readJson, requireIdentity } from '../session';
 import { groupAccessSql, requireGroup, requireStaff, requireStudent, staffGroups } from '../staff';
 import { carefulOf, setCareful } from '../careful';
 import { editionInfo, isExpert } from '../edition';
+import { GROUP_TITLE } from './admin';
 
 // Эксперт: участники только взрослые (решение Светланы 04.12) — и при правке данных в кабинете, как в анкете (POST /api/join)
 function adultsOnly(f: { birth_year?: number; birth_date?: string | null }): void {
@@ -151,7 +153,64 @@ export async function getCuratorGroups(req: Request): Promise<Response> {
   }));
   // Предметы колледжа — для вкладки «Отчёт»: названия, а методисту и администратору — выбор любого предмета
   const subjects = await sql<{ id: string; title: string; title_kk: string | null }[]>`select id, title, title_kk from subjects order by position, id`;
-  return json(200, { role: staff.role, admin: staff.admin, methodist: staff.methodist, groups, subjects, careful_ready: careful !== null, ...editionInfo() });
+  // Эксперт: «Новый поток» — автору (администратор установки или куратор потока); курсы — с опубликованными уроками,
+  // не администратору — только те, что он уже ведёт (иначе помощник-куратор стал бы «автором» чужого курса: материалы, ссылки)
+  const courses = isExpert() && canCreateGroup(staff, mine) ? await coursesOf(sql, staff) : [];
+  const create = courses.length || (isExpert() && staff.admin) ? { can_create_group: true, courses } : {};
+  return json(200, { role: staff.role, admin: staff.admin, methodist: staff.methodist, groups, subjects, careful_ready: careful !== null, ...create, ...editionInfo() });
+}
+
+// ── Новый поток (эксперт): без него автор упирался в «нет потока» — создать можно было только SQL-ом (63540) ──
+// Поток создаётся сразу рабочим: автор — куратор (список, ссылка курса, тревожные сигналы при «Бережном режиме»),
+// курс привязан (педагог потока = автор с предметом курса: так studentSubjects выдаёт участникам уроки),
+// тьютор включён (tutor_enabled, 009; общий выключатель TUTOR_ACCESS по-прежнему главнее). Язык — только русский.
+
+type Sql = ReturnType<typeof db>;
+
+function canCreateGroup(staff: { admin: boolean }, mine: { curator: boolean }[]): boolean {
+  return staff.admin || mine.some((g) => g.curator);
+}
+
+async function coursesOf(sql: Sql, staff: { id: string; admin: boolean }): Promise<{ id: string; title: string }[]> {
+  return sql<{ id: string; title: string }[]>`
+    select l.subject_id as id, coalesce(s.title, l.subject_id) as title
+      from (select distinct subject_id from lessons where is_published) l
+      left join subjects s on s.id = l.subject_id
+     where ${staff.admin} or exists (
+       select 1 from staff_assignments a where a.user_id = ${staff.id} and a.role = 'teacher' and a.subject_id = l.subject_id)
+     order by s.position nulls last, l.subject_id`;
+}
+
+export async function postCuratorGroup(req: Request): Promise<Response> {
+  if (!isExpert()) throw new HttpError(404, 'not_available', 'Недоступно в этой установке.');
+  const identity = requireIdentity(req);
+  const body = await readJson(req);
+  const sql = db();
+  const staff = await requireStaff(sql, identity.telegramUserId);
+  if (!canCreateGroup(staff, await staffGroups(sql, staff))) {
+    throw new HttpError(403, 'author_only', 'Создать поток может автор курса.');
+  }
+  const title = typeof body.title === 'string' ? body.title.trim().replace(/\s+/g, ' ') : '';
+  if (!GROUP_TITLE.test(title)) throw new HttpError(400, 'bad_title', 'Название потока: до 60 знаков, буквы и цифры, например «Поток январь».');
+  const courses = await coursesOf(sql, staff);
+  const course = courses.find((c) => c.id === body.subject_id);
+  if (!course) throw new HttpError(400, 'bad_course', 'Выберите курс из списка.');
+  const id = await sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext('groups_title'))`; // два нажатия разом — без двух потоков с одним названием
+    const [dup] = await tx`select 1 from groups where lower(title) = lower(${title})`;
+    if (dup) throw new HttpError(409, 'duplicate', 'Поток с таким названием уже есть.');
+    const [{ id }] = await tx<{ id: string }[]>`
+      insert into groups (title, language, tutor_enabled) values (${title}, 'ru', true) returning id`;
+    await tx`
+      insert into staff_assignments (user_id, group_id, role, subject_id, created_by)
+      values (${staff.id}, ${id}, 'curator', null, ${staff.id}), (${staff.id}, ${id}, 'teacher', ${course.id}, ${staff.id})`;
+    return id;
+  });
+  const g = (await staffGroups(sql, staff)).find((x) => x.id === id)!;
+  const careful = await carefulOf(sql, [id]);
+  return json(201, {
+    group: { ...g, can_manage: true, students: 0, linked: 0, ...(careful ? { careful_mode: careful.get(id) ?? false } : {}) },
+  });
 }
 
 // «Бережный режим» потока (D6): включает и выключает автор курса (куратор потока) или администратор.
