@@ -64,7 +64,7 @@ function variantOf(step: Step, index: number): Obj | null {
 const LESSON_FIELDS = ['subject', 'slug', 'title', 'skill', 'minutes', 'week', 'order', 'story', 'material', 'terms'] as const;
 // lab — лаборатория шага (content/lesson.schema.json): только входные значения и формула, ответов в ней нет
 // game: 'luk' — A14: шаг выбора показывается мишенями «Лука» (эксперт); подряд идущие — один уровень на карте
-const STEP_FIELDS = ['id', 'title', 'prompt', 'code', 'answer_type', 'options', 'hints', 'simple', 'independent', 'lab', 'game'] as const;
+const STEP_FIELDS = ['id', 'title', 'prompt', 'code', 'answer_type', 'options', 'hints', 'simple', 'independent', 'lab', 'game', 'stage'] as const;
 const FREE_INPUT_FIELDS = ['prompt', 'answer_type', 'starter_code', 'tests', 'expected', 'label'] as const;
 
 function pick(source: Obj, fields: readonly string[]): Obj {
@@ -435,6 +435,7 @@ export interface Level {
   has_video?: boolean; // у видео: есть ли ссылка в самом файле урока (E2a: иначе ждём загрузку автора)
   part?: [number, number]; // A13: часть общего ролика, секунды
   inherits?: string; // A13: своего видео нет — id шага части, чей ролик играет (кабинет не просит загрузку)
+  stage?: string; // этап карты: подряд идущие уровни с одним stage кабинет показывает одной остановкой (как участнику)
 }
 export function levelsOf(steps: Step[]): Level[] {
   const out: Level[] = [];
@@ -449,6 +450,7 @@ export function levelsOf(steps: Step[]): Level[] {
         title: s.game === 'luk' ? null : typeof s.title === 'string' ? s.title : null,
         kind: s.game === 'luk' ? 'luk' : s.answer_type === 'video' ? 'video' : s.independent ? 'independent' : 'task',
         steps: [s.id],
+        ...(typeof s.stage === 'string' && s.stage.trim() ? { stage: s.stage } : {}),
         ...(s.answer_type === 'video'
           ? { has_video: Boolean(isObj(s.video) && videoUrl(from && isObj(from.video) ? from.video.url : s.video.url)), ...(part ? { part } : {}), ...(from ? { inherits: from.id } : {}) }
           : {}),

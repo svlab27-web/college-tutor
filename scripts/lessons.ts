@@ -298,6 +298,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
     }
     errors.push(...askStepErrors(s, at)); // личный вопрос open (A10, docs/ai-ask.md); ask — только у него
     errors.push(...personalErrors(s, at, (steps as unknown[]).slice(0, i).filter(isObj))); // A15б: темы, оценка, пьедестал
+    errors.push(...stageErrors(steps as unknown[], i, at));
     if (type === 'video') checkVideo(s, at, errors, srcs[i] >= 0);
     else if ('video' in s) errors.push(`${at}.video: только у шага с answer_type video`);
     if (type === 'code' && 'tests' in s) checkTests(s.tests, `${at}.tests`, errors);
@@ -462,6 +463,24 @@ function checkVideo(s: Obj, at: string, errors: string[], inherits = false) {
   if (wrong.length) errors.push(`${at}: у видео нет ответа — уберите ${wrong.join(', ')}`);
 }
 
+// Этап карты (stage): подряд идущие шаги с одним stage — одна остановка на карте участника и в кабинете автора
+// (часть видео + её «Лук», вопросы задания). Название этапа — сам stage. Без stage этап = уровень, как раньше.
+export const STAGE_MAX = 60;
+function stageErrors(steps: unknown[], i: number, at: string): string[] {
+  const s = steps[i] as Obj, prev = i > 0 && isObj(steps[i - 1]) ? (steps[i - 1] as Obj) : null;
+  const e: string[] = [];
+  if ('stage' in s) {
+    if (!isExpert()) e.push(`${at}.stage: этапы карты — только в режиме «эксперт» (в колледже карты урока нет)`);
+    else if (!isStr(s.stage) || (s.stage as string).length > STAGE_MAX) e.push(`${at}.stage: непустая строка до ${STAGE_MAX} знаков`);
+    else if (prev?.stage !== s.stage && steps.slice(0, i).some((x) => isObj(x) && x.stage === s.stage)) {
+      e.push(`${at}.stage: этап «${s.stage}» уже был выше — шаги одного этапа идут подряд`);
+    }
+  }
+  // подряд идущие выстрелы «Лука» — один уровень: этап не делит серию
+  if (s.game === 'luk' && prev?.game === 'luk' && prev.stage !== s.stage) e.push(`${at}.stage: выстрелы одного «Лука» — в одном этапе`);
+  return e;
+}
+
 // «Скелет» урока — всё, что в переводе обязано совпадать с основным файлом (003)
 export function structureOf(c: Obj): Json {
   const steps = (Array.isArray(c.steps) ? c.steps : []) as Obj[];
@@ -470,8 +489,9 @@ export function structureOf(c: Obj): Json {
     slug: c.slug ?? null,
     // термины перевода — те же по порядку: на них по номеру ссылаются topic_terms (переводятся только тексты)
     terms: Array.isArray(c.terms) ? c.terms.length : 0,
-    steps: steps.map((s) => ({
+    steps: steps.map((s, i) => ({
       id: s.id ?? null,
+      stage: isStr(s.stage) ? (i > 0 && steps[i - 1].stage === s.stage ? 'join' : 'start') : null, // этапы карты — те же; название переводится
       answer_type: s.answer_type ?? null,
       independent: s.independent ?? false,
       game: s.game ?? null, // A14: уровни карты не должны зависеть от языка
