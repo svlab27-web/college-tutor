@@ -148,7 +148,10 @@
     const Ed=window.Ed,expert=!!(Ed&&Ed.expert);
     if(expert)Ed.apply('learn',T,lang); // #108: «автор курса», «Модуль n», на «вы»
     S.game=expert; // A11 «Проходка»: у эксперта урок открывается картой уровней; колледж — как раньше
-    if(me&&me.registered&&me.user&&(me.user.role==='teacher'||me.user.role==='admin')){showProto();return} // куратор — в кабинете
+    // Автор, открывший ссылку своего курса, проходит его участником (role.js); остальные сотрудники — в кабинете
+    const tgSp=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe&&Telegram.WebApp.initDataUnsafe.start_param)||'';
+    const asPupil=expert&&/^c_/.test(tgSp)&&me&&me.join&&(me.join.status==='joined'||me.join.status==='already_yours');
+    if(me&&me.registered&&me.user&&(me.user.role==='teacher'||me.user.role==='admin')&&!asPupil){showProto();return} // куратор — в кабинете
     if(!me){showProto();whenReady(()=>say(T.offline));return}
     S.me=me;
     const r=await api('/api/lessons?lang='+lang,{},4500).catch(()=>null); // дольше — уже виден прототип, экран не подменяем

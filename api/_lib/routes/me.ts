@@ -68,7 +68,11 @@ export async function getMe(req: Request): Promise<Response> {
   const user = await findUser(db(), identity.telegramUserId);
   // Ссылка курса (expert): новый Telegram — только смотрим (анкета — POST /api/join); участник в базе — сразу в поток
   if (isCourseToken(identity.startParam)) {
-    join = user ? await joinCourseAsUser(db(), user, identity.startParam) : await previewCourse(db(), identity.startParam);
+    // Автор своего курса без года рождения или согласия — сначала анкета участника (ready = false)
+    const ready = user && user.role !== 'student'
+      ? user.birth_year !== null && (await consentFlags(db(), user.id, consentVersion())).hasConsent
+      : true;
+    join = user ? await joinCourseAsUser(db(), user, identity.startParam, ready) : await previewCourse(db(), identity.startParam);
   }
   if (!user) {
     // Без личной ссылки — демо: в базу ничего не пишем
@@ -148,7 +152,7 @@ export async function postJoin(req: Request): Promise<Response> {
     language: 'ru', // эксперт — только русский (решение Светланы 04.12)
     consentVersion: consentVersion(),
   });
-  if (!r.userId) throw new HttpError(409, r.join.status, JOIN_REFUSED[r.join.status] ?? JOIN_REFUSED.invalid);
+  if (!r.userId) throw new HttpError(409, r.join.status, JOIN_REFUSED[r.join.status] ?? JOIN_REFUSED.invalid); // автор своего потока — userId есть (courseLinks.ts)
   const user = await findUser(sql, identity.telegramUserId);
   return json(200, await profile(user!, identity, r.join));
 }
