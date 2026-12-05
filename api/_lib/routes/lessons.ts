@@ -33,6 +33,7 @@ import {
   type LessonProgress,
   type Lang,
 } from '../lessons';
+import { applyFiles, filesOf, missingTable } from '../lessonFiles';
 import { HIDDEN_TEXT, typedPii } from '../pii';
 import { loadPiiDict } from '../piiDict';
 import { consentVersion, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
@@ -270,12 +271,19 @@ export async function getLesson(req: Request): Promise<Response> {
   const { content, language } = contentOf(row);
   const seed = seedOf(v);
   const solved = v.user ? await solvedSteps(sql, v.user.id, row.id) : new Set<string>();
-  const lesson = {
+  let lesson: Obj = {
     id: row.id,
     ...publicLesson(content, (s) => variantIndex(seed, row.id, s), solved),
     language,
     is_published: row.is_published,
   };
+  // E2a: видео и материалы, загруженные автором (018). Нет таблиц или сбой — урок как в файле.
+  try {
+    const files = await filesOf(sql, [{ subject: row.subject_id, slug: row.slug }]);
+    if (files.length) lesson = applyFiles(lesson, files, v.telegramUserId);
+  } catch (e) {
+    if (!missingTable(e)) console.error('lesson files', (e as Error)?.message);
+  }
   const progress = v.user ? await lessonProgress(sql, v.user.id, row.id, row.content) : null;
   // Последняя попытка по каждому шагу — для «Объясни мой ответ» на шаге, проверенном в прошлый раз (#79).
   // Самостоятельной нет: по ней тьютор закрыт.

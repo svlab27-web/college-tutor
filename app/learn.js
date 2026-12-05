@@ -53,7 +53,11 @@
     lukHow:'Нажмите на мишень с верным ответом. Звёзды уровня считаются по попаданиям с первого выстрела. Промах: появится подсказка, стреляйте ещё раз.',
     lukHit:'🎯 В цель!',lukMiss:'Мимо. Прочитайте подсказку и стреляйте ещё раз.',lukMissTag:'мимо',lukHitTag:'в цель',
     lukNext:'Следующий выстрел ›',lukToSum:'Итог серии ›',lukDone:'Серия пройдена',
-    lukSum:(a,b)=>`В цель с первого выстрела: ${a} из ${b}`,lukRetry:n=>`Не с первого выстрела: ${n}`
+    lukSum:(a,b)=>`В цель с первого выстрела: ${a} из ${b}`,lukRetry:n=>`Не с первого выстрела: ${n}`,
+    // E2a: видео и материалы, загруженные автором курса
+    vChat:'▶ Прислать видео в чат',vChatNote:'Видео большое: бот пришлёт его в чат. Посмотрите и вернитесь сюда, чтобы отметить просмотр.',
+    vSent:'Видео в чате с ботом. Посмотрите и вернитесь к уроку.',vNone:'Видео появится здесь, когда автор курса его загрузит.',
+    mats:'📎 Материалы урока',matOpen:'Открыть',matChat:'Прислать в чат',matSent:'Файл в чате с ботом.'
   },kk:{
     brand:'Менің колледжім',all:'← Барлық сабақтар',week:n=>`${n}-апта`,extra:'Қосымша',min:'мин',
     start:'Бастау',cont:'Жалғастыру',done:'Өтілді ✓',again:'Қайталау',
@@ -95,7 +99,10 @@
     lukHow:'Дұрыс жауабы бар нысананы басыңыз. Деңгей жұлдыздары бірінші атыстан дәл тигендер бойынша есептеледі. Тимесе, кеңес шығады, қайта атыңыз.',
     lukHit:'🎯 Дәл тиді!',lukMiss:'Тимеді. Кеңесті оқып, қайта атыңыз.',lukMissTag:'тимеді',lukHitTag:'дәл тиді',
     lukNext:'Келесі атыс ›',lukToSum:'Серия қорытындысы ›',lukDone:'Серия өтілді',
-    lukSum:(a,b)=>`Бірінші атыстан дәл тиді: ${a}/${b}`,lukRetry:n=>`Бірінші атыстан емес: ${n}`
+    lukSum:(a,b)=>`Бірінші атыстан дәл тиді: ${a}/${b}`,lukRetry:n=>`Бірінші атыстан емес: ${n}`,
+    vChat:'▶ Бейнені чатқа жіберу',vChatNote:'Бейне үлкен: бот оны чатқа жібереді. Көріп болған соң, белгі қою үшін осында оралыңыз.',
+    vSent:'Бейне ботпен чатта. Көріп, сабаққа оралыңыз.',vNone:'Бейне курс авторы жүктегенде осында пайда болады.',
+    mats:'📎 Сабақ материалдары',matOpen:'Ашу',matChat:'Чатқа жіберу',matSent:'Файл ботпен чатта.'
   }}[lang];
 
   const plural=(n,f)=>{const a=Math.abs(n)%100,b=a%10;return a>10&&a<20?f[2]:b===1?f[0]:b>=2&&b<=4?f[1]:f[2]};
@@ -159,7 +166,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
 .lv-small{font-size:12px;padding:6px 0}.lv-stats{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}.lv-stats span{border:1px solid var(--line);background:var(--white);border-radius:20px;padding:6px 12px;font-size:12px;font-weight:600}.lv-lab{margin:16px 0 4px;padding:14px;border:1px dashed #9cb98a;border-radius:12px;background:#f6f9ef}html[data-theme=dark] .lv-lab{background:#18221d;border-color:#4f6b48}.lv-lab table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.lv-lab td,.lv-lab th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}.lv-lab th{font-size:11px;color:var(--muted);font-weight:500}.lv-lab .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.lv-lab input{width:140px}.lv-medal{font-size:44px;line-height:1;margin-bottom:8px}.lv-term{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline dotted #5c8f63 2px;text-underline-offset:3px;cursor:help}.lv-tutor{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.lv-tbtns{display:flex;gap:8px;flex-wrap:wrap}.lv-terms{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.lv-terms span{font-size:12px;color:var(--muted)}.lv-terms button{border:1px dashed #9cb98a;background:transparent;color:var(--ink);border-radius:16px;padding:4px 10px;font-size:12px;cursor:pointer}.lv-msgs{display:grid;gap:8px;margin-top:10px}.lv-msg{max-width:88%;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}.lv-msg.me{justify-self:end;background:#eef0ea}.lv-msg.ai{justify-self:start;background:#e6f1df;border:1px solid #cfe2c2}.lv-msg.ai b{display:block;font-size:11px;color:#3a6b4a;margin-bottom:3px}.lv-msg.ai.fb{background:#f4f1e6;border-color:#e2dcc5}.lv-msg.ai.fb b{color:#7a6a3a}html[data-theme=dark] .lv-msg.ai.fb{background:#2a2719;border-color:#4a4430}.lv-msg code{font:12.5px ui-monospace,SFMono-Regular,Consolas,monospace;background:#0000000d;border-radius:4px;padding:0 4px}.lv-msg.note{justify-self:start;background:transparent;border:0;padding:0 4px;font-size:12px;color:var(--muted)}html[data-theme=dark] .lv-msg.me{background:#26302b}html[data-theme=dark] .lv-msg.ai{background:#1c2b22;border-color:#2f4a38}html[data-theme=dark] .lv-msg.ai b{color:#9fcfa9}.lv-ask{margin-top:10px}.lv-ask textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--white);color:var(--ink)}.lv-ask .row{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}.lv-ask .cnt{font-size:12px;color:var(--muted);margin-left:auto}.lv-end{text-align:center;padding:28px 10px}.lv-end .badge{margin:0 auto 16px}`;
     st.textContent+=`.lv-video{margin:14px 0 4px}.lv-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
 .lv-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.lv-video video{display:block;width:100%;max-height:70vh;border-radius:12px;background:#000}
-.lv-video .lv-small{display:inline-block;margin-top:6px}.lv-tr{margin:12px 0 0}.lv-tr summary{cursor:pointer;font-size:13px;font-weight:600}.lv-tr p{margin:8px 0 0}`;
+.lv-video .lv-small{display:inline-block;margin-top:6px}.lv-mats{display:grid;gap:8px;margin-top:8px}.lv-mat{display:flex;gap:10px;align-items:center}.lv-mat .grow{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}.lv-tr{margin:12px 0 0}.lv-tr summary{cursor:pointer;font-size:13px;font-weight:600}.lv-tr p{margin:8px 0 0}`;
     // A11 «Проходка»: карта уровней урока
     st.textContent+=`.lv-mhead{display:flex;gap:12px;align-items:center}.lv-mhead .lv-medal{margin:0;font-size:38px}.lv-mhead p{margin:2px 0 0}
 .lv-map{list-style:none;margin:6px 0 0;padding:8px 0 4px;position:relative}.lv-map:before{content:'';position:absolute;left:50%;top:18px;bottom:18px;border-left:3px dashed var(--line);transform:translateX(-50%)}
@@ -300,7 +307,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     const started=!all&&lvSteps(ls[ci]).some(x=>passed(x)||S.result[x.id]||S.lastAttempt&&S.lastAttempt[x.id]);
     const go=all?`<button type="button" class="btn primary" data-act="end">${T.goEnd}</button>`:`<button type="button" class="btn primary" data-lvl="${ci}">${started?T.goOn:T.go} ${ci+1}</button>`;
     const top=`<div class="lv-head"><button type="button" class="btn plain" data-act="list" style="padding-left:0">${T.all}</button><div class="eyebrow">${esc(L.skill)}</div><h1>${esc(L.title)}</h1><p class="small" style="margin:0">${all?T.mapAll:T.levelOf(ci+1,n)}</p></div>`;
-    root.innerHTML=header()+top+medal+`<section class="card"><ol class="lv-map">${items}</ol><p class="small" style="margin:10px 0 0">${T.starsHow}</p><div class="actions" style="margin-top:12px">${go}</div></section>`;
+    root.innerHTML=header()+top+medal+matsHtml()+`<section class="card"><ol class="lv-map">${items}</ol><p class="small" style="margin:10px 0 0">${T.starsHow}</p><div class="actions" style="margin-top:12px">${go}</div></section>`;
     S.justDone=null;
     back(true);
     if(toTop)window.scrollTo(0,0);
@@ -367,7 +374,10 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     }
   }
   function videoHtml(s){
-    const v=s.video||{},url=/^https:\/\//.test(v.url||'')?v.url:'',src=/^https:\/\//.test(v.src||'')?v.src:'';
+    const v=s.video||{};
+    if(v.kind==='tg')return tgVideoHtml(s,v); // E2a: видео загрузил автор курса (файл в Telegram)
+    const url=/^https:\/\//.test(v.url||'')?v.url:'',src=/^https:\/\//.test(v.src||'')?v.src:'';
+    if(!url&&!src)return `<div class="lv-video"><p class="small muted">🎬 ${T.vNone}</p></div>`;
     const out=url?`<button type="button" class="btn ${v.kind==='link'||!src?'primary':'plain lv-small'}" data-act="vout">${v.kind==='link'||!src?T.vOpen:T.vOut}</button>`:'';
     const player=!src||v.kind==='link'?'':v.kind==='file'
       ?`<video controls playsinline preload="metadata" src="${esc(src)}"></video>`
@@ -377,6 +387,31 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     const box=player?`<div data-vbox="${esc(S.lesson.id+'|'+s.id+'|'+src)}">${player}</div>`:'';
     const tr=v.transcript?`<details class="lv-tr" data-tr="${esc(s.id)}"${S.trOpen[s.id]?' open':''}><summary>${T.vText}</summary><p class="small lv-prompt">${esc(v.transcript)}</p></details>`:'';
     return `<div class="lv-video">${mins}${box}${out}</div>${tr}`;
+  }
+  // Файл до 20 МБ — плеер по подписанной ссылке на наш адрес (/api/lesson-file); больше — бот пришлёт в чат
+  const ownSrc=x=>typeof x==='string'&&/^\/api\/lesson-file\?[\w=&%.-]+$/.test(x)?x:'';
+  function tgVideoHtml(s,v){
+    const src=ownSrc(v.src),mins=v.minutes?`<div class="small muted">🎬 ${esc(v.minutes)} ${T.min}</div>`:'';
+    const tr=v.transcript?`<details class="lv-tr" data-tr="${esc(s.id)}"${S.trOpen[s.id]?' open':''}><summary>${T.vText}</summary><p class="small lv-prompt">${esc(v.transcript)}</p></details>`:'';
+    const body=src?`<div data-vbox="${esc(S.lesson.id+'|'+s.id+'|'+src.split('&s=')[0])}"><video controls playsinline preload="metadata" controlslist="nodownload" disablepictureinpicture src="${esc(src)}"></video></div>`
+      :`<p class="small" style="margin:8px 0">${T.vChatNote}</p><button type="button" class="btn primary" data-act="fsend" data-file="${esc(v.file||'')}">${T.vChat}</button>`;
+    return `<div class="lv-video">${mins}${body}</div>${tr}`;
+  }
+  // Материалы урока для участников (тетрадь, файлы): открыть по ссылке или прислать в чат
+  function matsHtml(){
+    const fs=Array.isArray(S.lesson&&S.lesson.files)?S.lesson.files:[];if(!fs.length)return '';
+    const ic={video:'🎬',audio:'🎧',photo:'🖼',document:'📄'};
+    return `<section class="card" style="margin-bottom:12px"><b>${T.mats}</b><div class="lv-mats">${fs.map(f=>{const src=ownSrc(f.src);
+      return `<div class="lv-mat"><span aria-hidden="true">${ic[f.kind]||'📄'}</span><span class="grow">${esc(f.title)}</span>${src?`<a class="btn secondary lv-small" href="${esc(src)}" target="_blank" rel="noopener" data-act="fopen">${T.matOpen}</a>`:`<button type="button" class="btn secondary lv-small" data-act="fsend" data-file="${esc(f.id)}">${T.matChat}</button>`}</div>`}).join('')}</div></section>`;
+  }
+  async function sendFile(b){
+    const id=b.dataset.file;if(!id||!S.lesson)return;b.disabled=true;
+    const isVideo=S.lesson.steps.some(x=>x.video&&x.video.file===id);
+    const r=await api('/api/lesson-file/send',{method:'POST',body:JSON.stringify({lesson_id:S.lesson.id,file_id:id,lang})}).catch(()=>null);
+    b.disabled=false;
+    if(!r){say(T.fail);return}
+    if(!r.ok){say(srvMsg(r));return}
+    say(isVideo?T.vSent:T.matSent);
   }
   function openOut(s){
     const u=s&&s.video&&s.video.url;if(!u||!/^https:\/\//.test(u))return;
@@ -526,7 +561,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
   }
 
   async function onClick(e){
-    const b=e.target.closest('button');if(!b)return;
+    const b=e.target.closest('button,a[data-act]');if(!b)return;
     if(b.dataset.sub){S.subject=b.dataset.sub;list();return}
     if(b.dataset.open){open(b.dataset.open);return}
     if(b.dataset.run){runCode(b.dataset.run,b);return}
@@ -563,6 +598,8 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
       if(S.idx<S.lesson.steps.length-1){S.idx++;lesson(true)}else end();return}
     if(a==='check'){check(s,b);return}
     if(a==='vout'){openOut(s);return}
+    if(a==='fsend'){sendFile(b);return}
+    if(a==='fopen'){const u=ownSrc(b.getAttribute('href'));if(u&&tg.openLink){e.preventDefault();try{tg.openLink(location.origin+u);return}catch(x){}window.open(u,'_blank','noopener')}return}
     if(b.dataset.term!==undefined&&s){const x=(S.lesson.terms||[])[+b.dataset.term];if(x)askTutor(s,'term',{term:x.term},T.whatIs(x.term));return}
     if(a==='tex'){const res=S.result[s.id],last=S.lastAttempt&&S.lastAttempt[s.id];const id=res&&res.attempt_id||last&&last.attempt_id;if(id)askTutor(s,'explain',{attempt_id:id},T.explainMine);return}
     if(a==='task'){keepInputs();tutorOf(s).open=true;lesson();const ta=root.querySelector('[data-tq]');if(ta){ta.focus();ta.scrollIntoView({block:'center'})}return}

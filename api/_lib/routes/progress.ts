@@ -8,6 +8,7 @@
 import { db } from '../db';
 import { groupSubjects } from '../groupSubjects';
 import { json } from '../http';
+import { canManageSubject, filesOf, fmtSize, missingTable } from '../lessonFiles';
 import { levelsOf, medalOf, starsOf, stepsOf, type Medal, type StepStars } from '../lessons';
 import { consentVersion, profileStatus, todayInKazakhstan } from '../profile';
 import { requireIdentity } from '../session';
@@ -111,10 +112,28 @@ export async function getCuratorProgress(req: Request): Promise<Response> {
     };
   };
 
+  // E2a: материалы урока для кабинета (что загружено). Нет таблиц (018 не применена) — files_ready: false, загрузку прячем.
+  let files: Awaited<ReturnType<typeof filesOf>> = [];
+  let filesReady = true;
+  try {
+    files = await filesOf(sql, lessons.map((l) => ({ subject: l.subject, slug: l.slug })));
+  } catch (e) {
+    if (!missingTable(e)) throw e;
+    filesReady = false;
+  }
+
+  // Загружать может автор курса (педагог предмета) или администратор; куратору кнопки не показываем
+  const canUpload = new Map<string, boolean>();
+  if (filesReady) for (const s of new Set(lessons.map((l) => l.subject))) canUpload.set(s, await canManageSubject(sql, staff, s));
+
   const today = todayInKazakhstan();
   return json(200, {
     group_id: groupId,
-    lessons: lessons.map((l) => ({ id: l.id, subject: l.subject, slug: l.slug, title: l.title, steps_total: stepsOf(l.content).length, levels: levelsOf(stepsOf(l.content)) })),
+    files_ready: filesReady,
+    lessons: lessons.map((l) => ({ id: l.id, subject: l.subject, slug: l.slug, title: l.title, steps_total: stepsOf(l.content).length, levels: levelsOf(stepsOf(l.content)),
+      can_upload: canUpload.get(l.subject) === true,
+      files: files.filter((f) => f.subject_id === l.subject && f.slug === l.slug)
+        .map((f) => ({ id: f.id, slot: f.slot, kind: f.kind, title: f.title, url: f.url, size: f.size, size_text: fmtSize(f.size) })) })),
     students: students.map((s) => ({
       id: s.id,
       full_name: s.full_name,

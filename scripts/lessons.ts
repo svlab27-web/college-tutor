@@ -10,6 +10,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { normalizeText, TEXT_ANSWER_MAX } from '../api/_lib/lessons';
+import { isExpert } from '../api/_lib/edition';
 import { VIDEO_URL_MAX, videoUrl } from '../api/_lib/video';
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
@@ -438,7 +439,9 @@ function checkVideo(s: Obj, at: string, errors: string[]) {
   if (!isObj(v)) return errors.push(`${at}.video: нужен { url, transcript, minutes? }`);
   const extra = Object.keys(v).filter((k) => !VIDEO_KEYS.includes(k));
   if (extra.length) errors.push(`${at}.video: лишние поля ${extra.join(', ')}`);
-  if (!videoUrl(v.url)) errors.push(`${at}.video.url: ссылка https://… без пробелов, не длиннее ${VIDEO_URL_MAX} знаков`);
+  // E2a: ссылки может не быть — видео загрузит автор курса в кабинете (lesson_files); есть — должна быть верной
+  if (!('url' in v) && !isExpert()) errors.push(`${at}.video.url: нужна ссылка на видео (загрузка в кабинете есть только в режиме «эксперт»)`);
+  if ('url' in v && !videoUrl(v.url)) errors.push(`${at}.video.url: ссылка https://… без пробелов, не длиннее ${VIDEO_URL_MAX} знаков`);
   if ('minutes' in v && !(Number.isInteger(v.minutes) && (v.minutes as number) >= 1 && (v.minutes as number) <= 600)) {
     errors.push(`${at}.video.minutes: целое число минут, 1…600`);
   }

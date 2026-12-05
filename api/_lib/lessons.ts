@@ -389,6 +389,7 @@ export interface Level {
   title: string | null; // у «Лука» null: кабинет пишет «Лук: N вопросов»
   kind: LevelKind;
   steps: string[];
+  has_video?: boolean; // у видео: есть ли ссылка в самом файле урока (E2a: иначе ждём загрузку автора)
 }
 export function levelsOf(steps: Step[]): Level[] {
   const out: Level[] = [];
@@ -400,6 +401,7 @@ export function levelsOf(steps: Step[]): Level[] {
         title: s.game === 'luk' ? null : typeof s.title === 'string' ? s.title : null,
         kind: s.game === 'luk' ? 'luk' : s.answer_type === 'video' ? 'video' : s.independent ? 'independent' : 'task',
         steps: [s.id],
+        ...(s.answer_type === 'video' ? { has_video: Boolean(isObj(s.video) && videoUrl(s.video.url)) } : {}),
       });
   }
   return out;
