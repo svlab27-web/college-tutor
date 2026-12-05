@@ -353,6 +353,11 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
         if (!Array.isArray(s.hints) || !s.hints.length) errors.push(`${at}.hints: у «Лука» нужна хотя бы одна подсказка`);
       }
     }
+    // пояснение «почему ответ верный» после попадания (как в закрытой v2): выдаёт ответ, поэтому приходит только после верного
+    if ('why' in s) {
+      if (s.game !== 'luk') errors.push(`${at}.why: пояснение после попадания бывает только у выстрела «Лука» (game: "luk")`);
+      else if (!isStr(s.why) || Array.from(s.why as string).length > WHY_MAX) errors.push(`${at}.why: непустая строка до ${WHY_MAX} знаков`);
+    }
     if ('free_input' in s) {
       if (!Array.isArray(s.free_input)) errors.push(`${at}.free_input: массив`);
       else s.free_input.forEach((f, j) => {
@@ -466,6 +471,7 @@ function checkVideo(s: Obj, at: string, errors: string[], inherits = false) {
 // Этап карты (stage): подряд идущие шаги с одним stage — одна остановка на карте участника и в кабинете автора
 // (часть видео + её «Лук», вопросы задания). Название этапа — сам stage. Без stage этап = уровень, как раньше.
 export const STAGE_MAX = 60;
+export const WHY_MAX = 300; // «почему верно» у выстрела «Лука»: одна-две фразы в реплике Тьютора
 function stageErrors(steps: unknown[], i: number, at: string): string[] {
   const s = steps[i] as Obj, prev = i > 0 && isObj(steps[i - 1]) ? (steps[i - 1] as Obj) : null;
   const e: string[] = [];
@@ -495,6 +501,7 @@ export function structureOf(c: Obj): Json {
       answer_type: s.answer_type ?? null,
       independent: s.independent ?? false,
       game: s.game ?? null, // A14: уровни карты не должны зависеть от языка
+      why: isStr(s.why), // пояснение после попадания: в переводе там же, текст переводится
       personal: personalStructure(s) as Json, // A15б: число тем, критериев, вопросов и ссылки from — те же в переводе
       expected: s.expected ?? null,
       tests: s.tests ?? null,
