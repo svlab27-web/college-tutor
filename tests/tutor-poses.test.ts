@@ -122,3 +122,53 @@ test('тексты реакций — на двух языках, без дли�
 test('финал: «До серебра» только если в уроке есть самостоятельная задача (как на карте)', () => {
   assert.match(js, /\$\{T\.medalNext\[md\]&&\(md!=='bronze'\|\|L\.steps\.some\(x=>x\.independent\)\)\?` \$\{T\.medalNext\[md\]\}`:''\}/);
 });
+
+// Замечания Эльвиры 05.12 (прошла урок участником): Тьютор на карте мелкий, «Лук» без тира, в чате непонятная голова
+test('карта: Тьютор у уровня крупнее (68×102 вместо 40×60) и не наезжает на соседние уровни', () => {
+  assert.match(js, /\.lv-hero\{position:absolute;top:calc\(50% - 51px\);width:68px;height:102px;/);
+  assert.match(js, /\.lv-map li:nth-child\(odd\) \.lv-hero\{right:-74px\}\.lv-map li:nth-child\(even\) \.lv-hero\{left:-74px\}/);
+  assert.match(js, /\.lv-map li\{position:relative;width:62%;margin:16px 0\}/); // фигура выше уровня: запас по вертикали
+});
+
+test('«Лук» как тир в закрытой v2: мишени покачиваются, кольцо вздрагивает, «+1 ⭐» всплывает, конфетти на итоге', () => {
+  assert.match(js, /\.lv-targets\{[^}]*background:linear-gradient\(/); // сцена: небо и трава
+  assert.match(js, /\.lv-target\{[^}]*animation:lvsway 4s ease-in-out infinite\}/);
+  assert.match(js, /@keyframes lvsway\{50%\{transform:translateY\(-8px\)\}\}/);
+  assert.match(js, /\.lv-target\.hit\.fly \.ring\{animation:lvhitr \.5s \.4s\}/);
+  assert.match(js, /@keyframes lvhitr\{40%\{transform:scale\(1\.18\)\}\}/);
+  assert.match(js, /@keyframes lvrise\{/);
+  assert.match(js, /@keyframes lvfall\{to\{transform:translateY\(720px\) rotate\(540deg\)\}\}/);
+  // «+1 ⭐» только у свежего попадания с первого выстрела (звезда засчитана), не при пересмотре
+  assert.match(js, /\$\{isHit&&fly&&starsFor\(s\)===3\?'<span class="lv-plus" aria-hidden="true">\+1 ⭐<\/span>':''\}/);
+  assert.match(js, /<section class="card lv-luksum">\$\{confetti\(\)\}\$\{k3\?`<span class="lv-plus" aria-hidden="true">\+\$\{k3\} ⭐<\/span>`:''\}/);
+  assert.match(js, /const confetti=\(\)=>`<div class="lv-confw" aria-hidden="true">/);
+  // без движения по настройке системы: мишени стоят, конфетти нет
+  assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-target,\.lv-target\.hit\.fly \.ring,\.lv-target\.hit\.fly \.ring:after,\.lv-plus\{animation:none\}\.lv-confw\{display:none\}\}/);
+  assert.match(js, /html\[data-theme=dark\] \.lv-targets\{/);
+});
+
+test('чат «Спросить тьютора»: у эксперта последний ответ с Тьютором целиком, без круглой головы; в колледже как раньше', () => {
+  const run = (game: boolean) => {
+    const ctx: Obj = {
+      S: { game, canSave: true, tutorOn: true, marked: {}, lesson: { terms: [] }, lastAttempt: {}, tutor: {} },
+      T: { ...T, fromLesson: '📘 Из урока', explain: 'Объясни', ask: 'Спросить', left: (n: number) => `${n}`, tutorPh: '', send: '', cancel: '', gotIt: 'Понятно', terms: '', thinking: '…' },
+      esc: (x: string) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+      codeSpans: (h: string) => h, isPers: () => false,
+    };
+    vm.runInNewContext(`const TI=n=>\`img/tutor/\${n}.webp\`;const tName=${js.match(/const tName=(.*?);/)![1]};
+      ${fnSrc('tSay')}${fnSrc('tutorOf')}${fnSrc('tutorHtml')}this.tutorHtml=tutorHtml;this.tutorOf=tutorOf;`, ctx);
+    const s = { id: 's1', answer_type: 'choice' };
+    ctx.tutorOf(s).msgs = [{ who: 'me', text: 'Вопрос 1' }, { who: 'ai', text: 'Ответ 1' }, { who: 'me', text: 'Вопрос 2' }, { who: 'ai', text: 'Ответ <2>' }, { who: 'ai', text: 'Из урока', fb: true }];
+    return ctx.tutorHtml(s, null) as string;
+  };
+  const g = run(true);
+  assert.doesNotMatch(g, /avatar-80|lv-av/);
+  assert.equal((g.match(/<img /g) ?? []).length, 1, 'фигура одна, у последнего ответа Тьютора');
+  assert.match(g, /<div class="lv-tsay"><img class="lv-pose" src="img\/tutor\/clarify\.webp" alt="" aria-hidden="true"><div class="lv-msg ai"><b>Тьютор<\/b>Ответ &lt;2&gt;<\/div><\/div>/);
+  assert.match(g, /<div class="lv-msg ai"><b>Тьютор<\/b>Ответ 1<\/div>/); // прежний ответ с подписью
+  assert.match(g, /<div class="lv-msg ai fb"><b>📘 Из урока<\/b>Из урока<\/div>/); // запасной ответ не от Тьютора, без фигуры
+  const c = run(false);
+  assert.doesNotMatch(c, /<img /);
+  assert.equal((c.match(/<b>🧑‍🏫 Тьютор<\/b>/g) ?? []).length, 2);
+  assert.ok(!existsSync(resolve(APP, 'img', 'tutor', 'avatar-80.webp')), 'голова больше нигде не нужна');
+});

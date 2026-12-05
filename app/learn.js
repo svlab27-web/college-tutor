@@ -197,7 +197,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
 .lv-nb{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--white)}.lv-nb p,.lv-nbi p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}.lv-nbook{margin:12px 0}.lv-nbi{margin-top:10px}.lv-coll{margin:16px 0 4px}.lv-cicons{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;font-size:26px;line-height:1.2}.lv-cempty{color:var(--muted);font-size:22px}
 .lv-mhead{display:flex;gap:12px;align-items:center}.lv-mhead .lv-medal{margin:0;font-size:38px}.lv-mhead p{margin:2px 0 0}
 .lv-map{list-style:none;margin:6px 0 0;padding:8px 0 4px;position:relative}.lv-map:before{content:'';position:absolute;left:50%;top:18px;bottom:18px;border-left:3px dashed var(--line);transform:translateX(-50%)}
-.lv-map li{position:relative;width:62%;margin:10px 0}.lv-map li:nth-child(even){margin-left:38%}
+.lv-map li{position:relative;width:62%;margin:16px 0}.lv-map li:nth-child(even){margin-left:38%}
 .lv-plat{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:16px;padding:10px 12px;cursor:pointer;font:inherit;box-shadow:0 4px 0 var(--line)}
 .lv-plat .n{flex:0 0 auto;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--line);color:var(--ink)}
 .lv-plat.done .n{background:var(--green);color:#fff}.lv-plat.cur{border:2px solid var(--green)}.lv-plat.cur .n{background:var(--lime);color:var(--green)}
@@ -207,30 +207,42 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
 @keyframes lvpop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.25);opacity:1}100%{transform:scale(1)}}
 @keyframes lvhop{0%{transform:translateY(0)}35%{transform:translateY(-12px)}60%{transform:translateY(0)}80%{transform:translateY(-4px)}100%{transform:translateY(0)}}
 @media (prefers-reduced-motion:reduce){.lv-plat.pop .lv-stars,.lv-plat.hop .n{animation:none}}
-.lv-av{width:18px;height:18px;border-radius:50%;vertical-align:-4px;margin-right:4px}
-.lv-tsay{display:flex;gap:6px;align-items:flex-end;margin-top:10px}.lv-tsay .lv-pose{width:56px;height:84px;object-fit:contain;flex:0 0 auto}.lv-tsay .lv-msg{max-width:none;flex:1;min-width:0}
+.lv-tsay{display:flex;gap:6px;align-items:flex-end;margin-top:10px}.lv-msgs>.lv-tsay{margin-top:0}.lv-tsay .lv-pose{width:56px;height:84px;object-fit:contain;flex:0 0 auto}.lv-tsay .lv-msg{max-width:none;flex:1;min-width:0}
 .lv-tsay .lv-msg p{margin:6px 0 0;white-space:normal}.lv-tsay .lv-ser{display:block;margin-top:6px;font-weight:700}
 .lv-tsay.miss .lv-msg.ai{background:#fbf3e2;border-color:#ecd9ad}.lv-tsay.miss .lv-msg.ai b{color:#7a5a1a}
 .lv-tsay.jump .lv-pose{animation:lvbounce .8s ease-out}
-.lv-hero{position:absolute;top:calc(50% - 30px);width:40px;height:60px;object-fit:contain;pointer-events:none}.lv-map li:nth-child(odd) .lv-hero{right:-46px}.lv-map li:nth-child(even) .lv-hero{left:-46px}.lv-hero.jump{animation:lvbounce .8s ease-out}
+.lv-hero{position:absolute;top:calc(50% - 51px);width:68px;height:102px;object-fit:contain;pointer-events:none}.lv-map li:nth-child(odd) .lv-hero{right:-74px}.lv-map li:nth-child(even) .lv-hero{left:-74px}.lv-hero.jump{animation:lvbounce .8s ease-out}
 .lv-endpose{display:block;width:110px;height:165px;object-fit:contain;margin:0 auto 4px}.lv-luksum .lv-endpose{width:96px;height:144px}
 @keyframes lvbounce{0%{transform:translateY(0)}30%{transform:translateY(-14px)}55%{transform:translateY(0)}75%{transform:translateY(-5px)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.lv-tsay.jump .lv-pose,.lv-hero.jump{animation:none}}
 html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#4a4430}html[data-theme=dark] .lv-tsay.miss .lv-msg.ai b{color:#e2c98a}`;
-    // A14 «Лук»: мишени; промах честный: стрела мимо центра, мишень пунктиром
+    // A14 «Лук»: тир, как в закрытой v2 (05.12): мишени в сцене покачиваются (sway), кольцо вздрагивает при попадании (hitr),
+    // всплывает «+1 ⭐» (rise), на итоге серии конфетти (fall). Промах честный: стрела мимо центра, мишень бледнее.
     st.textContent+=`.lv-dots{display:flex;gap:6px;margin:2px 0 10px}.lv-dots span{width:12px;height:12px;border-radius:50%;background:var(--line)}
 .lv-dots .hit{background:#c9a24a}.lv-dots .half{background:linear-gradient(90deg,#c9a24a 50%,var(--line) 50%)}.lv-dots .now{outline:2px solid var(--green);outline-offset:2px}
-.lv-targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
-.lv-target{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--white);color:var(--ink);font:inherit;cursor:pointer;text-align:center;min-width:0}
-.lv-target:disabled{cursor:default}.lv-target .ring{position:relative;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle,#b3261e 0 16%,#fff 17% 33%,#b3261e 34% 50%,#fff 51% 67%,#b3261e 68%);box-shadow:0 0 0 1px #0000001a}
-.lv-target .ring:after{position:absolute;font-size:26px;line-height:1;color:var(--ink)}.lv-target .t{font-size:14px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-wrap}
+.lv-targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin:14px 0;padding:18px 12px 30px;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#d6ddec,#f1f2f4 58%,#d7e8c8 58%,#c7ddb6)}
+.lv-target{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;text-align:center;min-width:0;animation:lvsway 4s ease-in-out infinite}
+.lv-target:nth-child(even){margin-top:26px;animation-delay:-1.3s}.lv-target:nth-child(3n){animation-delay:-2.6s}
+.lv-target:disabled{cursor:default;opacity:1}.lv-targets.done .lv-target:not(.hit){opacity:.6}
+.lv-target:focus-visible{outline:2px solid var(--green);outline-offset:4px;border-radius:12px}
+.lv-target .ring{position:relative;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle,#b3261e 0 18%,#fff 18% 34%,#b3261e 34% 50%,#fff 50% 66%,#b3261e 66% 82%,#fff 82%);box-shadow:0 4px 0 #0002}
+.lv-target .ring:after{position:absolute;font-size:26px;line-height:1;color:var(--ink)}
+.lv-target .t{display:block;width:100%;background:var(--white);border-radius:10px;padding:6px 8px;font-size:13px;font-weight:600;line-height:1.3;box-shadow:0 2px 0 var(--line);overflow-wrap:anywhere;white-space:pre-wrap}
 .lv-target .tag{font-size:11px;font-weight:700;color:var(--muted)}
-.lv-target.miss{border-style:dashed;opacity:.7}.lv-target.miss .ring:after{content:'➶';right:-16px;top:-14px;color:var(--muted)}
-.lv-target.hit{border:2px solid var(--green)}.lv-target.hit .tag{color:var(--green)}.lv-target.hit .ring:after{content:'➶';left:18px;top:2px}
-.lv-target.hit.fly .ring:after{animation:lvarrow .45s ease-out}
+.lv-target.miss{opacity:.75}.lv-target.miss .t{background:#f6e3dc}.lv-target.miss .ring:after{content:'➶';right:-16px;top:-14px;color:var(--muted)}
+.lv-target.hit .t{background:var(--green);color:#fff;box-shadow:none}.lv-target.hit .tag{color:var(--green)}.lv-target.hit .ring:after{content:'➶';left:20px;top:4px}
+.lv-target.hit.fly .ring:after{animation:lvarrow .45s ease-out}.lv-target.hit.fly .ring{animation:lvhitr .5s .4s}
+.lv-plus{position:absolute;top:-4px;right:6px;z-index:2;font-weight:900;font-size:18px;color:#c9a24a;text-shadow:0 2px 0 #fff;pointer-events:none;animation:lvrise 1.8s ease-out both}
+.lv-luksum .lv-plus{top:40px;right:18%;font-size:22px;animation-iteration-count:infinite}
+@keyframes lvsway{50%{transform:translateY(-8px)}}
+@keyframes lvhitr{40%{transform:scale(1.18)}}
 @keyframes lvarrow{0%{transform:translate(-60px,-50px);opacity:0}100%{transform:translate(0,0);opacity:1}}
-.lv-luksum{text-align:center}.lv-luksum .lv-medal{margin:6px auto 8px}
-@media (prefers-reduced-motion:reduce){.lv-target.hit.fly .ring:after{animation:none}}`;
+@keyframes lvrise{0%{opacity:0;transform:translateY(10px)}30%{opacity:1}100%{opacity:0;transform:translateY(-40px)}}
+.lv-luksum{text-align:center;position:relative;overflow:hidden}.lv-luksum>:not(.lv-confw):not(.lv-plus){position:relative;z-index:1}.lv-luksum .lv-medal{margin:6px auto 8px}
+.lv-confw{position:absolute;inset:0;pointer-events:none}.lv-conf{position:absolute;top:-20px;width:8px;height:12px;border-radius:2px;animation:lvfall 2.6s linear infinite}
+@keyframes lvfall{to{transform:translateY(720px) rotate(540deg)}}
+html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a302e 58%,#24382a 58%,#1f3324)}html[data-theme=dark] .lv-target.miss .t{background:#3a2a24}html[data-theme=dark] .lv-plus{text-shadow:0 2px 0 #000}
+@media (prefers-reduced-motion:reduce){.lv-target,.lv-target.hit.fly .ring,.lv-target.hit.fly .ring:after,.lv-plus{animation:none}.lv-confw{display:none}}`;
     document.head.appendChild(st);
     root=document.createElement('div');root.className='lv';document.body.insertBefore(root,document.body.firstChild);
     root.addEventListener('click',onClick);root.addEventListener('input',onInput);
@@ -375,6 +387,7 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
   }
   // A14 «Лук»: выстрел = шаг-выбор; верный ответ знает только сервер (/api/answer). Промах честный: мишень «мимо»,
   // подсказка до следующего выстрела. A12: Тьютор с луком целится, радуется попаданию, при промахе даёт подсказку.
+  const confetti=()=>`<div class="lv-confw" aria-hidden="true">${Array.from({length:18},(_,i)=>`<i class="lv-conf" style="left:${i*23%100}%;background:${['#c9a24a','#14213d','#b3261e','#8fc97f'][i%4]};animation-delay:${i%6*.4}s"></i>`).join('')}</div>`; // как в закрытой v2
   function showLuk(toTop){
     const L=S.lesson,ls=levels(),lv=ls[lvOf(ls,S.idx)],shots=lvSteps(lv),n=shots.length,k=lv.idx.indexOf(S.idx),s=L.steps[S.idx];
     S.view='luk';
@@ -383,14 +396,14 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
     let body;
     if(S.lukSum){
       const hits=lukHits(lv),k3=lvStars(lv);
-      body=`<section class="card lv-luksum"><div class="step-header"><span>${lvNo}</span></div><img class="lv-endpose" src="${TI(hits===n?'jump':'happy')}" alt="" aria-hidden="true"><h2>${T.lukDone}</h2>${starsHtml(k3)}<p>${T.lukSum(hits,n)}</p>${hits<n?`<p class="small">${T.lukRetry(n-hits)}</p>`:''}<div class="actions" style="justify-content:center">${(()=>{const nx=ls[ls.indexOf(lv)+1];return isPartLv(nx)&&(lvPassed(nx)||ls.indexOf(nx)===curLv(ls))?`<button type="button" class="btn primary" data-act="lwatch">${T.vWatchOn}</button><button type="button" class="btn plain" data-act="lend" data-map="1">${T.toMap}</button>`:`<button type="button" class="btn primary" data-act="lend">${T.next}</button>`})()}</div></section>`;
+      body=`<section class="card lv-luksum">${confetti()}${k3?`<span class="lv-plus" aria-hidden="true">+${k3} ⭐</span>`:''}<div class="step-header"><span>${lvNo}</span></div><img class="lv-endpose" src="${TI(hits===n?'jump':'happy')}" alt="" aria-hidden="true"><h2>${T.lukDone}</h2>${starsHtml(k3)}<p>${T.lukSum(hits,n)}</p>${hits<n?`<p class="small">${T.lukRetry(n-hits)}</p>`:''}<div class="actions" style="justify-content:center">${(()=>{const nx=ls[ls.indexOf(lv)+1];return isPartLv(nx)&&(lvPassed(nx)||ls.indexOf(nx)===curLv(ls))?`<button type="button" class="btn primary" data-act="lwatch">${T.vWatchOn}</button><button type="button" class="btn plain" data-act="lend" data-map="1">${T.toMap}</button>`:`<button type="button" class="btn primary" data-act="lend">${T.next}</button>`})()}</div></section>`;
     }else{
       const res=S.result[s.id],hit=S.solved.has(s.id),done=passed(s),miss=S.miss[s.id]||new Set(),fly=S.lukAnim===s.id;
       const prev=S.lastAttempt&&S.lastAttempt[s.id];if(!done&&!res&&prev&&prev.correct===false&&!S.hints[s.id]&&(s.hints||[]).length)S.hints[s.id]=1; // промах был в прошлый раз — подсказка снова на экране
       const dots=`<div class="lv-dots" aria-hidden="true">${shots.map((x,j)=>`<span class="${passed(x)?(starsFor(x)===3?'hit':'half'):''}${j===k?' now':''}"></span>`).join('')}</div>`;
-      const targets=`<div class="lv-targets">${(s.options||[]).map((o,j)=>{
+      const targets=`<div class="lv-targets${done?' done':''}">${(s.options||[]).map((o,j)=>{
         const isHit=hit&&res&&res.answered===j,isMiss=miss.has(j)&&!isHit;
-        return `<button type="button" class="lv-target${isHit?' hit':''}${isHit&&fly?' fly':''}${isMiss?' miss':''}" data-shot="${j}" ${done||isMiss||S.busy?'disabled':''}><span class="ring" aria-hidden="true"></span><span class="t">${esc(o)}</span>${isHit?`<span class="tag">${T.lukHitTag}</span>`:isMiss?`<span class="tag">${T.lukMissTag}</span>`:''}</button>`}).join('')}</div>`;
+        return `<button type="button" class="lv-target${isHit?' hit':''}${isHit&&fly?' fly':''}${isMiss?' miss':''}" data-shot="${j}" ${done||isMiss||S.busy?'disabled':''}><span class="ring" aria-hidden="true"></span>${isHit&&fly&&starsFor(s)===3?'<span class="lv-plus" aria-hidden="true">+1 ⭐</span>':''}<span class="t">${esc(o)}</span>${isHit?`<span class="tag">${T.lukHitTag}</span>`:isMiss?`<span class="tag">${T.lukMissTag}</span>`:''}</button>`}).join('')}</div>`;
       const hs=s.hints||[],shown=S.hints[s.id]||0;
       const hl=hs.slice(0,shown).map(h=>`<p>💡 ${esc(h)}</p>`).join('');
       const hints=shown&&!(res&&res.correct===false)?`<div class="lv-hints">${hl}</div>`:''; // A12: промах — подсказка в реакции Тьютора; иначе списком (Тьютор уже на экране)
@@ -526,7 +539,7 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
   // ── A12: Тьютор в уроке у эксперта (S.game) — позы и реакции, как в тестовой версии; в колледже — как раньше (значок) ──
   // Картинки — app/img/tutor (наш персонаж). Подпись «Тьютор» в пузыре; поза — украшение (alt пустой, текст в пузыре).
   const TI=n=>`img/tutor/${n}.webp`;
-  const tName=()=>S.game?`<img class="lv-av" src="${TI('avatar-80')}" alt="" aria-hidden="true">${T.tutor}`:`🧑‍🏫 ${T.tutor}`;
+  const tName=()=>S.game?T.tutor:`🧑‍🏫 ${T.tutor}`; // у эксперта без круглой «головы» avatar-80: её не узнавали (Эльвира 05.12); Тьютор целиком стоит у последнего ответа
   function tSay(pose,html,cls){return S.game?`<div class="lv-tsay${cls?' '+cls:''}"><img class="lv-pose" src="${TI(pose)}" alt="" aria-hidden="true"><div class="lv-msg ai"><b>${T.tutor}</b>${html}</div></div>`
     :`<div class="lv-msgs"><div class="lv-msg ai"><b>🧑‍🏫 ${T.tutor}</b>${html}</div></div>`}
   // Реакция на проверенный ответ: верно — радость (серия 3, 5, 7… — прыжок; текст сервера «Верно!» не повторяем),
@@ -629,7 +642,8 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
     // всегда «Спросить тьютора» и обычной кнопкой с контуром — бледное «Ответить тьютору» принимали за выключенное (живая проверка 01.12)
     if(!s.independent&&!t.open&&s.answer_type!=='open'&&!isPers(s))btns.push(`<button type="button" class="btn secondary" data-act="task" ${t.busy?'disabled':''}>${T.ask}</button>`);
     const chips=terms.length?`<div class="lv-terms"><span>${T.terms}:</span>${terms.map(x=>`<button type="button" data-term="${x.i}" ${t.busy?'disabled':''}>${esc(x.term)}</button>`).join('')}</div>`:'';
-    const msgs=t.msgs.length||t.busy?`<div class="lv-msgs" data-tmsgs>${t.msgs.map(m=>m.who==='me'?`<div class="lv-msg me">${esc(m.text)}</div>`:m.who==='note'?`<div class="lv-msg note">${esc(m.text)}</div>`:`<div class="lv-msg ai${m.fb?' fb':''}"><b>${m.fb?T.fromLesson:tName()}</b>${codeSpans(esc(m.text))}</div>`).join('')}${t.busy?`<div class="lv-msg note">${T.thinking}</div>`:''}</div>`:'';
+    const lastAi=t.msgs.map(m=>m.who==='ai'&&!m.fb).lastIndexOf(true); // у эксперта последний ответ Тьютора с фигурой, как в пузыре «Лука»
+    const msgs=t.msgs.length||t.busy?`<div class="lv-msgs" data-tmsgs>${t.msgs.map((m,i)=>m.who==='me'?`<div class="lv-msg me">${esc(m.text)}</div>`:m.who==='note'?`<div class="lv-msg note">${esc(m.text)}</div>`:S.game&&i===lastAi?tSay('clarify',codeSpans(esc(m.text))):`<div class="lv-msg ai${m.fb?' fb':''}"><b>${m.fb?T.fromLesson:tName()}</b>${codeSpans(esc(m.text))}</div>`).join('')}${t.busy?`<div class="lv-msg note">${T.thinking}</div>`:''}</div>`:'';
     const left=t.left!==null&&t.left<=3&&!t.busy?`<p class="small" style="margin:6px 0 0">${T.left(t.left)}</p>`:'';
     const ask=t.open&&!s.independent?`<div class="lv-ask"><textarea maxlength="500" data-tq placeholder="${esc(T.tutorPh)}">${esc(t.draft)}</textarea><div class="row"><button type="button" class="btn primary" data-act="tsend" ${t.busy?'disabled':''}>${T.send}</button><button type="button" class="btn plain" data-act="tclose">${T.cancel}</button><span class="cnt" data-tcnt>${t.draft.length}/500</span></div></div>`:'';
     const ok=t.msgs.length&&!t.busy&&!t.open?`<button type="button" class="btn plain lv-small" data-act="tok">${T.gotIt}</button>`:'';
@@ -793,7 +807,7 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
   function askOf(s){return S.ask[s.id]=S.ask[s.id]||{msgs:[],busy:false,draft:'',edit:false}}
   function askHtml(s){
     const a=askOf(s),saved=S.notebook[s.id],solved=S.solved.has(s.id);
-    const lastAi=a.msgs.map(m=>m.who).lastIndexOf('ai'); // A12: последняя реплика Тьютора — с позой (уточняет, спокоен), прежние — с аватаром
+    const lastAi=a.msgs.map(m=>m.who).lastIndexOf('ai'); // A12: последняя реплика Тьютора с позой (уточняет, спокоен), прежние с подписью «Тьютор»
     const msgs=a.msgs.map((m,i)=>m.who==='me'?`<div class="lv-msg me">${esc(m.text)}</div>`:m.who==='note'?`<div class="lv-msg note">${esc(m.text)}</div>`:S.game&&i===lastAi?tSay(m.pose||'listen',esc(m.text)):`<div class="lv-msg ai"><b>${tName()}</b>${esc(m.text)}</div>`).join('')+(a.busy?`<div class="lv-msg note">${T.thinking}</div>`:'');
     const note=solved&&saved&&!a.edit?`<div class="lv-nb"><b>${T.askSaved}</b><p>${esc(saved)}</p><button type="button" class="btn plain lv-small" data-act="oedit">${T.askEdit}</button></div>`:'';
     const form=!solved||a.edit||!saved?`<div class="lv-ask"><textarea maxlength="1000" data-oq aria-label="${T.txtLabel}" placeholder="${esc(T.askPh)}" ${a.busy?'disabled':''}>${esc(a.draft)}</textarea><div class="row"><button type="button" class="btn primary" data-act="osend" ${a.busy||S.busy?'disabled':''}>${T.askSend}</button><span class="cnt" data-ocnt>${a.draft.length}/1000</span></div></div>`:'';
