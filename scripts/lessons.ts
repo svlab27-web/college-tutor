@@ -9,6 +9,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { personalErrors, personalStructure, PERSONAL_TYPES } from '../api/_lib/personal';
 import { askStepErrors } from '../api/_lib/ask';
 import { normalizeText, TEXT_ANSWER_MAX } from '../api/_lib/lessons';
 import { isExpert } from '../api/_lib/edition';
@@ -44,7 +45,7 @@ const TITLE_MAX = 80; // название уходит в правила ИИ-т
 const TITLE_CHARS = /^[\p{L}\p{N} ()+.,:'\/&-]+$/u;
 const POSITION_MAX = 10000;
 const STATUSES = ['draft', 'review', 'approved'];
-const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code', 'video', 'open'];
+const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code', 'video', 'open', ...PERSONAL_TYPES];
 const FREE_TYPES = ['number', 'formula', 'text', 'code'];
 const SLUG = /^[0-9]{2}-[a-z0-9-]+$/;
 export const TRANSCRIPT_MAX = 20000; // текст видео уходит тьютору (api/_lib/tutor.ts, videoText — тот же предел); МК на 16 минут — больше 8000
@@ -296,6 +297,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
       }
     }
     errors.push(...askStepErrors(s, at)); // личный вопрос open (A10, docs/ai-ask.md); ask — только у него
+    errors.push(...personalErrors(s, at, (steps as unknown[]).slice(0, i).filter(isObj))); // A15б: темы, оценка, пьедестал
     if (type === 'video') checkVideo(s, at, errors, srcs[i] >= 0);
     else if ('video' in s) errors.push(`${at}.video: только у шага с answer_type video`);
     if (type === 'code' && 'tests' in s) checkTests(s.tests, `${at}.tests`, errors);
@@ -473,6 +475,7 @@ export function structureOf(c: Obj): Json {
       answer_type: s.answer_type ?? null,
       independent: s.independent ?? false,
       game: s.game ?? null, // A14: уровни карты не должны зависеть от языка
+      personal: personalStructure(s) as Json, // A15б: число тем, критериев, вопросов и ссылки from — те же в переводе
       expected: s.expected ?? null,
       tests: s.tests ?? null,
       checks: s.checks ?? null,

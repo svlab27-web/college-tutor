@@ -7,6 +7,7 @@
 // checks и free_input (код, формулы) — только после верного ответа на шаг, free_input без
 // solution, проверяется в браузере и в прогресс не идёт.
 
+import { checkPersonal, isPersonal, PersonalBad, publicPersonal } from './personal';
 import { createHash } from 'node:crypto';
 import { embedPart, partOf, partSources, videoEmbed, videoUrl } from './video';
 
@@ -108,6 +109,7 @@ export function publicStep(step: Step, variant: number, solved = false): Obj {
       ...(part ? { part } : {}),
     };
   }
+  if (isPersonal(step.answer_type)) Object.assign(out, publicPersonal(step)); // A15б: критерии, вопросы самопроверки — тексты автора
   return solved ? { ...out, ...afterSolved(step) } : out;
 }
 
@@ -381,6 +383,18 @@ export function checkAnswer(step: Step, variant: number, answer: unknown, lang: 
     const text = answer.replace(/\s+/g, ' ').trim();
     if (!text) throw new BadAnswer('open'); // пустой ответ — не попытка: не портит «с первой попытки» и медаль
     return { correct: true, feedback: t.open, stored: { text }, typed: { full: text, lessonText: false } };
+  }
+
+  // A15б: личные задания (темы, оценка, пьедестал) — верного ответа нет, сервер проверяет только форму (api/_lib/personal.ts)
+  if (isPersonal(step.answer_type)) {
+    let r: ReturnType<typeof checkPersonal>;
+    try {
+      r = checkPersonal(step, answer, lang);
+    } catch (e) {
+      if (e instanceof PersonalBad) throw new BadAnswer(String(step.answer_type));
+      throw e;
+    }
+    return { correct: true, feedback: t.open, stored: r.stored as Obj, typed: { full: r.full, lessonText: false } };
   }
 
   // formula / code — проверяет браузер (минимум к показу)

@@ -37,6 +37,7 @@ import {
 import { applyFiles, filesOf, missingTable } from '../lessonFiles';
 import { HIDDEN_TEXT, typedPii } from '../pii';
 import { ASK_PII_MESSAGE } from '../ask';
+import { isPersonal, notebookEntry } from '../personal';
 import { loadPiiDict } from '../piiDict';
 import { consentVersion, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
@@ -271,15 +272,22 @@ export async function requireLesson(sql: Sql, v: Viewer, lang: Lang, id: unknown
  * по каждому шагу последняя записанная попытка (ask: accept / fallback, или обычный ответ без ИИ).
  * Только самому участнику; автору курса ответы не показываем (A16 — без ответов участников).
  */
-export async function notebookOf(sql: Sql, userId: string, lessonId: string, steps: Step[]): Promise<Record<string, string>> {
-  const ids = steps.filter((s) => s.answer_type === 'open').map((s) => s.id);
+export async function notebookOf(sql: Sql, userId: string, lessonId: string, steps: Step[]): Promise<Record<string, string | Obj>> {
+  const ids = steps.filter((s) => s.answer_type === 'open' || isPersonal(s.answer_type)).map((s) => s.id);
   if (!ids.length) return {};
   const rows = await sql<{ step_id: string; answer: unknown }[]>`
     select distinct on (step_id) step_id, answer from attempts
      where user_id = ${userId} and lesson_id = ${lessonId} and step_id = any(${ids}::text[]) and is_correct
      order by step_id, created_at desc`;
-  const out: Record<string, string> = {};
+  const out: Record<string, string | Obj> = {};
+  const typeOf = new Map(steps.map((s) => [s.id, s.answer_type]));
   for (const r of rows) {
+    const type = typeOf.get(r.step_id);
+    if (isPersonal(type)) {
+      const e = notebookEntry(type, r.answer); // A15б: темы, оценка, выбранная тема — объектом
+      if (e) out[r.step_id] = e;
+      continue;
+    }
     const t = r.answer && typeof r.answer === 'object' ? (r.answer as { text?: unknown }).text : null;
     if (typeof t === 'string' && t.trim()) out[r.step_id] = t;
   }
@@ -373,7 +381,7 @@ export async function postAnswer(req: Request): Promise<Response> {
   // не личное: их храним как есть, даже если похожи («мне 16 лет» в уроке перевода). Ревью #103, п. 1.
   const pii = typed && !typed.lessonText && typedPii(typed.full, await loadPiiDict());
   // Личный вопрос (open): ответ с личными данными не прячем целиком, а просим убрать — как в mode ask (ревью Светы к #119)
-  if (pii && step.answer_type === 'open') throw new HttpError(400, 'pii_in_answer', ASK_PII_MESSAGE[language]);
+  if (pii && (step.answer_type === 'open' || isPersonal(step.answer_type))) throw new HttpError(400, 'pii_in_answer', ASK_PII_MESSAGE[language]);
   const stored = pii ? { ...HIDDEN_TEXT } : checked;
 
   const userId = v.user.id;

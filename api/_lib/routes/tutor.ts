@@ -11,6 +11,7 @@
 import type postgres from 'postgres';
 import { chat, AiUnavailable, type AiResult } from '../ai';
 import { carefulFor } from '../careful';
+import { isPersonal } from '../personal';
 import { db } from '../db';
 import { HttpError, json } from '../http';
 import { kzDate, stepsOf, type Lang, type Step } from '../lessons';
@@ -108,9 +109,9 @@ export async function postTutor(req: Request): Promise<Response> {
   if (step.independent && mode !== 'term' && !distress) {
     throw new HttpError(403, 'independent_step', 'В самостоятельной задаче тьютор не подсказывает — реши её самостоятельно.');
   }
-  // Личный вопрос (open): Тьютор ведёт его сам (mode ask); «объясни мой ответ», подсказка и чат здесь не к месту —
+  // Личный вопрос (open) и личные задания A15б (темы, оценка, пьедестал): Тьютор ведёт его сам (mode ask); «объясни мой ответ», подсказка и чат здесь не к месту —
   // верного ответа нет. Термин — можно; тревожный текст в чате — как везде (ревью Светы к #119)
-  if (step.answer_type === 'open' && mode !== 'term' && !distress) {
+  if ((step.answer_type === 'open' || isPersonal(step.answer_type)) && mode !== 'term' && !distress) {
     throw new HttpError(400, 'open_step', 'В личном вопросе Тьютор спрашивает сам. Напишите ответ своими словами.');
   }
   const hintsUsed = Number.isInteger(body.hints_used) ? Math.max(0, Math.min(3, body.hints_used as number)) : 0;
