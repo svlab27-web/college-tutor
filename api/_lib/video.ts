@@ -30,6 +30,45 @@ function startOf(u: URL): number | null {
   return sec > 0 ? sec : null;
 }
 
+// A13: видео частями — шаг показывает кусок общего ролика урока [с какой секунды, по какую].
+// Решение Светы 05.12: ролик не режем, плеер начинает с нужной секунды и сам останавливается в конце части.
+export const PART_MAX_SEC = 6 * 3600;
+/** [from, to] в секундах: 0 ≤ from < to ≤ 6 ч, не больше одного знака после запятой; иначе null. */
+export function partOf(raw: unknown): [number, number] | null {
+  if (!Array.isArray(raw) || raw.length !== 2) return null;
+  const [a, b] = raw;
+  const ok = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= PART_MAX_SEC && Math.round(x * 10) === x * 10;
+  return ok(a) && ok(b) && a < b ? [a, b] : null;
+}
+/**
+ * A13: откуда часть видео берёт ролик. Для каждого шага — индекс шага-источника или -1.
+ * «Корень» — часть со своим роликом (own) или самая первая часть урока (ей ролик загрузит автор).
+ * Часть без своего ролика после корня играет ролик ближайшего корня выше. Видео без part в цепочку не входят:
+ * короткий ролик-вступление не станет источником для частей лекции.
+ */
+export function partSources(steps: unknown[], own: (v: Record<string, unknown>, i: number) => boolean): number[] {
+  let root = -1;
+  return steps.map((s, i) => {
+    const st = s && typeof s === 'object' ? (s as Record<string, unknown>) : null;
+    const v = st && st.answer_type === 'video' && st.video && typeof st.video === 'object' ? (st.video as Record<string, unknown>) : null;
+    if (!v || !partOf(v.part)) return -1;
+    if (own(v, i) || root < 0) {
+      root = i;
+      return -1;
+    }
+    return root;
+  });
+}
+
+/** YouTube сам играет кусок (start/end); у остальных площадок плеер в iframe — часть подписью «с … до …». */
+export function embedPart(e: VideoEmbed, part: [number, number] | null): VideoEmbed {
+  if (!part || e.kind !== 'youtube' || !e.src) return e;
+  const u = new URL(e.src);
+  u.searchParams.set('start', String(Math.floor(part[0])));
+  u.searchParams.set('end', String(Math.ceil(part[1])));
+  return { ...e, src: u.href };
+}
+
 /** https-ссылка без логина и пароля в адресе; иначе null. */
 export function videoUrl(raw: unknown): URL | null {
   if (typeof raw !== 'string' || raw.length > VIDEO_URL_MAX || /\s/.test(raw)) return null;

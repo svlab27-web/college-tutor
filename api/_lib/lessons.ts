@@ -9,7 +9,7 @@
 
 import { checkPersonal, isPersonal, PersonalBad, publicPersonal } from './personal';
 import { createHash } from 'node:crypto';
-import { videoEmbed, videoUrl } from './video';
+import { embedPart, partOf, partSources, videoEmbed, videoUrl } from './video';
 
 type Obj = Record<string, unknown>;
 
@@ -100,11 +100,13 @@ export function publicStep(step: Step, variant: number, solved = false): Obj {
   if (step.answer_type === 'video' && isObj(step.video)) {
     // плеер собирает сервер (api/_lib/video.ts): браузер не разбирает ссылку сам и не вставляет в iframe что попало
     const v = step.video;
+    const part = partOf(v.part);
     out.video = {
-      ...videoEmbed(v.url),
+      ...embedPart(videoEmbed(v.url), part),
       url: videoUrl(v.url)?.href ?? null, // разобранная ссылка: «HTTPS://…» браузер принял бы за не-https
       ...(Number.isInteger(v.minutes) ? { minutes: v.minutes } : {}),
       transcript: typeof v.transcript === 'string' ? v.transcript : '',
+      ...(part ? { part } : {}),
     };
   }
   if (isPersonal(step.answer_type)) Object.assign(out, publicPersonal(step)); // A15б: критерии, вопросы самопроверки — тексты автора
@@ -112,10 +114,25 @@ export function publicStep(step: Step, variant: number, solved = false): Obj {
 }
 
 export function publicLesson(content: Obj, variantFor: (step: Step) => number, solved: Set<string> = new Set()): Obj {
+  const steps = stepsOf(content);
   return {
     ...pick(content, LESSON_FIELDS),
-    steps: stepsOf(content).map((s) => publicStep(s, variantFor(s), solved.has(s.id))),
+    steps: inheritVideo(steps, steps.map((s) => publicStep(s, variantFor(s), solved.has(s.id)))),
   };
+}
+
+// A13: часть видео без своей ссылки играет ролик ближайшей части выше, у которой он указан (partSources в video.ts):
+// автор указывает ролик один раз. Своя ссылка у части есть — играет её. Файл, загруженный автором, подставляет
+// applyFiles (lessonFiles.ts) тем же правилом.
+export const videoSources = (steps: Step[]): number[] => partSources(steps, (v) => 'url' in v);
+function inheritVideo(steps: Step[], out: Obj[]): Obj[] {
+  const src = videoSources(steps);
+  return out.map((o, i) => {
+    const mv = src[i] >= 0 && isObj(out[src[i]].video) ? (out[src[i]].video as Obj) : null;
+    if (!mv || !mv.url || !isObj(o.video)) return o;
+    const part = partOf((o.video as Obj).part);
+    return { ...o, video: { ...o.video, ...embedPart(videoEmbed(mv.url), part), url: mv.url, inherited: true } };
+  });
 }
 
 // ── Числа в ответе ───────────────────────────────────────────
@@ -416,10 +433,15 @@ export interface Level {
   kind: LevelKind;
   steps: string[];
   has_video?: boolean; // у видео: есть ли ссылка в самом файле урока (E2a: иначе ждём загрузку автора)
+  part?: [number, number]; // A13: часть общего ролика, секунды
+  inherits?: string; // A13: своего видео нет — id шага части, чей ролик играет (кабинет не просит загрузку)
 }
 export function levelsOf(steps: Step[]): Level[] {
   const out: Level[] = [];
-  for (const s of steps) {
+  const src = videoSources(steps);
+  steps.forEach((s, i) => {
+    const part = s.answer_type === 'video' && isObj(s.video) ? partOf(s.video.part) : null;
+    const from = src[i] >= 0 ? steps[src[i]] : null;
     const prev = out[out.length - 1];
     if (s.game === 'luk' && prev?.kind === 'luk') prev.steps.push(s.id);
     else
@@ -427,9 +449,11 @@ export function levelsOf(steps: Step[]): Level[] {
         title: s.game === 'luk' ? null : typeof s.title === 'string' ? s.title : null,
         kind: s.game === 'luk' ? 'luk' : s.answer_type === 'video' ? 'video' : s.independent ? 'independent' : 'task',
         steps: [s.id],
-        ...(s.answer_type === 'video' ? { has_video: Boolean(isObj(s.video) && videoUrl(s.video.url)) } : {}),
+        ...(s.answer_type === 'video'
+          ? { has_video: Boolean(isObj(s.video) && videoUrl(from && isObj(from.video) ? from.video.url : s.video.url)), ...(part ? { part } : {}), ...(from ? { inherits: from.id } : {}) }
+          : {}),
       });
-  }
+  });
   return out;
 }
 

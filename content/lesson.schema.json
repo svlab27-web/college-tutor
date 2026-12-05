@@ -155,7 +155,6 @@
             "type": "object",
             "description": "Только у answer_type video (#110): видео лежит там, где его хранят (YouTube, Google Диск, Kinescope, Vimeo, Аксель), здесь — ссылка. Узнали площадку — плеер в уроке, иначе кнопка «Смотреть видео ↗». Ответа нет: ученик отмечает «посмотрел»; hints — пустой массив",
             "required": [
-              "url",
               "transcript"
             ],
             "additionalProperties": false,
@@ -170,6 +169,13 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 600
+              },
+              "part": {
+                "type": "array",
+                "description": "A13: часть общего ролика урока — [с какой секунды, по какую]. Плеер начинает с первой и сам останавливается на второй. У части без url играет ролик первого видео урока (url или файл, загруженный автором)",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": { "type": "number", "minimum": 0, "maximum": 21600 }
               },
               "transcript": {
                 "type": "string",
