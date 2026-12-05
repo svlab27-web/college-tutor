@@ -93,12 +93,14 @@ test('картинки поз: каждая, на которую ссылает�
     const f = resolve(APP, 'img', 'tutor', `${n}.webp`);
     assert.ok(existsSync(f) && statSync(f).size < 40_000, n);
   }
-  for (const m of js.matchAll(/<img class="lv-(pose|hero|endpose|av)[^>]*>/g)) assert.match(m[0], /alt="" aria-hidden="true"/, m[0]); // поза — украшение
+  for (const m of js.matchAll(/<img class="lv-(pose|hero|endpose|av|archer)[^>]*>/g)) assert.match(m[0], /alt="" aria-hidden="true"/, m[0]); // поза — украшение
 });
 
 test('«Лук», карта, финал, тёмная тема Telegram, без движения по настройке', () => {
-  assert.match(js, /const aim=!res&&!done\?tSay\('bow',k===0\?T\.lukHow:T\.lukAim\):'';/);
-  assert.match(js, /<img class="lv-endpose" src="\$\{TI\(hits===n\?'jump':'happy'\)\}"/);
+  // Тьютор с луком стоит в сцене тира (tests/luk-range.test.ts), в пузыре над ней только его слова; на итоге серии всегда прыжок
+  assert.match(js, /const aim=!res&&!done\?`<div class="lv-msgs"><div class="lv-msg ai"><b>\$\{T\.tutor\}<\/b>\$\{k===0\?T\.lukHow:T\.lukAim\}<\/div><\/div>`:'';/);
+  assert.match(js, /<img class="lv-archer" src="\$\{TI\('bow'\)\}" alt="" aria-hidden="true"/);
+  assert.match(js, /<img class="lv-endpose" src="\$\{TI\('jump'\)\}" alt="" aria-hidden="true"><h2>\$\{T\.lukDone\}/);
   assert.match(js, /<img class="lv-hero\$\{S\.justDone!==null\?' jump':''\}"/); // прыжок — только сразу после пройденного уровня
   assert.match(js, /\$\{S\.game\?`<img class="lv-endpose" src="\$\{TI\('jump'\)\}"/);
   assert.match(js, /html\[data-theme=dark\] \.lv-tsay\.miss \.lv-msg\.ai\{/); // тема приложения — data-theme (Telegram), не системная
@@ -142,8 +144,8 @@ test('«Лук» как тир в закрытой v2: мишени покачи
   assert.match(js, /\$\{isHit&&fly&&starsFor\(s\)===3\?'<span class="lv-plus" aria-hidden="true">\+1 ⭐<\/span>':''\}/);
   assert.match(js, /<section class="card lv-luksum">\$\{confetti\(\)\}\$\{k3\?`<span class="lv-plus" aria-hidden="true">\+\$\{k3\} ⭐<\/span>`:''\}/);
   assert.match(js, /const confetti=\(\)=>`<div class="lv-confw" aria-hidden="true">/);
-  // без движения по настройке системы: мишени стоят, конфетти нет
-  assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-target,\.lv-target\.hit\.fly \.ring,\.lv-target\.hit\.fly \.ring:after,\.lv-plus\{animation:none\}\.lv-confw\{display:none\}\}/);
+  // без движения по настройке системы: мишени стоят, Тьютор на итоге не подпрыгивает, конфетти и летящей стрелы нет
+  assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-target,\.lv-target\.hit\.fly \.ring,\.lv-plus,\.lv-luksum \.lv-endpose\{animation:none\}\.lv-confw,\.lv-arrow\{display:none\}\}/);
   assert.match(js, /html\[data-theme=dark\] \.lv-targets\{/);
 });
 
