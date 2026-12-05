@@ -190,12 +190,18 @@ test('18+ с согласием: попытки и прогресс пишутс
   assert.equal(wrong.body.correct, false);
   assert.match(wrong.body.feedback, /1000 не больше 1000/);
   assert.equal(wrong.body.progress.completed_steps, 1);
+  // A11: звёзды по шагам — s1 с первой попытки без подсказок, s2 пока не пройден
+  assert.deepEqual(wrong.body.progress.stars, { s1: 3, s2: 0, s3: 0, s4: 0 });
   const [{ hints }] = await db()<{ hints: number }[]>`select hints_used as hints from attempts where user_id = ${s.id} and step_id = 's2'`;
   assert.equal(hints, 2);
 
   const list = await call('GET', '/api/lessons', s.tg);
   const py = list.body.lessons.find((l: any) => l.id === pyId);
   assert.deepEqual(py.progress, { completed_steps: 1, current_step: 's2', completed_at: null, hints_used: 2, first_try: null, medal: null });
+
+  const fixed = await answer(s.tg, pyId, 's2', rightAnswer(stepsOf(python).find((x) => x.id === 's2')!, s.id, pyId));
+  assert.equal(fixed.body.correct, true);
+  assert.equal(fixed.body.progress.stars.s2, 1); // A11: пройден не с первой попытки — 1 звезда
 });
 
 test('весь урок: самостоятельная своего варианта с первой попытки → completed_at', opts, async () => {
@@ -229,6 +235,8 @@ test('значок и серия: всё с первой попытки без �
   }
   const one = await call('GET', `/api/lessons/${mathId}`, silver.tg);
   assert.equal(one.body.progress.medal, 'silver');
+  // A11: с подсказкой и с первой попытки — 2 звезды, самостоятельная без подсказок — 3
+  for (const st of steps) assert.equal(one.body.progress.stars[st.id], st.independent ? 3 : 2, st.id);
   assert.equal(one.body.progress.hints_used, 2 * steps.filter((x) => !x.independent).length);
 
   const fresh = await student();
