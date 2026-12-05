@@ -15,10 +15,13 @@ import { env } from './env';
 import { HttpError } from './http';
 import { stepsOf } from './lessons';
 import type { Staff } from './staff';
-import { videoEmbed, videoUrl } from './video';
+import { embedPart, partOf, partSources, videoEmbed, videoUrl } from './video';
 
 type Sql = postgres.Sql | postgres.TransactionSql;
 type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+// своя ссылка в файле урока (не унаследованная от главного видео в publicLesson)
+const hasOwnUrl = (v: Obj) => typeof v.url === 'string' && v.inherited !== true;
 
 export const AWAIT_MIN = 10;
 export const INLINE_MAX_BYTES = 20 * 1024 * 1024; // больше Bot API getFile не отдаёт
@@ -222,8 +225,9 @@ export const inlineOk = (f: Pick<LessonFile, 'kind' | 'size'>) => f.kind !== 'li
 // ── Что видит участник ──
 // Видео шага: файл (до 20 МБ — плеер по ссылке, больше — кнопка «прислать в чат») или ссылка автора вместо ссылки из урока.
 export function stepVideoFrom(f: LessonFile, viewerTg: number, base: Obj): Obj {
-  const keep = { ...(base.minutes !== undefined ? { minutes: base.minutes } : {}), transcript: base.transcript ?? '' };
-  if (f.kind === 'link') return { ...videoEmbed(f.url), url: videoUrl(f.url)?.href ?? null, ...keep };
+  const part = partOf(base.part);
+  const keep = { ...(base.minutes !== undefined ? { minutes: base.minutes } : {}), transcript: base.transcript ?? '', ...(part ? { part } : {}) };
+  if (f.kind === 'link') return { ...embedPart(videoEmbed(f.url), part), url: videoUrl(f.url)?.href ?? null, ...keep };
   const src = inlineOk(f) ? signFileUrl(viewerTg, f.id) : null;
   return { kind: 'tg', src, url: null, file: f.id, chat: !src, ...keep };
 }
@@ -243,10 +247,15 @@ export function lessonMaterial(f: LessonFile, viewerTg: number): Obj {
 export function applyFiles(lesson: Obj, files: LessonFile[], viewerTg: number): Obj {
   const byStep = new Map(files.filter((f) => f.slot !== 'lesson').map((f) => [stepOfSlot(f.slot), f]));
   const steps = (Array.isArray(lesson.steps) ? lesson.steps : []) as Obj[];
+  // A13: часть видео без своего ролика берёт файл части-источника (то же правило, что inheritVideo в lessons.ts).
+  // Свой файл или своя ссылка делают часть источником для следующих.
+  const src = partSources(steps, (v, i) => hasOwnUrl(v) || byStep.has(String(steps[i].id)));
   const out: Obj = {
     ...lesson,
-    steps: steps.map((s) => {
-      const f = byStep.get(String(s.id));
+    steps: steps.map((s, i) => {
+      const own = byStep.get(String(s.id));
+      const j = own ? -1 : src[i];
+      const f = own ?? (j >= 0 ? byStep.get(String(steps[j].id)) : undefined);
       return f && s.answer_type === 'video' ? { ...s, video: stepVideoFrom(f, viewerTg, (s.video ?? {}) as Obj) } : s;
     }),
   };

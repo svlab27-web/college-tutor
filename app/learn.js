@@ -56,6 +56,7 @@
     lukSum:(a,b)=>`В цель с первого выстрела: ${a} из ${b}`,lukRetry:n=>`Не с первого выстрела: ${n}`,
     // E2a: видео и материалы, загруженные автором курса
     vChat:'▶ Прислать видео в чат',vChatNote:'Видео большое: бот пришлёт его в чат. Посмотрите и вернитесь сюда, чтобы отметить просмотр.',
+    vPart:(a,b)=>`Видео урока, часть ${a} из ${b}`,vRange:(a,b)=>`Смотрите с ${a} до ${b}`,vPartHow:'В конце части видео остановится само, дальше вопросы.',vWatchOn:'▶ Смотреть дальше',vRewatch:'▶ Пересмотреть часть',toMap:'К карте урока',
     vSent:'Видео в чате с ботом. Посмотрите и вернитесь к уроку.',vNone:'Видео появится здесь, когда автор курса его загрузит.',
     mats:'📎 Материалы урока',matOpen:'Открыть',matChat:'Прислать в чат',matSent:'Файл в чате с ботом.'
   },kk:{
@@ -101,6 +102,7 @@
     lukNext:'Келесі атыс ›',lukToSum:'Серия қорытындысы ›',lukDone:'Серия өтілді',
     lukSum:(a,b)=>`Бірінші атыстан дәл тиді: ${a}/${b}`,lukRetry:n=>`Бірінші атыстан емес: ${n}`,
     vChat:'▶ Бейнені чатқа жіберу',vChatNote:'Бейне үлкен: бот оны чатқа жібереді. Көріп болған соң, белгі қою үшін осында оралыңыз.',
+    vPart:(a,b)=>`Бейнесабақ, ${b} бөлімнің ${a}-бөлімі`,vRange:(a,b)=>`${a} бастап ${b} дейін көріңіз`,vPartHow:'Бөлім соңында бейне өзі тоқтайды, одан кейін сұрақтар.',vWatchOn:'▶ Әрі қарай көру',vRewatch:'▶ Бөлімді қайта көру',toMap:'Сабақ картасына',
     vSent:'Бейне ботпен чатта. Көріп, сабаққа оралыңыз.',vNone:'Бейне курс авторы жүктегенде осында пайда болады.',
     mats:'📎 Сабақ материалдары',matOpen:'Ашу',matChat:'Чатқа жіберу',matSent:'Файл ботпен чатта.'
   }}[lang];
@@ -199,9 +201,22 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     root.addEventListener('click',onClick);root.addEventListener('input',onInput);
     // Видео: «Текст видео» не сворачивается при перерисовке; файл досмотрен до 90% — отмечаем сами (toggle и timeupdate не всплывают)
     root.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.tr!==undefined)S.trOpen[d.dataset.tr]=d.open},true);
-    root.addEventListener('timeupdate',e=>{const v=e.target;if(!(v instanceof HTMLVideoElement)||!v.duration||v.currentTime/v.duration<.9)return;
+    // A13: часть ролика — старт с её начала (#t работает не везде), стоп в конце; конец части = «посмотрел» и дальше вопросы
+    const inPart=v=>v instanceof HTMLVideoElement&&v.dataset.to!==undefined;
+    const toFrom=e=>{const v=e.target;if(!inPart(v))return;const a=+v.dataset.from,b=v.duration?Math.min(+v.dataset.to,v.duration-.3):+v.dataset.to;if(v.currentTime<a-.5||v.currentTime>=b-.2)v.currentTime=a};
+    root.addEventListener('loadedmetadata',toFrom,true);root.addEventListener('play',toFrom,true);
+    // Конец части — только когда ролик сам до него дошёл (перемотку за конец не считаем: стоп без перехода к вопросам).
+    // Ролик короче, чем записано в part, — конец части = конец ролика.
+    const partStop=v=>Math.min(+v.dataset.to,v.duration-.3);
+    root.addEventListener('ended',e=>{const v=e.target;if(!inPart(v))return;const s=S.lesson&&S.lesson.steps[S.idx];
+      if(s&&s.answer_type==='video'&&v.__lt!==undefined&&v.__lt>=partStop(v)-2)partEnd(s)},true);
+    root.addEventListener('timeupdate',e=>{const v=e.target;if(!(v instanceof HTMLVideoElement)||!v.duration)return;
+      const s=S.lesson&&S.lesson.steps[S.idx];if(!s||s.answer_type!=='video')return;
+      if(inPart(v)){if(v.seeking)return;const t=v.currentTime,p=v.__lt,end=partStop(v);v.__lt=t;
+        if(t>=end){v.pause();if(p!==undefined&&p<end&&t-p<1.5)partEnd(s)}return}
+      if(v.currentTime/v.duration<.9)return;
       // один раз на шаг: без сети повтор — кнопкой, а не запросом на каждый тик ролика
-      const s=S.lesson&&S.lesson.steps[S.idx],b=root.querySelector('[data-act="check"]');if(s&&s.answer_type==='video'&&b&&!b.disabled&&!S.busy&&!S.autoMark[s.id]){S.autoMark[s.id]=true;check(s,b)}},true);
+      const b=root.querySelector('[data-act="check"]');if(b&&!b.disabled&&!S.busy&&!S.autoMark[s.id]){S.autoMark[s.id]=true;check(s,b)}},true);
     root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-labx]')){e.preventDefault();const b=root.querySelector('[data-act="labadd"]');b&&b.click()}});
     const subs=[...new Set(S.list.map(l=>l.subject))];S.subject=subs[0];
     list();
@@ -251,7 +266,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     if(!r||!r.ok){say(srvMsg(r));return}
     S.lesson=r.j.lesson;S.progress=r.j.progress;S.canSave=!!r.j.can_save_progress;S.tutorOn=!!r.j.tutor;S.lastAttempt=r.j.last_attempts||{};
     S.tutor={};S.hints={};S.showSimple={};S.sel={};S.result={};S.reveal={};S.firstTry=null;S.indepTries=0;S.code={};S.out={};S.busy=false;S.labX={};S.first={};
-    S.solved=new Set(S.progress&&S.progress.completed||[]);S.trOpen={};S.autoMark={}; // id шагов (s1, s2…) повторяются в уроках
+    S.solved=new Set(S.progress&&S.progress.completed||[]);S.trOpen={};S.autoMark={};S.partDone=null;S.flow=false; // id шагов (s1, s2…) повторяются в уроках
     const steps=S.lesson.steps;const cur=S.progress&&S.progress.current_step;
     S.idx=Math.max(0,cur?steps.findIndex(s=>s.id===cur):0); // продолжаем с того же шага
     S.justDone=null;S.neutral=new Set();S.entered=null;S.miss={};S.lukSum=false;S.lukAnim=null;
@@ -322,7 +337,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     let body;
     if(S.lukSum){
       const hits=lukHits(lv),k3=lvStars(lv);
-      body=`<section class="card lv-luksum"><div class="step-header"><span>${lvNo}</span></div><div class="lv-medal" aria-hidden="true">🎯</div><h2>${T.lukDone}</h2>${starsHtml(k3)}<p>${T.lukSum(hits,n)}</p>${hits<n?`<p class="small">${T.lukRetry(n-hits)}</p>`:''}<div class="actions" style="justify-content:center"><button type="button" class="btn primary" data-act="lend">${T.next}</button></div></section>`;
+      body=`<section class="card lv-luksum"><div class="step-header"><span>${lvNo}</span></div><div class="lv-medal" aria-hidden="true">🎯</div><h2>${T.lukDone}</h2>${starsHtml(k3)}<p>${T.lukSum(hits,n)}</p>${hits<n?`<p class="small">${T.lukRetry(n-hits)}</p>`:''}<div class="actions" style="justify-content:center">${(()=>{const nx=ls[ls.indexOf(lv)+1];return isPartLv(nx)&&(lvPassed(nx)||ls.indexOf(nx)===curLv(ls))?`<button type="button" class="btn primary" data-act="lwatch">${T.vWatchOn}</button><button type="button" class="btn plain" data-act="lend">${T.toMap}</button>`:`<button type="button" class="btn primary" data-act="lend">${T.next}</button>`})()}</div></section>`;
     }else{
       const res=S.result[s.id],hit=S.solved.has(s.id),done=passed(s),miss=S.miss[s.id]||new Set(),fly=S.lukAnim===s.id;
       const prev=S.lastAttempt&&S.lastAttempt[s.id];if(!done&&!res&&prev&&prev.correct===false&&!S.hints[s.id]&&(s.hints||[]).length)S.hints[s.id]=1; // промах был в прошлый раз — подсказка снова на экране
@@ -334,7 +349,8 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
       const hints=shown?`<div class="lv-hints">${hs.slice(0,shown).map(h=>`<p>💡 ${esc(h)}</p>`).join('')}</div>`:'';
       const fb=res?`<div class="feedback${res.correct===true?'':res.correct===null?' neutral':' warn'}" role="status">${res.correct===false?esc(res.feedback||T.lukMiss):`${res.correct===true?T.lukHit+' ':''}${esc(res.feedback||'')}`}</div>`:done?`<div class="feedback" role="status">${T.lukHit}</div>`:''; // пройден раньше (другой сеанс) — без отметки мишени
       const last=nextShot(lv)===null;
-      const act=done?`<div class="actions"><button type="button" class="btn primary" data-act="lnext">${last?T.lukToSum:T.lukNext}</button></div>`:'';
+      const pv=ls[ls.indexOf(lv)-1],rew=!done&&miss.size&&isPartLv(pv)?`<div class="actions"><button type="button" class="btn plain" data-act="lrew">${T.vRewatch}</button></div>`:'';
+      const act=done?`<div class="actions"><button type="button" class="btn primary" data-act="lnext">${last?T.lukToSum:T.lukNext}</button></div>`:rew;
       const story=(S.idx===0&&L.story?`<section class="card" style="margin-bottom:14px"><div class="eyebrow">${T.story}</div><p class="lv-prompt" style="margin:8px 0 0">${esc(L.story)}</p></section>`:'')+(L.material?`<details class="small" style="margin:0 0 12px"><summary style="cursor:pointer">${T.theory}</summary><p class="lv-prompt" style="margin-top:8px">${esc(L.material)}</p></details>`:'');
       body=`${story}<section class="card"><div class="step-header"><span>${lvNo} · ${T.lukShot(k+1,n)}</span></div>${dots}${k===0&&!res&&!done?`<p class="small" style="margin:0 0 8px">${T.lukHow}</p>`:''}<h2>${esc(s.title)}</h2><p class="lv-prompt">${esc(s.prompt)}</p>${targets}${hints}${fb}${act}</section>`;
       S.lukAnim=null;
@@ -346,6 +362,25 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
   // Следующий выстрел: первый непройденный после текущего, иначе любой непройденный; серия уже пройдена — просто по порядку
   function nextShot(lv){const rest=lv.idx.filter(i=>!passed(S.lesson.steps[i])),k=lv.idx.indexOf(S.idx);
     const nx=rest.find(i=>i>S.idx);return nx!==undefined?nx:rest.length?rest[0]:k<lv.idx.length-1?lv.idx[k+1]:null}
+  // Войти на уровень i (проверку «закрыт» делает вызывающий). play — сразу включить часть видео (нажатие участника, звук разрешён)
+  function enterLvl(i,play){const ls=levels(),lv=ls[i];if(!lv)return;
+    S.helpOpen=null;S.entered={lvl:i,was:lvPassed(lv)};S.lukSum=false;S.flow=!!play||!lvPassed(lv);
+    if(lv.luk){const j=lv.idx.find(k=>!passed(S.lesson.steps[k]));S.idx=j===undefined?lv.idx[0]:j;showLuk(true);return} // продолжаем с первого непройденного выстрела
+    S.idx=lv.idx[0];S.partDone=null;lesson(true);
+    if(play){const v=root.querySelector('video[data-to]');if(v)v.play().catch(()=>{})}}
+  // A13: следующий уровень открыт (текущий или пройденный) — сразу на него, без карты; иначе как обычно
+  function nextLvl(play){const ls=levels(),li=lvOf(ls,S.idx),nx=li+1;
+    if(li>=0&&nx<ls.length&&lvPassed(ls[li])&&(lvPassed(ls[nx])||nx===curLv(ls)))enterLvl(nx,play);else leaveLevel()}
+  // уровень-часть видео сразу перед уровнем i (для «Смотреть дальше» и «Пересмотреть часть»)
+  const isPartLv=lv=>!!lv&&!lv.luk&&partOf(S.lesson.steps[lv.idx[0]].video)!==null&&S.lesson.steps[lv.idx[0]].answer_type==='video';
+  // Конец части: один раз за просмотр. Не отмечена — отмечаем «посмотрел»; отмечена (пересмотр) — сразу к вопросам
+  async function partEnd(s,tries=0){
+    if(S.partDone===s.id||S.view!=='step'||!S.lesson||S.lesson.steps[S.idx]!==s)return; // участник уже ушёл с этой части
+    if(S.busy){if(tries<20)setTimeout(()=>partEnd(s,tries+1),400);return} // идёт другой запрос — дождаться, а не потерять конец части
+    S.partDone=s.id;
+    if(!S.solved.has(s.id)){const b=root.querySelector('[data-act="check"]');if(!b||b.disabled)return;S.autoMark[s.id]=true;await check(s,b)}
+    if(!S.game||!S.flow||!S.solved.has(s.id)||S.view!=='step'||S.lesson.steps[S.idx]!==s)return; // пересмотр с карты — без прыжка к вопросам
+    setTimeout(()=>{if(S.view==='step'&&S.lesson&&S.lesson.steps[S.idx]===s)nextLvl(false)},700)}
   // Выйти с уровня: пройден впервые — «прыжок» на карте; последний уровень впервые — итог урока
   function leaveLevel(){
     const ls=levels(),li=lvOf(ls,S.idx),was=S.entered&&S.entered.lvl===li&&S.entered.was;S.entered=null;S.lukSum=false;
@@ -373,16 +408,25 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
       o=op;n=np;
     }
   }
+  // A13: часть общего ролика [с, по]. Файл (<video>) играет только её и сам встаёт в конце; YouTube режет сервер (start/end);
+  // у других площадок в iframe управлять плеером нельзя — подпись «Смотрите с … до …» и отметка кнопкой.
+  const partOf=v=>Array.isArray(v&&v.part)&&v.part.length===2&&v.part.every(x=>typeof x==='number'&&x>=0)&&v.part[0]<v.part[1]?v.part:null;
+  const mmss=x=>{x=Math.floor(x);return `${Math.floor(x/60)}:${String(x%60).padStart(2,'0')}`};
+  function partHead(s){const p=partOf(s.video);if(!p)return '';
+    const ps=S.lesson.steps.filter(x=>x.answer_type==='video'&&partOf(x.video)),k=ps.indexOf(s)+1;
+    return `<div class="small muted">🎬 ${T.vPart(k,ps.length)}</div>`}
+  const partAttr=v=>{const p=partOf(v);return p?{frag:`#t=${p[0]},${p[1]}`,attr:` data-from="${p[0]}" data-to="${p[1]}"`}:{frag:'',attr:''}};
   function videoHtml(s){
     const v=s.video||{};
     if(v.kind==='tg')return tgVideoHtml(s,v); // E2a: видео загрузил автор курса (файл в Telegram)
     const url=/^https:\/\//.test(v.url||'')?v.url:'',src=/^https:\/\//.test(v.src||'')?v.src:'';
     if(!url&&!src)return `<div class="lv-video"><p class="small muted">🎬 ${T.vNone}</p></div>`;
     const out=url?`<button type="button" class="btn ${v.kind==='link'||!src?'primary':'plain lv-small'}" data-act="vout">${v.kind==='link'||!src?T.vOpen:T.vOut}</button>`:'';
+    const pa=partAttr(v),p=partOf(v);
     const player=!src||v.kind==='link'?'':v.kind==='file'
-      ?`<video controls playsinline preload="metadata" src="${esc(src)}"></video>`
+      ?`<video controls playsinline preload="metadata"${pa.attr} src="${esc((pa.frag?src.split('#')[0]:src)+pa.frag)}"></video>`
       :`<div class="lv-frame"><iframe src="${esc(src)}" title="${esc(s.title)}" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
-    const mins=v.minutes?`<div class="small muted">🎬 ${esc(v.minutes)} ${T.min}</div>`:'';
+    const mins=p?partHead(s)+(v.kind==='file'&&player?`<div class="small muted">${T.vPartHow}</div>`:v.kind!=='youtube'?`<div class="small muted">${T.vRange(mmss(p[0]),mmss(p[1]))}</div>`:''):v.minutes?`<div class="small muted">🎬 ${esc(v.minutes)} ${T.min}</div>`:'';
     // плеер — отдельным блоком с ключом урок/шаг/ссылка: его не трогает перерисовка (keepPlayer)
     const box=player?`<div data-vbox="${esc(S.lesson.id+'|'+s.id+'|'+src)}">${player}</div>`:'';
     const tr=v.transcript?`<details class="lv-tr" data-tr="${esc(s.id)}"${S.trOpen[s.id]?' open':''}><summary>${T.vText}</summary><p class="small lv-prompt">${esc(v.transcript)}</p></details>`:'';
@@ -391,9 +435,10 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
   // Файл до 20 МБ — плеер по подписанной ссылке на наш адрес (/api/lesson-file); больше — бот пришлёт в чат
   const ownSrc=x=>typeof x==='string'&&/^\/api\/lesson-file\?[\w=&%.-]+$/.test(x)?x:'';
   function tgVideoHtml(s,v){
-    const src=ownSrc(v.src),mins=v.minutes?`<div class="small muted">🎬 ${esc(v.minutes)} ${T.min}</div>`:'';
+    const src=ownSrc(v.src),p=partOf(v),pa=partAttr(v);
+    const mins=p?partHead(s)+`<div class="small muted">${src?T.vPartHow:T.vRange(mmss(p[0]),mmss(p[1]))}</div>`:v.minutes?`<div class="small muted">🎬 ${esc(v.minutes)} ${T.min}</div>`:'';
     const tr=v.transcript?`<details class="lv-tr" data-tr="${esc(s.id)}"${S.trOpen[s.id]?' open':''}><summary>${T.vText}</summary><p class="small lv-prompt">${esc(v.transcript)}</p></details>`:'';
-    const body=src?`<div data-vbox="${esc(S.lesson.id+'|'+s.id+'|'+src.split('&s=')[0])}"><video controls playsinline preload="metadata" controlslist="nodownload" disablepictureinpicture src="${esc(src)}"></video></div>`
+    const body=src?`<div data-vbox="${esc(S.lesson.id+'|'+s.id+'|'+src.split('&s=')[0])}"><video controls playsinline preload="metadata" controlslist="nodownload" disablepictureinpicture${pa.attr} src="${esc(src+pa.frag)}"></video></div>`
       :`<p class="small" style="margin:8px 0">${T.vChatNote}</p><button type="button" class="btn primary" data-act="fsend" data-file="${esc(v.file||'')}">${T.vChat}</button>`;
     return `<div class="lv-video">${mins}${body}</div>${tr}`;
   }
@@ -566,11 +611,8 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     if(b.dataset.open){open(b.dataset.open);return}
     if(b.dataset.run){runCode(b.dataset.run,b);return}
     if(b.dataset.lvl!==undefined&&S.lesson){const ls=levels(),i=+b.dataset.lvl,lv=ls[i],ci=curLv(ls);
-      if(!lv)return;const was=lvPassed(lv);if(!was&&i!==ci){say(T.locked(ci+1));return}
-      S.helpOpen=null;S.entered={lvl:i,was};S.lukSum=false;
-      if(lv.luk){const j=lv.idx.find(k=>!passed(S.lesson.steps[k]));S.idx=j===undefined?lv.idx[0]:j;showLuk(true)} // продолжаем с первого непройденного выстрела
-      else{S.idx=lv.idx[0];lesson(true)}
-      return}
+      if(!lv)return;if(!lvPassed(lv)&&i!==ci){say(T.locked(ci+1));return}
+      enterLvl(i);return}
     const s=S.lesson&&S.lesson.steps[S.idx];
     if(b.dataset.shot!==undefined&&s&&S.view==='luk'){if(passed(s)||S.busy)return;S.sel[s.id]={choice:+b.dataset.shot};check(s,b);return}
     if(b.dataset.ch!==undefined&&s){if(S.solved.has(s.id)&&!s.lab)return;(S.sel[s.id]=S.sel[s.id]||{}).choice=+b.dataset.ch;keepInputs();lesson();return}
@@ -582,6 +624,8 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
     if(a==='lnext'&&S.lesson&&S.view==='luk'){const ls=levels(),nx=nextShot(ls[lvOf(ls,S.idx)]);
       if(nx!==null)S.idx=nx;else S.lukSum=true;showLuk(true);return}
     if(a==='lend'&&S.lesson){leaveLevel();return}
+    if(a==='lwatch'&&S.lesson&&S.view==='luk'){S.lukSum=false;nextLvl(true);return}
+    if(a==='lrew'&&S.lesson&&S.view==='luk'){const ls=levels(),li=lvOf(ls,S.idx);if(isPartLv(ls[li-1]))enterLvl(li-1,true);return}
     if(a==='help'){if(!canHelp()){say(T.helpDemo);return}keepInputs();S.helpOpen=s.id;lesson();focusHelp();return}
     if(a==='nameerr'){S.helpOpen=S.helpOpen==='__name'?null:'__name';redrawView();focusHelp();return}
     if(a==='helpclose'){S.helpOpen=null;redrawView();return}
@@ -595,7 +639,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
       if(S.game){ // A11: после уровня — на карту; последний пройденный впервые — итог урока
         if(!S.solved.has(s.id)&&S.result[s.id]&&S.result[s.id].correct===null)S.neutral.add(s.id);
         leaveLevel();return}
-      if(S.idx<S.lesson.steps.length-1){S.idx++;lesson(true)}else end();return}
+      if(S.idx<S.lesson.steps.length-1){S.idx++;S.partDone=null;lesson(true)}else end();return}
     if(a==='check'){check(s,b);return}
     if(a==='vout'){openOut(s);return}
     if(a==='fsend'){sendFile(b);return}

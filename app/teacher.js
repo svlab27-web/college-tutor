@@ -450,7 +450,7 @@ const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейч�
   whereTitle:'Где сейчас участники',whereLine:(n,t)=>`${n} ${plural(n,['участник','участника','участников'])}: ${t}`,whereNone:'Пока никто не в пути: урок ещё не начинали или уже прошли.',
   luk:n=>`Лук: ${n} ${plural(n,['вопрос','вопроса','вопросов'])}`,
   matsTitle:'Материалы урока',matsSub:'Из чего состоит урок, по уровням. Видео и файлы загружаете здесь: вы сами или тот, кто помогает вам с курсом.',
-  vFile:(t,s)=>`Загружено: ${t}${s?`, ${s}`:''}`,vLink:h=>`Ссылка: ${h}`,vFromLesson:'Видео по ссылке из урока',vNone:'Видео пока нет',
+  vFile:(t,s)=>`Загружено: ${t}${s?`, ${s}`:''}`,vLink:h=>`Ссылка: ${h}`,vFromLesson:'Видео по ссылке из урока',vNone:'Видео пока нет',vPart:(k,n,a,b)=>`Часть ${k} из ${n}: ${a}–${b}`,vInherit:k=>`Видео то же, что у части ${k}: загружать отдельно не нужно`,
   upBot:'Загрузить через бота',upLink:'Вставить ссылку',upDel:'Удалить',upSave:'Сохранить',upCancel:'Отмена',linkPh:'https://… (YouTube, Kinescope, Vimeo, Google Диск, Аксель)',
   forUsers:'Файлы для участников',forUsersSub:'Рабочая тетрадь, PDF, аудио, картинки. Участник откроет их со страницы урока.',noFiles:'Файлов пока нет.',addFile:'Добавить файл через бота',
   awaitTitle:'Отправьте файл боту',awaitText:(m,v)=>`Откройте чат с ботом и в течение ${m} минут отправьте ${v?'видео (как видео или файлом .mp4)':'файл: PDF, документ, аудио, фото или видео'}. Бот ответит, когда сохранит. Потом нажмите «Обновить».`,
@@ -467,7 +467,7 @@ const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейч�
   whereTitle:'Қатысушылар қазір қайда',whereLine:(n,t)=>`${n} қатысушы: ${t}`,whereNone:'Әзірге ешкім жолда емес: сабақ басталмаған немесе өтілген.',
   luk:n=>`Садақ: ${n} сұрақ`,
   matsTitle:'Сабақ материалдары',matsSub:'Сабақ деңгейлер бойынша неден тұрады. Бейне мен файлдарды осында жүктейсіз: өзіңіз немесе курсқа көмектесетін адам.',
-  vFile:(t,s)=>`Жүктелді: ${t}${s?`, ${s}`:''}`,vLink:h=>`Сілтеме: ${h}`,vFromLesson:'Сабақтағы сілтеме бойынша бейне',vNone:'Бейне әзірге жоқ',
+  vFile:(t,s)=>`Жүктелді: ${t}${s?`, ${s}`:''}`,vLink:h=>`Сілтеме: ${h}`,vFromLesson:'Сабақтағы сілтеме бойынша бейне',vNone:'Бейне әзірге жоқ',vPart:(k,n,a,b)=>`${n} бөлімнің ${k}-бөлімі: ${a}–${b}`,vInherit:k=>`Бейне ${k}-бөлімдегідей: бөлек жүктеудің қажеті жоқ`,
   upBot:'Бот арқылы жүктеу',upLink:'Сілтеме қою',upDel:'Жою',upSave:'Сақтау',upCancel:'Болдырмау',linkPh:'https://… (YouTube, Kinescope, Vimeo, Google Диск, Аксель)',
   forUsers:'Қатысушыларға арналған файлдар',forUsersSub:'Жұмыс дәптері, PDF, аудио, суреттер. Қатысушы оларды сабақ бетінен ашады.',noFiles:'Әзірге файл жоқ.',addFile:'Бот арқылы файл қосу',
   awaitTitle:'Файлды ботқа жіберіңіз',awaitText:(m,v)=>`Ботпен чатты ашып, ${m} минут ішінде ${v?'бейнені (бейне ретінде немесе .mp4 файлымен)':'файлды: PDF, құжат, аудио, фото немесе бейне'} жіберіңіз. Бот сақтағанда жауап береді. Содан кейін «Жаңарту» басыңыз.`,
@@ -518,10 +518,18 @@ function matsCard(l){
   const host=u=>{try{return new URL(u).hostname}catch(e){return u}};
   const btns=(slot,f)=>ready?`<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn secondary lv-sm" data-act="fawait" data-lesson="${esc(l.id)}" data-slot="${esc(slot)}">${TM.upBot}</button>${slot!=='lesson'?`<button class="btn plain lv-sm" data-act="flink" data-slot="${esc(slot)}">${TM.upLink}</button>`:''}${f?`<button class="btn plain lv-sm" data-act="fdel" data-id="${esc(f.id)}">${MP.delArm===f.id?TM.delSure:TM.upDel}</button>`:''}</div>`:'';
   const linkForm=slot=>MP.linkFor===slot?`<div class="row" style="gap:6px;margin-top:6px"><input class="i grow" id="flink-url" maxlength="500" inputmode="url" placeholder="${esc(TM.linkPh)}"><button class="btn primary lv-sm" data-act="flinksave" data-lesson="${esc(l.id)}" data-slot="${esc(slot)}">${TM.upSave}</button><button class="btn plain lv-sm" data-act="flinkcancel">${TM.upCancel}</button></div>`:'';
+  // A13: части одного ролика — номер и отрезок; часть без своего видео играет ролик части выше, загрузка ей не нужна.
+  // Источник — ближайшая часть выше со своим файлом или своей ссылкой (как applyFiles на сервере)
+  const mmss=x=>{x=Math.floor(x);return `${Math.floor(x/60)}:${String(x%60).padStart(2,'0')}`};
+  const parts=lv.filter(v=>v.kind==='video'&&Array.isArray(v.part));
+  const ownFile=v=>fs.some(x=>x.slot==='step:'+v.steps[0]);
+  const srcPart=v=>{for(let i=parts.indexOf(v)-1;i>=0;i--)if(ownFile(parts[i])||!parts[i].inherits)return i+1;return 1};
+  const partLine=v=>Array.isArray(v.part)?`<small class="muted">🎬 ${TM.vPart(parts.indexOf(v)+1,parts.length,mmss(v.part[0]),mmss(v.part[1]))}</small>`:'';
   const items=lv.map(v=>{
     let src='';
-    if(v.kind==='video'){const slot='step:'+v.steps[0],f=fs.find(x=>x.slot===slot);
-      src=`<small class="${f||v.has_video?'muted':'mwarn'}">${f?(f.kind==='link'?TM.vLink(esc(host(f.url))):esc(TM.vFile(f.title,f.size_text))+(f.size>20*1024*1024?` · ${TM.big}`:'')):v.has_video?TM.vFromLesson:TM.vNone}</small>${btns(slot,f)}${linkForm(slot)}`}
+    if(v.kind==='video'&&v.inherits&&!ownFile(v))src=`${partLine(v)}<small class="muted">${TM.vInherit(srcPart(v))}</small>`;
+    else if(v.kind==='video'){const slot='step:'+v.steps[0],f=fs.find(x=>x.slot===slot);
+      src=`<small class="${f||v.has_video?'muted':'mwarn'}">${f?(f.kind==='link'?TM.vLink(esc(host(f.url))):esc(TM.vFile(f.title,f.size_text))+(f.size>20*1024*1024?` · ${TM.big}`:'')):v.has_video?TM.vFromLesson:TM.vNone}</small>${btns(slot,f)}${linkForm(slot)}`;src=partLine(v)+src}
     return `<li><span aria-hidden="true">${lvIcon[v.kind]||'✏️'}</span><span class="grow"><b>${lvName(v)}</b><small class="muted">${TM.kinds[v.kind]||''}</small>${src}</span></li>`}).join('');
   const mine=fs.filter(f=>f.slot==='lesson');
   const users=`<h3 style="margin:14px 0 4px;font-size:15px">${TM.forUsers}</h3><div class="muted">${TM.forUsersSub}</div>
