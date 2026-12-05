@@ -210,7 +210,8 @@
 
 | Метод | Путь | Что делает |
 |---|---|---|
-| GET | `/api/curator/groups` | Мои группы (администратор и методист — все): `curator`, `subjects` (где я педагог), `can_manage`, `students`, `linked`; в ответе ещё `admin`, `methodist` |
+| GET | `/api/curator/groups` | Мои группы (администратор и методист — все): `curator`, `subjects` (где я педагог), `can_manage`, `students`, `linked`; у эксперта ещё `careful_mode` у группы; в ответе ещё `admin`, `methodist`, `careful_ready` (миграция 017 применена, только эксперт) |
+| PATCH | `/api/curator/groups/:id` | «Бережный режим» потока `{ careful_mode: boolean }` (D6): только эксперт (в колледже 404), куратор потока или администратор; без миграции 017 — 409 `careful_unavailable` |
 | GET | `/api/curator/students?group_id=` | Список группы: ФИО, дата/год рождения, `minor`, `linked` (вошёл), `has_consent`, `parental` (`document_ref`), действующая `invite` (`token`, `expires_at`), `needs`, `name_errors`, `open_help` |
 | POST | `/api/curator/students` | Завести студента `{ group_id, full_name, birth_date \| birth_year }` → сразу личная ссылка |
 | POST | `/api/curator/students/bulk` | Список группы разом `{ group_id, students: [...] }`, до 100; всё или ничего — ошибки и повторы (в списке и с группой) по номерам строк. Разбор файла (Excel, CSV, Word) и правка — в браузере (`app/roster-import.js`) |

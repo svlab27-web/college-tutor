@@ -3,6 +3,8 @@
 // назначения педагогом и чужое — 404 (как в api/_lib/staff.ts). date — день отчёта (для недели — любой день
 // недели, берётся её понедельник); по умолчанию — вчера / прошлая неделя по Казахстану.
 
+import { carefulCurator } from '../careful';
+import { isExpert } from '../edition';
 import { db } from '../db';
 import { HttpError, json } from '../http';
 import { kzDate } from '../profile';
@@ -61,6 +63,7 @@ function dateDaysAgo(days: number): string {
 //               пока отчёты не включены — плашки нет, чтобы не обещать «приходят» впустую;
 //   crisis_needed — сотрудник куратор группы, где тьютор может работать (TUTOR_ACCESS, tutor_enabled), и CRISIS_ALERTS
 //               не off: ему придут тревожные вопросы студентов (#88) — карточка на вкладке «Обращения»;
+//               у эксперта — ещё и «Бережный режим» в этом потоке (D6, groups.careful_mode; нет колонки — false);
 //   crisis_waiting — сколько тревожных ждут отправки этому сотруднику (в т. ч. пока он не нажал «Подключить»);
 //   connected — бот может писать: users.bot_write_at (ответ 403 при отправке его сбрасывает, reportSend.ts).
 // POST /api/teacher/telegram — педагог разрешил боту писать (Telegram.WebApp.requestWriteAccess → true).
@@ -86,6 +89,8 @@ async function telegramStatus(sql: ReturnType<typeof db>, staffId: string) {
            (u.bot_write_at is not null) as connected,
            u.notify_report_from as rf, u.notify_report_to as rt, u.notify_crisis_from as cf, u.notify_crisis_to as ct
       from users u where u.id = ${staffId}`;
+  // D6: у эксперта тревожные приходят только из потоков с «Бережным режимом» — без него карточку не обещаем
+  if (r.crisis_needed && isExpert()) r.crisis_needed = await carefulCurator(sql, staffId, tutor === 'all');
   const win = (from: number | null, to: number | null, def = DEFAULT_WINDOW) => ({ ...windowOf(from, to, def), custom: from != null && to != null });
   return {
     needed: r.needed,

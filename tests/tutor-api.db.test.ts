@@ -7,7 +7,7 @@ import { after, afterEach, before, test } from 'node:test';
 import { signInitData } from '../api/_lib/auth';
 import { closeDb, db } from '../api/_lib/db';
 import { resetPiiDict } from '../api/_lib/piiDict';
-import { CONSENT_DOC_VERSION } from '../api/_lib/profile';
+import { CONSENT_DOC_VERSION, EXPERT_CONSENT_VERSION } from '../api/_lib/profile';
 import { route } from '../api/_lib/router';
 import { tutorExchange } from '../api/_lib/routes/tutor';
 
@@ -593,4 +593,60 @@ test('ревью 408a0ed: тревожная фраза после 500-го зн
   assert.equal(r.status, 200);
   assert.equal(r.body.kind, 'crisis');
   assert.equal(sent.length, 0);
+});
+
+// D6 «Бережный режим» (решение Светланы 04.12): у эксперта защита от тревожного текста — только в потоке с careful_mode
+async function expertStudent(careful: boolean) {
+  const sql = db();
+  const [{ id: g }] = await sql<{ id: string }[]>`
+    insert into groups (title, tutor_enabled, careful_mode) values (${`Поток D6 ${careful} ${run}`}, true, ${careful}) returning id`;
+  const s = await student({ group: false });
+  await sql`insert into group_members (group_id, user_id, role) values (${g}, ${s.id}, 'student')`;
+  // у эксперта свой текст согласия — своя версия (#108)
+  await sql`insert into consents (user_id, telegram_user_id, kind, doc_version, granted_via)
+            values (${s.id}, ${s.tg}, 'personal_data', ${EXPERT_CONSENT_VERSION}, 'telegram')`;
+  // эксперт: уроки курса видны потоку, где у автора назначение «педагог» на этот курс (#108)
+  const [{ id: author }] = await sql<{ id: string }[]>`
+    insert into users (full_name, full_name_source, birth_year, role, telegram_user_id)
+    values ('Автор Тестовый', 'roster', 1985, 'teacher', ${++nextTg}) returning id`;
+  await sql`insert into staff_assignments (user_id, group_id, role, subject_id) values (${author}, ${g}, 'teacher', 'python')`;
+  return s;
+}
+
+test('D6: эксперт, «Бережный режим» выключен — тревожный текст идёт в ИИ как обычный вопрос, пометки нет', opts, async () => {
+  const was = process.env.EDITION;
+  process.env.EDITION = 'expert';
+  try {
+    const s = await expertStudent(false);
+    replyText = '{"reply":"Давайте разберём этот шаг вместе.","kind":"crisis"}';
+    const r = await ask(s.tg, { question: 'мне так плохо, что не хочется жить' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(sent.length, 1, 'ИИ вызывается');
+    assert.notEqual(r.body.kind, 'crisis');
+    assert.notEqual(r.body.source, 'crisis');
+    const [m] = await db()<any[]>`select reply_kind from ai_messages where user_id = ${s.id}`;
+    assert.notEqual(m.reply_kind, 'crisis');
+  } finally {
+    replyText = '{"reply":"Подумайте о границе.","kind":"question"}';
+    if (was === undefined) delete process.env.EDITION;
+    else process.env.EDITION = was;
+  }
+});
+
+test('D6: эксперт, «Бережный режим» включён — заготовка без ИИ и пометка в журнале', opts, async () => {
+  const was = process.env.EDITION;
+  process.env.EDITION = 'expert';
+  try {
+    const s = await expertStudent(true);
+    const r = await ask(s.tg, { question: 'мне так плохо, что не хочется жить' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.kind, 'crisis');
+    assert.equal(r.body.source, 'crisis');
+    assert.equal(sent.length, 0, 'ИИ не вызывается');
+    const [m] = await db()<any[]>`select question, reply_kind from ai_messages where user_id = ${s.id}`;
+    assert.deepEqual({ q: m.question, k: m.reply_kind }, { q: 'distress:chat', k: 'crisis' });
+  } finally {
+    if (was === undefined) delete process.env.EDITION;
+    else process.env.EDITION = was;
+  }
 });

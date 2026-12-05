@@ -32,6 +32,7 @@ import {
   getCuratorHelp,
   getCuratorStudents,
   patchCuratorHelp,
+  patchCuratorGroup,
   patchCuratorStudent,
   postCuratorInvite,
   postCuratorParental,
@@ -86,6 +87,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
 // Пути с id (студента, урока): обработчик сам достаёт id из URL и проверяет доступ
 const patterns: { re: RegExp; methods: Partial<Record<string, Handler>> }[] = [
   { re: /^\/api\/lessons\/[^/]+$/, methods: { GET: getLesson } },
+  { re: /^\/api\/curator\/groups\/[^/]+$/, methods: { PATCH: patchCuratorGroup } },
   { re: /^\/api\/curator\/students\/[^/]+$/, methods: { PATCH: patchCuratorStudent } },
   { re: /^\/api\/curator\/students\/[^/]+\/invite$/, methods: { POST: postCuratorInvite } },
   { re: /^\/api\/curator\/students\/[^/]+\/parental$/, methods: { POST: postCuratorParental, DELETE: deleteCuratorParental } },
