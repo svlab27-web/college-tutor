@@ -40,9 +40,14 @@ import { AI_TIMEOUT_MS, logMessage, rawForTeacher, RETRY_BEFORE_MS, type LogRow 
 type Obj = Record<string, unknown>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NUDGE = 'Ответь одним объектом json: {"verdict": "accept | clarify | fallback | say", "message": "…", "text": "… или null", "flags": []}';
-// Повтор того же нажатия, пока первый запрос ещё идёт: ждём его итог (опрос раз в WAIT_MS), дольше ИИ не отвечает
+// Повтор того же нажатия, пока первый запрос ещё идёт: ждём его итог (опрос раз в WAIT_MS, до ~40 с). Первый запрос
+// в худшем случае идёт 30–35 с (два вызова ИИ); клиент на 409 in_progress всё равно повторяет сам через пару секунд.
 const WAIT_MS = 400;
-const WAIT_TRIES = 60;
+const WAIT_TRIES = 100;
+// Бронь старше функции (vercel.json maxDuration 60 с) — процесс оборвался между бронью и итогом: бронь мёртвая, снимаем
+const PENDING_DEAD_S = 90;
+// Попытка уже лежит, а бронь стоит дольше этого — оборвалось между попыткой и журналом: отвечаем по попытке
+const ATTEMPT_ORPHAN_S = 10;
 
 type Out = { verdict: 'accept' | 'clarify' | 'fallback' | 'say' | 'help'; message: string; kind?: 'crisis' | 'blocked'; text?: string; attempt_id?: string; progress?: unknown; clarify_left: number; source: 'ai' | 'fallback' | 'crisis' | 'blocked' | 'help'; repeated?: boolean };
 
@@ -253,16 +258,28 @@ async function confirmedAnswers(sql: postgres.Sql, userId: string, row: LessonRo
 
 /** Повтор того же нажатия — прежний ответ без второго вызова ИИ; "pending" — первый запрос ещё идёт (бронь). Тот же request_id на другом шаге — ошибка клиента. */
 async function repeated(sql: postgres.Sql, userId: string, row: LessonRow, step: Step, requestId: string, lang: Lang): Promise<Out | 'pending' | null> {
-  const [m] = await sql<{ answer: string | null; status: string; reply_kind: string | null; lesson_id: string; step_id: string; mode: string }[]>`
-    select answer, status, reply_kind, lesson_id, step_id, mode from ai_messages where user_id = ${userId} and request_id = ${requestId}`;
+  const ms = await sql<{ id: string; answer: string | null; status: string; reply_kind: string | null; lesson_id: string; step_id: string; mode: string; age: number }[]>`
+    select id, answer, status, reply_kind, lesson_id, step_id, mode, extract(epoch from now() - created_at)::float8 as age
+      from ai_messages where user_id = ${userId} and request_id = ${requestId}`;
+  let m: (typeof ms)[number] | undefined = ms[0];
   // Попытка пишется раньше журнала: параллельный повтор может застать её одну (ревью Светы, п. 3)
-  const [a] = await sql<{ id: string; answer: Obj; lesson_id: string; step_id: string }[]>`
-    select id, answer, lesson_id, step_id from attempts where user_id = ${userId} and request_id = ${requestId}`;
+  const [a] = await sql<{ id: string; answer: Obj; lesson_id: string; step_id: string; age: number }[]>`
+    select id, answer, lesson_id, step_id, extract(epoch from now() - created_at)::float8 as age
+      from attempts where user_id = ${userId} and request_id = ${requestId}`;
   if (!m && !a) return null;
   const same = (x: { lesson_id: string; step_id: string } | undefined) => !x || (x.lesson_id === row.id && x.step_id === step.id);
   if (!same(m) || !same(a) || (m && m.mode !== 'ask')) throw new HttpError(409, 'request_reused', 'Обновите приложение и попробуйте ещё раз.');
-  // Бронь ещё стоит — итог не записан (попытка могла уже лечь): ответа пока нет
-  if (m?.status === 'pending') return 'pending';
+  // Бронь без итога (ревью Светы к #119, после слияния). Обрыв процесса не должен держать request_id вечно:
+  // — попытка уже лежит дольше ATTEMPT_ORPHAN_S — журнал не дописался: бронь снимаем, отвечаем по попытке;
+  // — попытки нет, бронь старше PENDING_DEAD_S — мёртвая: снимаем, запрос идёт заново;
+  // — иначе первый запрос ещё идёт: ответа пока нет.
+  if (m?.status === 'pending') {
+    const orphan = a && a.age > ATTEMPT_ORPHAN_S;
+    if (!orphan && m.age <= PENDING_DEAD_S) return 'pending';
+    await sql`delete from ai_messages where id = ${m.id} and status = 'pending'`;
+    if (!a) return null;
+    m = undefined;
+  }
   const message = m?.answer ?? '';
   const left = Math.max(0, ASK_MAX_CLARIFY - (await clarifyCount(sql, userId, row.id, step.id)));
   if (m && !a) {

@@ -398,6 +398,56 @@ test('повтор ждёт бронь первого запроса; первы
   assert.equal(sent.length, 1);
 });
 
+test('мёртвая бронь (старше 90 с, процесс оборвался до итога) снимается: повтор идёт заново, а не ждёт', opts, async () => {
+  const p = await participant();
+  const request_id = randomUUID();
+  await db()`insert into ai_messages (user_id, lesson_id, step_id, mode, question, status, request_id, created_at)
+             values (${p.id}, ${lessonId}, 'why', 'ask', '[в работе]', 'pending', ${request_id}, now() - interval '2 minutes')`;
+  replies = ['{"verdict":"accept","message":"Записал.","text":"Нравится"}'];
+  const t0 = Date.now();
+  const r = await ask(p.tg, { answer: 'Нравится', request_id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.verdict, 'accept');
+  assert.ok(Date.now() - t0 < 5000, 'не ждёт');
+  assert.equal(sent.length, 1);
+  const logs = await db()<any[]>`select status from ai_messages where user_id = ${p.id}`;
+  assert.deepEqual(logs.map((l) => l.status), ['ok']);
+});
+
+test('попытка есть, журнал не дописался (обрыв между ними) — повтор отвечает по попытке, ИИ не зовёт', opts, async () => {
+  const p = await participant();
+  const request_id = randomUUID();
+  replies = ['{"verdict":"accept","message":"Записал.","text":"Нравится учить"}'];
+  const r1 = await ask(p.tg, { answer: 'Нравится учить', request_id });
+  assert.equal(r1.body.verdict, 'accept');
+  // как будто процесс оборвался после saveAttempt: в журнале осталась бронь, попытке 30 с
+  await db()`update ai_messages set status = 'pending', answer = null, reply_kind = null where user_id = ${p.id} and request_id = ${request_id}`;
+  await db()`update attempts set created_at = now() - interval '30 seconds' where user_id = ${p.id} and request_id = ${request_id}`;
+  sent = [];
+  const t0 = Date.now();
+  const r2 = await ask(p.tg, { answer: 'Нравится учить', request_id });
+  assert.equal(r2.status, 200, JSON.stringify(r2.body));
+  assert.ok(Date.now() - t0 < 5000, 'не ждёт');
+  assert.equal(r2.body.repeated, true);
+  assert.equal(r2.body.text, 'Нравится учить');
+  assert.equal(r2.body.attempt_id, r1.body.attempt_id);
+  assert.ok(r2.body.progress);
+  assert.equal(sent.length, 0);
+  assert.equal((await attempts(p.id)).length, 1);
+  const [{ n }] = await db()<any[]>`select count(*)::int as n from ai_messages where user_id = ${p.id} and status = 'pending'`;
+  assert.equal(n, 0, 'бронь снята');
+});
+
+test('цифры — содержание: «не знаю, 5» и «не знаю, 100%» уходят в ИИ, а не в подсказку', opts, async () => {
+  const p = await participant();
+  for (const answer of ['Не знаю, 5', 'не знаю, 100%']) {
+    replies = ['{"verdict":"clarify","message":"А что за число?","text":null}'];
+    const r = await ask(p.tg, { answer });
+    assert.notEqual(r.body.verdict, 'help', answer);
+  }
+  assert.equal(sent.length, 2);
+});
+
 test('повтор того же request_id — прежний ответ без второго вызова ИИ', opts, async () => {
   const p = await participant();
   const request_id = randomUUID();
