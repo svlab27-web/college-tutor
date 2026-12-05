@@ -13,7 +13,7 @@ import { personalErrors, personalStructure, PERSONAL_TYPES } from '../api/_lib/p
 import { askStepErrors } from '../api/_lib/ask';
 import { normalizeText, TEXT_ANSWER_MAX } from '../api/_lib/lessons';
 import { isExpert } from '../api/_lib/edition';
-import { VIDEO_URL_MAX, videoUrl } from '../api/_lib/video';
+import { PART_MAX_SEC, VIDEO_URL_MAX, partOf, partSources, videoUrl } from '../api/_lib/video';
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type Obj = { [k: string]: Json };
@@ -49,7 +49,7 @@ const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code', 'video', 'o
 const FREE_TYPES = ['number', 'formula', 'text', 'code'];
 const SLUG = /^[0-9]{2}-[a-z0-9-]+$/;
 export const TRANSCRIPT_MAX = 20000; // текст видео уходит тьютору (api/_lib/tutor.ts, videoText — тот же предел); МК на 16 минут — больше 8000
-const VIDEO_KEYS = ['url', 'minutes', 'transcript'];
+const VIDEO_KEYS = ['url', 'minutes', 'transcript', 'part'];
 // У шага «видео» ответа нет: студент отмечает «посмотрел». Всё, что относится к проверке ответа, — ошибка.
 const NOT_FOR_VIDEO = ['options', 'expected', 'variants', 'number_part', 'common_mistakes', 'free_input', 'lab', 'tests', 'checks', 'starter_code', 'solution'];
 
@@ -254,6 +254,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
   const steps = c.steps;
   if ('steps' in c && (!Array.isArray(steps) || steps.length === 0)) errors.push('steps: хотя бы один шаг');
   const ids = new Set<string>();
+  const srcs = partSources(Array.isArray(steps) ? steps : [], (v) => 'url' in v); // A13: какая часть видео чей ролик играет
   (Array.isArray(steps) ? steps : []).forEach((s, i) => {
     const at = `steps[${i}]`;
     if (!isObj(s)) return errors.push(`${at}: объект`);
@@ -297,7 +298,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
     }
     errors.push(...askStepErrors(s, at)); // личный вопрос open (A10, docs/ai-ask.md); ask — только у него
     errors.push(...personalErrors(s, at, (steps as unknown[]).slice(0, i).filter(isObj))); // A15б: темы, оценка, пьедестал
-    if (type === 'video') checkVideo(s, at, errors);
+    if (type === 'video') checkVideo(s, at, errors, srcs[i] >= 0);
     else if ('video' in s) errors.push(`${at}.video: только у шага с answer_type video`);
     if (type === 'code' && 'tests' in s) checkTests(s.tests, `${at}.tests`, errors);
     if ('tests' in s && type !== 'code') checkTests(s.tests, `${at}.tests`, errors);
@@ -437,14 +438,17 @@ export function termLeaks(c: Obj): string[] {
   return errors;
 }
 
-// Шаг «видео» (#110): { url: https-ссылка, minutes?: целое, transcript: текст видео } — см. api/_lib/video.ts
-function checkVideo(s: Obj, at: string, errors: string[]) {
+// Шаг «видео» (#110): { url: https-ссылка, minutes?: целое, transcript: текст видео, part?: [с, по] } — см. api/_lib/video.ts
+// A13: part — часть общего ролика в секундах; у части без url играет ролик первого видео урока.
+function checkVideo(s: Obj, at: string, errors: string[], inherits = false) {
   const v = s.video;
   if (!isObj(v)) return errors.push(`${at}.video: нужен { url, transcript, minutes? }`);
   const extra = Object.keys(v).filter((k) => !VIDEO_KEYS.includes(k));
   if (extra.length) errors.push(`${at}.video: лишние поля ${extra.join(', ')}`);
   // E2a: ссылки может не быть — видео загрузит автор курса в кабинете (lesson_files); есть — должна быть верной
-  if (!('url' in v) && !isExpert()) errors.push(`${at}.video.url: нужна ссылка на видео (загрузка в кабинете есть только в режиме «эксперт»)`);
+  if ('part' in v && !partOf(v.part)) errors.push(`${at}.video.part: [с какой секунды, по какую], 0 ≤ с < по ≤ ${PART_MAX_SEC}, не больше одного знака после запятой`);
+  // часть без ссылки после части с роликом играет его (partSources); первой части урока ролик нужен свой
+  if (!('url' in v) && !inherits && !isExpert()) errors.push(`${at}.video.url: нужна ссылка на видео (загрузка в кабинете есть только в режиме «эксперт»)`);
   if ('url' in v && !videoUrl(v.url)) errors.push(`${at}.video.url: ссылка https://… без пробелов, не длиннее ${VIDEO_URL_MAX} знаков`);
   if ('minutes' in v && !(Number.isInteger(v.minutes) && (v.minutes as number) >= 1 && (v.minutes as number) <= 600)) {
     errors.push(`${at}.video.minutes: целое число минут, 1…600`);
