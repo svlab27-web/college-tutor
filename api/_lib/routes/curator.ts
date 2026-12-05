@@ -21,11 +21,19 @@
 import { db } from '../db';
 import { HttpError, json } from '../http';
 import { issueInvite, rosterFields, UUID } from '../curator';
-import { consentVersion, profileStatus, todayInKazakhstan } from '../profile';
+import { consentVersion, isMinor, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
 import { groupAccessSql, requireGroup, requireStaff, requireStudent, staffGroups } from '../staff';
 import { carefulOf, setCareful } from '../careful';
 import { editionInfo, isExpert } from '../edition';
+
+// Эксперт: участники только взрослые (решение Светланы 04.12) — и при правке данных в кабинете, как в анкете (POST /api/join)
+function adultsOnly(f: { birth_year?: number; birth_date?: string | null }): void {
+  if (!isExpert() || f.birth_year === undefined) return;
+  if (isMinor({ date: f.birth_date ?? null, year: f.birth_year }, todayInKazakhstan()) !== false) {
+    throw new HttpError(400, 'adults_only', 'Курс для взрослых (18+). Если 18 исполняется в этом году, укажите полную дату рождения.');
+  }
+}
 
 const NAME_ERROR_PREFIX = 'Ошибка в ФИО:'; // так help.ts записывает «сообщить об ошибке»
 
@@ -179,6 +187,7 @@ export async function postCuratorStudent(req: Request): Promise<Response> {
   const staff = await requireStaff(sql, identity.telegramUserId);
   const groupId = await requireGroup(sql, staff, body.group_id, 'manage');
   const f = rosterFields(body, true);
+  adultsOnly(f);
   // Как в bulk: такой студент уже есть в группе — 409, куратор может подтвердить (force: true) — бывают тёзки
   if (body.force !== true) {
     const [dup] = await sql<{ id: string }[]>`
@@ -228,6 +237,7 @@ export async function postCuratorStudentsBulk(req: Request): Promise<Response> {
     try {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new HttpError(400, 'bad_row', 'Пустая строка.');
       const f = rosterFields(raw as Record<string, unknown>, true);
+      adultsOnly(f);
       const key = `${f.full_name!.toLowerCase()}|${f.birth_year}`;
       if (existing.has(key)) throw new HttpError(400, 'duplicate', 'Такой студент уже есть в группе.');
       if (seen.has(key)) throw new HttpError(400, 'duplicate', 'Повторяется в списке.');
@@ -268,6 +278,7 @@ export async function patchCuratorStudent(req: Request): Promise<Response> {
   const staff = await requireStaff(sql, identity.telegramUserId);
   const { groupId } = await requireStudent(sql, staff, id);
   const f = rosterFields(body, false);
+  adultsOnly(f);
   if (f.full_name === undefined && f.birth_year === undefined) {
     throw new HttpError(400, 'nothing_to_update', 'Укажите ФИО или дату рождения.');
   }

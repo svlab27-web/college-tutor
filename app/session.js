@@ -63,7 +63,9 @@
     if(window.Ed)window.Ed.apply('session',T,lang);
     const j=me&&me.join;if(!j||!j.status)return;
     const good=j.status==='joined'||j.status==='already_yours';
-    const msg=good?T[j.status](j.group?j.group.title:''):`${T[j.status]||T.invalid} ${T.demo}`.trim();
+    // Эксперт: только что заполнил анкету (terms.js, Ed.joinForm) — после перезагрузки сервер скажет already_yours, а это вход
+    let fresh=false;try{fresh=j.status==='already_yours'&&sessionStorage.getItem('ed-joined')!==null;sessionStorage.removeItem('ed-joined')}catch(e){}
+    const msg=good?T[fresh?'joined':j.status](j.group?j.group.title:''):`${T[j.status]||T.invalid} ${T.demo}`.trim();
     const el=document.createElement('div');el.setAttribute('role','status');
     el.style.cssText='position:fixed;left:12px;right:12px;top:12px;z-index:60;max-width:560px;margin:0 auto;border-radius:14px;padding:12px 14px;font:600 14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:0 12px 30px #0003;display:flex;gap:12px;align-items:flex-start;'+(good?'background:#e4f1d8;color:#24492f':'background:#fff1e6;color:#7a3f1a');
     el.innerHTML=`<span style="flex:1"></span><button type="button" style="border:0;background:#ffffffb3;border-radius:9px;padding:6px 10px;font:inherit;cursor:pointer;color:inherit">${T.ok}</button>`;

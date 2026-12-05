@@ -11,6 +11,7 @@
 import { MAX_JOINS_DEFAULT, newCourseToken, requireExpert } from '../courseLinks';
 import { UUID } from '../curator';
 import { db } from '../db';
+import { env } from '../env';
 import { HttpError, json } from '../http';
 import { readJson, requireIdentity } from '../session';
 import { requireGroup, requireStaff } from '../staff';
@@ -21,7 +22,10 @@ interface LinkOut {
   joins: number;
   access_days: number | null;
   created_at: string;
+  url?: string; // готовая ссылка для участников: t.me/<бот>?startapp=c_…
 }
+
+const courseUrl = (token: string) => `https://t.me/${env('BOT_USERNAME') ?? 'tutornvl_bot'}?startapp=${token}`;
 
 const intIn = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 
@@ -29,7 +33,7 @@ async function activeLink(groupId: string): Promise<LinkOut | null> {
   const [row] = await db()<LinkOut[]>`
     select token, max_joins, joins, access_days, created_at
       from course_links where group_id = ${groupId} and revoked_at is null`;
-  return row ? { ...row, created_at: new Date(row.created_at).toISOString() } : null;
+  return row ? { ...row, created_at: new Date(row.created_at).toISOString(), url: courseUrl(row.token) } : null;
 }
 
 // Тревожные вопросы участников уходят кураторам потока (crisisSend.ts) — значит, бот нужен у куратора потока,

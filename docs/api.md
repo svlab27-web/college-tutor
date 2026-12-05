@@ -237,7 +237,7 @@
 
 | Метод | Путь | Что делает |
 |---|---|---|
-| GET | `/api/curator/course-link?group_id=…` | `{ link: { token, max_joins, joins, access_days, created_at } \| null, connected }` |
+| GET | `/api/curator/course-link?group_id=…` | `{ link: { token, url, max_joins, joins, access_days, created_at } \| null, connected }`; `url` — готовая ссылка `https://t.me/<BOT_USERNAME>?startapp=c_…` |
 | POST | `/api/curator/course-link` | `{ group_id, max_joins?, access_days? }` — новая ссылка, прежняя отзывается. 409 `bot_not_connected` — бот не подключён |
 | DELETE | `/api/curator/course-link?group_id=…` | Отозвать ссылку; вошедшие остаются |
 | PATCH | `/api/curator/students/:id/access` | `{ group_id, access_until: 'ГГГГ-ММ-ДД' \| null }` — продлить или сделать бессрочным |

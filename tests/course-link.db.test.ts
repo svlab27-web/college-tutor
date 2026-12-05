@@ -125,6 +125,7 @@ test('ссылку выдаёт только автор с подключённ�
   assert.match(token, /^c_[A-Za-z0-9]{20}$/);
   const got = await call('GET', `/api/curator/course-link?group_id=${streamId}`, authorTg);
   assert.deepEqual([got.body.link.token, got.body.link.max_joins, got.body.link.access_days, got.body.connected], [token, 30, 90, true]);
+  assert.match(got.body.link.url, new RegExp(`^https://t\\.me/\\w+\\?startapp=${token}$`)); // готовая ссылка для участников (②б)
   assert.equal((await call('GET', `/api/curator/course-link?group_id=${streamId}`, strangerTg)).status, 404);
   assert.equal((await call('POST', '/api/curator/course-link', authorTg, { body: { group_id: streamId, max_joins: 0 } })).status, 400);
   assert.equal((await call('POST', '/api/curator/course-link', authorTg, { body: { group_id: streamId, access_days: 1.5 } })).status, 400);
@@ -140,6 +141,7 @@ test('новый Telegram открыл ссылку: только «course» и 
   assert.equal(me.status, 200);
   assert.equal(me.body.registered, false);
   assert.deepEqual(me.body.join, { status: 'course', group: { id: streamId, title: 'Поток 1 тест' } });
+  assert.equal(typeof me.body.consent_version, 'string'); // анкета сверяет версию согласия
   const [{ n }] = await db()<{ n: number }[]>`select count(*)::int as n from users where telegram_user_id = ${tg}`;
   assert.equal(n, 0);
   const bad = await call('GET', '/api/me', tg, { startParam: 'c_' + 'Z'.repeat(20) });
@@ -209,6 +211,21 @@ test('младше 18 по ссылке курса не записываем —
   assert.equal((await register(token, { full_name: 'Ермекова Сабина', birth_year: y - 18 })).body.error, 'adults_only');
   const adult = await register(token, { full_name: 'Ермеков Олжас', birth_date: `${y - 18}-01-01` });
   assert.deepEqual([adult.status, adult.body.minor, adult.body.can_save_progress], [200, false, true]);
+});
+
+test('кабинет эксперта: участнику младше 18 дату не поставить и такого не добавить (как в анкете)', opts, async () => {
+  const token = await newLink();
+  const y = new Date().getUTCFullYear();
+  const adult = await register(token, { full_name: 'Нуриева Алия', birth_year: 1990 });
+  assert.equal(adult.status, 200);
+  const [{ id }] = await db()<{ id: string }[]>`select id from users where telegram_user_id = ${adult.tg}`;
+  const patch = await call('PATCH', `/api/curator/students/${id}`, authorTg, { body: { birth_date: `${y - 12}-03-01` } });
+  assert.deepEqual([patch.status, patch.body.error], [400, 'adults_only']);
+  const [{ birth_year }] = await db()<{ birth_year: number }[]>`select birth_year from users where id = ${id}`;
+  assert.equal(birth_year, 1990);
+  const add = await call('POST', '/api/curator/students', authorTg, { body: { group_id: streamId, full_name: 'Кравец Ия', birth_year: y - 10 } });
+  assert.deepEqual([add.status, add.body.error], [400, 'adults_only']);
+  assert.equal((await call('PATCH', `/api/curator/students/${id}`, authorTg, { body: { full_name: 'Нуриева Алия Маратовна' } })).status, 200); // только ФИО — можно
 });
 
 test('ученик в базе открыл ссылку другого потока — сразу в поток, без анкеты; повторно — «уже ваш»', opts, async () => {

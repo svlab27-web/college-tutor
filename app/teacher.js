@@ -194,7 +194,7 @@ document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='
 
 function renderTabs(){const H=LIVE&&LIVE.help&&LIVE.help[LIVE.gid];const open=LIVE?(Array.isArray(H)?H.filter(h=>h.status==='new').length:0):S.help.filter(h=>!h.done).length;
   document.getElementById('tabs').innerHTML=Object.entries(T.tabs).map(([k,v])=>`<button type="button" data-tab="${k}" class="${k===tab?'active':''}">${v}${k==='help'&&open?`<span class="count">${open}</span>`:''}</button>`).join('')}
-document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;MP.card=null;if(tab==='progress'&&LIVE&&LIVE.gid&&LIVE.pr[LIVE.gid]!=='loading')delete LIVE.pr[LIVE.gid];if(tab==='help'&&LIVE&&LIVE.gid&&LIVE.help[LIVE.gid]!=='loading')delete LIVE.help[LIVE.gid];render();window.scrollTo({top:0})}});
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;MP.card=null;if(tab==='roster'&&LIVE&&LIVE.cl&&LIVE.gid&&!(LIVE.cl[LIVE.gid]||{}).loading)delete LIVE.cl[LIVE.gid];if(tab==='progress'&&LIVE&&LIVE.gid&&LIVE.pr[LIVE.gid]!=='loading')delete LIVE.pr[LIVE.gid];if(tab==='help'&&LIVE&&LIVE.gid&&LIVE.help[LIVE.gid]!=='loading')delete LIVE.help[LIVE.gid];render();window.scrollTo({top:0})}});
 function groupSelect(){return `<select class="i" id="grp" aria-label="${T.group}">${S.groups.map(g=>`<option value="${g.id}" ${g.id===cur?'selected':''}>${esc(g.name)} · ${T.subjects[g.subject]}</option>`).join('')}</select>`}
 function render(){renderTabs();document.getElementById('view').innerHTML=({groups,roster,progress,plan,tasks,help,aicheck,report})[tab]()+(LIVE&&(tab==='roster'||tab==='progress'||tab==='help'||tab==='aicheck'||tab==='report')?'':`<p class="note">${T.demoNote}</p>`)}
 
@@ -279,7 +279,8 @@ function api(method,path,body){return fetch('/api'+path,{method,credentials:'sam
   .then(r=>r.json().catch(()=>({})).then(j=>{if(!r.ok){if(WEB&&r.status===401&&LIVE&&LIVE.ok)edGate('cab'); // вход в браузере истёк посреди работы — как войти снова
     throw Object.assign(new Error(j.message||T.errGeneric),{status:r.status,body:j})}return j}))}
 const fromApi=x=>({id:x.id,name:x.full_name||'—',birth:x.birth_date,year:x.birth_year,minor:x.minor,consent:x.parental?{ref:x.parental.document_ref}:null,
-  code:x.invite&&!x.invite.expired?x.invite.token.replace(/^i_/,''):null,used:x.linked?0:null,err:x.name_errors>0,help:x.open_help||0,live:true});
+  code:x.invite&&!x.invite.expired?x.invite.token.replace(/^i_/,''):null,used:x.linked?0:null,err:x.name_errors>0,help:x.open_help||0,live:true,
+  until:x.access_until||null,byLink:!!x.by_course_link});
 function loadLive(){return api('GET','/curator/students?group_id='+encodeURIComponent(LIVE.gid)).then(r=>{LIVE.st[LIVE.gid]=r.students.map(fromApi)})}
 function liveDo(p,msg){return p.then(r=>{const x=r.student;if(x){const L=LIVE.st[LIVE.gid],i=L.findIndex(s=>s.id===x.id),v=fromApi(x);if(i<0)L.push(v);else L[i]=v}closeModal();render();if(msg)toast(msg);return r}).catch(e=>toast(e.message||T.errGeneric))}
 let LIVE_ERR=null; // #108: ответ /curator/groups с ошибкой — в expert вместо демо колледжа экран-заглушка
@@ -685,25 +686,25 @@ function roster(){if(LIVE&&!LIVE.gid)return `<h1>${T.rosterTitle}</h1><div class
   const minor=minorOf,wait=R.filter(s=>minor(s)&&!s.consent),inn=R.filter(s=>s.used!==null),errs=R.filter(s=>s.err);
   const shown=R.filter(s=>rf==='wait'?minor(s)&&!s.consent:rf==='out'?s.used===null:rf==='err'?s.err:true);
   const ref=c=>c.ref?esc(c.ref):T.refN(c.n);
+  // Эксперт: только взрослые (решение Светланы 04.12), участники приходят по ссылке курса — без загрузки списка, личных ссылок и QR
+  const adultsOnly=!!(window.Ed&&window.Ed.expert);
   const row=s=>`<div class="topic" style="align-items:flex-start"><span class="num">${R.indexOf(s)+1}</span><div class="grow"><b>${esc(s.name)}</b><div class="muted">${birthText(s)}</div>
     <div class="row" style="gap:6px;margin-top:6px">${minor(s)?(s.consent?`<span class="tag t-ok">${T.consentOk(ref(s.consent))}</span>`:`<span class="tag t-draft">${T.consentWait}</span>`):(window.Ed&&window.Ed.expert?'':`<span class="tag t-none">18+</span>`)}
     ${s.used!==null?`<span class="tag t-ok">${s.live?T.linkedTag:T.entered(T.ago(s.used))}</span>`:s.code?`<span class="tag t-violet">${T.linkFree}</span>`:`<span class="tag t-draft">${T.noLink}</span>`}
-    ${minor(s)&&!s.consent&&s.used!==null?`<span class="tag t-draft">${T.demoOnly}</span>`:''}${s.err?`<span class="tag t-draft">⚠ ${T.errMsg}</span>`:''}${s.help?`<span class="tag t-draft">🙋 ${T.helpOpen(s.help)}</span>`:''}</div>
+    ${s.until?`<span class="tag ${Date.parse(s.until)<Date.now()?'t-draft':'t-none'}">${Date.parse(s.until)<Date.now()?CL.accessEnd:CL.accessTo(fmtDay(Date.parse(s.until)-1))}</span>`:''}${minor(s)&&!s.consent&&s.used!==null?`<span class="tag t-draft">${T.demoOnly}</span>`:''}${s.err?`<span class="tag t-draft">⚠ ${T.errMsg}</span>`:''}${s.help?`<span class="tag t-draft">🙋 ${T.helpOpen(s.help)}</span>`:''}</div>
     <div class="row" style="gap:6px;margin-top:8px">${minor(s)&&!s.consent?`<button class="btn primary" data-act="consent" data-s="${s.id}">${T.markConsent}</button>`:''}
-    ${s.used===null&&s.code?`<button class="btn secondary" data-act="scopy" data-s="${s.id}">${T.copy}</button><button class="btn secondary" data-act="sqr" data-s="${s.id}">${T.sqr}</button>`:''}
-    <button class="btn ${s.err?'secondary':'plain'}" data-act="edit" data-s="${s.id}">${T.edit}</button>${s.used!==null?`<button class="btn plain" data-act="unlink" data-s="${s.id}">${T.unlink}</button>`:`<button class="btn ${s.code?'plain':'primary'}" data-act="reissue" data-s="${s.id}">${T.newLink}</button>`}</div></div></div>`;
+    ${adultsOnly?'':s.used===null&&s.code?`<button class="btn secondary" data-act="scopy" data-s="${s.id}">${T.copy}</button><button class="btn secondary" data-act="sqr" data-s="${s.id}">${T.sqr}</button>`:''}
+    <button class="btn ${s.err?'secondary':'plain'}" data-act="edit" data-s="${s.id}">${T.edit}</button>${adultsOnly?'':s.used!==null?`<button class="btn plain" data-act="unlink" data-s="${s.id}">${T.unlink}</button>`:`<button class="btn ${s.code?'plain':'primary'}" data-act="reissue" data-s="${s.id}">${T.newLink}</button>`}</div></div></div>`;
   const sel=LIVE?`<select class="i" id="lgrp" aria-label="${T.group}">${LIVE.groups.map(x=>`<option value="${x.id}" ${x.id===LIVE.gid?'selected':''}>${esc(x.title)}</option>`).join('')}</select>`:groupSelect();
-  // Эксперт: только взрослые участники (решение Светланы 04.12) — без плиток и фильтра про согласие родителя
-  const adultsOnly=!!(window.Ed&&window.Ed.expert);
-  return `<h1>${T.rosterTitle}</h1><p class="sub">${T.rosterSub}</p>${LIVE?`<p><span class="tag t-ok">● ${T.live}</span></p><p class="muted" style="margin-top:6px">💡 ${T.linkHint}</p>`:''}
-  <div class="card"><div class="row"><div class="grow">${sel}</div><button class="btn primary" data-act="import">${T.uploadList}</button></div><div class="muted" style="margin-top:6px">${T.impFormats}</div></div>${carefulCard()}
+  return `<h1>${T.rosterTitle}</h1><p class="sub">${T.rosterSub}</p>${LIVE?`<p><span class="tag t-ok">● ${T.live}</span></p>${adultsOnly?'':`<p class="muted" style="margin-top:6px">💡 ${T.linkHint}</p>`}`:''}
+  ${adultsOnly?`<div class="card">${sel}</div>${courseLinkCard()}`:`<div class="card"><div class="row"><div class="grow">${sel}</div><button class="btn primary" data-act="import">${T.uploadList}</button></div><div class="muted" style="margin-top:6px">${T.impFormats}</div></div>`}${carefulCard()}
   ${R.length?`<div class="tiles"><div class="tile"><b>${R.length}</b><span>${T.rTotal}</span></div><div class="tile"><b>${inn.length}</b><span>${T.rIn}</span></div>${adultsOnly?'':`<div class="tile"><b>${R.filter(minor).length}</b><span>${T.rMinor}</span></div><div class="tile ${wait.length?'alert':''}"><b>${wait.length}</b><span>${T.rWait}</span></div>`}</div>
   <nav style="margin:14px 0 4px;padding:0;flex-wrap:wrap">${Object.entries(T.rf).filter(([k])=>!(adultsOnly&&k==='wait')).map(([k,v])=>`<button type="button" data-act="rf" data-f="${k}" class="${rf===k?'active':''}">${v}${k==='wait'&&wait.length?`<span class="count">${wait.length}</span>`:k==='err'&&errs.length?`<span class="count">${errs.length}</span>`:''}</button>`).join('')}</nav>
-  <div class="card"><div class="row"><b class="grow">${T.tableTitle}</b><button class="btn lime" data-act="qrseq">${T.seqBtn}</button></div>${shown.map(row).join('')||`<div class="muted" style="padding:12px 0">—</div>`}</div>`:`<div class="card muted">${T.noRoster}</div>`}
-  <div class="card"><b>${T.addTitle}</b><div class="form" style="grid-template-columns:2fr 1.2fr auto">
+  <div class="card"><div class="row"><b class="grow">${T.tableTitle}</b>${adultsOnly?'':`<button class="btn lime" data-act="qrseq">${T.seqBtn}</button>`}</div>${shown.map(row).join('')||`<div class="muted" style="padding:12px 0">—</div>`}</div>`:`<div class="card muted">${T.noRoster}</div>`}
+  ${adultsOnly?'':`<div class="card"><b>${T.addTitle}</b><div class="form" style="grid-template-columns:2fr 1.2fr auto">
     <div><label class="f" for="s-name">${T.eName}</label><input class="i" id="s-name" maxlength="120"></div>
     <div><label class="f" for="s-birth">${T.eBirth}</label><input class="i" type="date" id="s-birth"></div>
-    <button class="btn lime" data-act="sadd">${T.add}</button></div></div>`}
+    <button class="btn lime" data-act="sadd">${T.add}</button></div></div>`}`}
 // ── «Бережный режим» потока (эксперт, D6): переключатель автора, по умолчанию выключен ──
 // Только русский: у эксперта казахского нет (решение Светланы 04.12). Пока миграция 017 не применена — не показываем.
 const CR={title:'Бережный режим',on:'Включён',off:'Выключен',turnOn:'Включить',turnOff:'Выключить',
@@ -717,6 +718,53 @@ function carefulCard(){
 function toggleCareful(b){const g=LIVE&&LIVE.groups.find(x=>x.id===LIVE.gid);if(!g)return;const want=!g.careful_mode;b.disabled=true;
   api('PATCH','/curator/groups/'+encodeURIComponent(g.id),{careful_mode:want}).then(r=>{g.careful_mode=!!(r.group&&r.group.careful_mode);render();toast(g.careful_mode?CR.doneOn:CR.doneOff)})
     .catch(e=>{b.disabled=false;toast(e.message||T.errGeneric)})}
+// ── Ссылка курса (эксперт, ②б; сервер — routes/courseLink.ts): участник открывает её, заполняет анкету и сам попадает в поток ──
+const CL={title:'Ссылка курса',
+  sub:'Отправьте её участникам после оплаты или бесплатно. Кто откроет её и заполнит анкету, появится в списке ниже.',
+  none:'Ссылки пока нет.',make:'Создать ссылку',remake:'Новая ссылка',copy:'Скопировать',share:'Отправить в Telegram',
+  joins:(j,m)=>`Вошли по ссылке: ${j} из ${m}`,access:d=>d?`доступ ${d} ${dayWord(d)} со дня входа`:'доступ без срока',
+  revoke:'Отозвать',revokeSure:'Точно отозвать?',revoked:'Ссылка отозвана. Кто уже вошёл, остаётся в курсе.',made:'Ссылка готова',
+  daysL:'Доступ к курсу',daysAll:'Без срока',maxL:'Сколько человек может войти',save:'Создать',cancel:'Отмена',
+  remakeNote:'Новая ссылка заменит прежнюю: по старой больше никто не войдёт. Кто уже вошёл, остаётся.',
+  bot:'Чтобы создать ссылку, подключите бота во вкладке «Обращения»: вопросы участников приходят вам в Telegram.',
+  accessTo:d=>`доступ до ${d}`,accessEnd:'доступ закончился',wait:'Загружаю…'};
+const dayWord=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'день':a>=2&&a<=4&&(b<12||b>14)?'дня':'дней'};
+const fmtDay=t=>{const d=new Date(t); // access_until — начало следующего дня по Казахстану: передаём на 1 мс раньше
+  return isNaN(d)?'':d.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Almaty'})};
+let CLF={open:false,arm:false};
+function loadCourseLink(){const gid=LIVE.gid;LIVE.cl=LIVE.cl||{};LIVE.cl[gid]={loading:true};
+  api('GET','/curator/course-link?group_id='+encodeURIComponent(gid)).then(r=>{LIVE.cl[gid]={link:r.link,connected:!!r.connected}})
+    .catch(e=>{LIVE.cl[gid]=e.status===403||e.status===404?{hidden:true}:{err:e.message||T.errGeneric}}).then(render)}
+function courseLinkCard(){
+  if(!LIVE||!LIVE.gid||!(window.Ed&&window.Ed.expert))return '';
+  const st=LIVE.cl&&LIVE.cl[LIVE.gid];
+  if(!st){LIVE.cl=LIVE.cl||{};LIVE.cl[LIVE.gid]={loading:true};setTimeout(()=>loadCourseLink(true),0);return `<div class="card"><b>${CL.title}</b><div class="muted" style="margin-top:6px">${CL.wait}</div></div>`}
+  if(st.hidden)return '';
+  if(st.loading)return `<div class="card"><b>${CL.title}</b><div class="muted" style="margin-top:6px">${CL.wait}</div></div>`;
+  if(st.err)return `<div class="card"><b>${CL.title}</b><div class="muted" style="margin-top:6px">${esc(st.err)}</div></div>`;
+  const l=st.link;
+  const form=CLF.open?`<div style="display:grid;gap:8px;margin-top:10px">
+    <label class="f" for="cl-days">${CL.daysL}</label><select class="i" id="cl-days"><option value="">${CL.daysAll}</option>${[7,14,30,60,90,180,365].map(d=>`<option value="${d}" ${l&&l.access_days===d?'selected':''}>${d} ${dayWord(d)}</option>`).join('')}</select>
+    <label class="f" for="cl-max">${CL.maxL}</label><input class="i" id="cl-max" type="number" inputmode="numeric" min="1" max="1000" value="${l?l.max_joins:100}">
+    ${l?`<div class="muted">${CL.remakeNote}</div>`:''}<div class="row" style="gap:6px"><button class="btn primary" data-act="clsave">${CL.save}</button><button class="btn plain" data-act="clcancel">${CL.cancel}</button></div></div>`:'';
+  return `<div class="card" id="clink"><b>${CL.title}</b><div class="muted" style="margin-top:6px">${CL.sub}</div>
+   ${st.connected?'':`<div class="mwarn" style="margin-top:8px">${CL.bot}</div>`}
+   ${l?`<div class="i" style="margin-top:10px;word-break:break-all;user-select:all;-webkit-user-select:all">${esc(l.url||l.token)}</div>
+     <div class="muted" style="margin-top:6px">${CL.joins(l.joins,l.max_joins)} · ${CL.access(l.access_days)}</div>
+     ${CLF.open?'':`<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn primary" data-act="clcopy">${CL.copy}</button>${inTg?`<button class="btn secondary" data-act="clshare">${CL.share}</button>`:''}<button class="btn plain" data-act="clnew">${CL.remake}</button><button class="btn plain" data-act="clrevoke">${CLF.arm?CL.revokeSure:CL.revoke}</button></div>`}`
+   :`<div class="muted" style="margin-top:8px">${CL.none}</div>${CLF.open?'':`<button class="btn primary" style="margin-top:8px" data-act="clnew" ${st.connected?'':'disabled'}>${CL.make}</button>`}`}
+   ${form}</div>`}
+function clAct(a,b){const gid=LIVE&&LIVE.gid,st=LIVE&&LIVE.cl&&LIVE.cl[gid],l=st&&st.link;if(!gid)return;
+  if(a==='clcopy'&&l){copyText(l.url||l.token);return}
+  if(a==='clshare'&&l){tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(l.url));return}
+  if(a==='clnew'){CLF={open:true,arm:false};render();return}
+  if(a==='clcancel'){CLF={open:false,arm:false};render();return}
+  if(a==='clrevoke'){if(!CLF.arm){CLF.arm=true;render();return}b.disabled=true;
+    api('DELETE','/curator/course-link?group_id='+encodeURIComponent(gid)).then(r=>{LIVE.cl[gid]={link:null,connected:!!r.connected};CLF={open:false,arm:false};render();toast(CL.revoked)})
+      .catch(e=>{b.disabled=false;toast(e.message||T.errGeneric)});return}
+  if(a==='clsave'){const dv=document.getElementById('cl-days').value,mv=+document.getElementById('cl-max').value;b.disabled=true;
+    api('POST','/curator/course-link',{group_id:gid,max_joins:mv,access_days:dv?+dv:null}).then(r=>{LIVE.cl[gid]={link:r.link,connected:!!r.connected};CLF={open:false,arm:false};render();toast(CL.made)})
+      .catch(e=>{b.disabled=false;toast(e.message||T.errGeneric)})}}
 // ── Импорт списка группы: вставка или файл → таблица для правки → сохранить ──
 let IMP=null,PENDING=null;
 const birthStr=b=>!b?'':b.date?b.date.split('-').reverse().join('.'):String(b.year);
@@ -764,7 +812,7 @@ function showSeq(){const list=curRoster().filter(s=>s.used===null&&s.code);
 document.getElementById('view').addEventListener('change',e=>{
   if(e.target.id==='grp'){cur=e.target.value;render()}
   if(e.target.id==='lmap'){MP.lesson=e.target.value;MP.card=null;render();return}
-  if(e.target.id==='lgrp'){LIVE.gid=e.target.value;MP.card=null;if(LIVE.help[LIVE.gid]===undefined)loadHelp(LIVE.gid);loadLive().then(render).catch(err=>{toast(err.message);render()})}
+  if(e.target.id==='lgrp'){LIVE.gid=e.target.value;MP.card=null;CLF={open:false,arm:false};if(LIVE.help[LIVE.gid]===undefined)loadHelp(LIVE.gid);loadLive().then(render).catch(err=>{toast(err.message);render()})}
   if(e.target.id==='roster-file'&&e.target.files[0])toast(LIVE?T.listSoon:T.listUploaded(e.target.files[0].name));
   if(e.target.id==='ktp'&&e.target.files[0]){S.uploaded=e.target.files[0].name;save();render();toast(T.uploaded(S.uploaded,8))}
 });
@@ -797,6 +845,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   if(a==='rf'){rf=b.dataset.f;render()}
   if(a==='import')impOpen();
   if(a==='careful'){toggleCareful(b);return}
+  if(/^cl(copy|share|new|cancel|revoke|save)$/.test(a)){clAct(a,b);return}
   if(a==='addForce'&&PENDING){const body=Object.assign({},PENDING,{force:true});PENDING=null;liveDo(api('POST','/curator/students',body),T.added)}
   if(a==='impMode'){IMP.mode=b.dataset.m;impRender()}
   if(a==='impParse'){IMP.text=document.getElementById('imp-text').value;impSet(RosterImport.parseText(IMP.text))}
