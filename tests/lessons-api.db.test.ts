@@ -190,12 +190,18 @@ test('18+ с согласием: попытки и прогресс пишутс
   assert.equal(wrong.body.correct, false);
   assert.match(wrong.body.feedback, /1000 не больше 1000/);
   assert.equal(wrong.body.progress.completed_steps, 1);
+  // A11: звёзды по шагам — s1 с первой попытки без подсказок, s2 пока не пройден
+  assert.deepEqual(wrong.body.progress.stars, { s1: 3, s2: 0, s3: 0, s4: 0 });
   const [{ hints }] = await db()<{ hints: number }[]>`select hints_used as hints from attempts where user_id = ${s.id} and step_id = 's2'`;
   assert.equal(hints, 2);
 
   const list = await call('GET', '/api/lessons', s.tg);
   const py = list.body.lessons.find((l: any) => l.id === pyId);
   assert.deepEqual(py.progress, { completed_steps: 1, current_step: 's2', completed_at: null, hints_used: 2, first_try: null, medal: null });
+
+  const fixed = await answer(s.tg, pyId, 's2', rightAnswer(stepsOf(python).find((x) => x.id === 's2')!, s.id, pyId));
+  assert.equal(fixed.body.correct, true);
+  assert.equal(fixed.body.progress.stars.s2, 1); // A11: пройден не с первой попытки — 1 звезда
 });
 
 test('весь урок: самостоятельная своего варианта с первой попытки → completed_at', opts, async () => {
@@ -229,6 +235,8 @@ test('значок и серия: всё с первой попытки без �
   }
   const one = await call('GET', `/api/lessons/${mathId}`, silver.tg);
   assert.equal(one.body.progress.medal, 'silver');
+  // A11: с подсказкой и с первой попытки — 2 звезды, самостоятельная без подсказок — 3
+  for (const st of steps) assert.equal(one.body.progress.stars[st.id], st.independent ? 3 : 2, st.id);
   assert.equal(one.body.progress.hints_used, 2 * steps.filter((x) => !x.independent).length);
 
   const fresh = await student();
@@ -362,7 +370,13 @@ test('куратор: видит неопубликованные и прогр�
   assert.deepEqual(
     { ...row.lessons[pyId], last_activity: undefined },
     { completed_steps: 1, current_step: 's2', completed_at: null, last_activity: undefined, attempts: 2, hints_used: 1,
-      independent: { solved: false, first_try: null } },
+      independent: { solved: false, first_try: null },
+      // A16: звёзды по шагам и медаль — для карты урока в кабинете автора
+      stars: { s1: 3, s2: 0, s3: 0, s4: 0 }, medal: null },
+  );
+  assert.deepEqual(
+    p.body.lessons.find((l: any) => l.id === pyId).levels.map((v: any) => [v.kind, v.steps]),
+    [['task', ['s1']], ['task', ['s2']], ['task', ['s3']], ['independent', ['s4']]],
   );
   // в ответе куратору — никаких ответов студента
   assert.ok(!JSON.stringify(p.body).includes('"answer"'));
@@ -370,6 +384,31 @@ test('куратор: видит неопубликованные и прогр�
   assert.equal((await call('GET', `/api/curator/progress?group_id=${groupId}`, s.tg)).status, 403);
   const [{ id: otherGroup }] = await db()<{ id: string }[]>`insert into groups (title) values ('Чужая') returning id`;
   assert.equal((await call('GET', `/api/curator/progress?group_id=${otherGroup}`, curatorTg)).status, 404);
+});
+
+test('A16: «Лук» в кабинете — один уровень, звёзды по выстрелам; карта и медаль у прошедшего', opts, async () => {
+  const ch = (id: string, expected: number, game?: string) => ({
+    id, title: `Шаг ${id}`, prompt: 'Вопрос', answer_type: 'choice', options: ['a', 'b', 'c'], expected, hints: ['Подсказка'], ...(game ? { game } : {}),
+  });
+  const content = { ...math, slug: 'luk-map', title: 'Урок с Луком', steps: [ch('c1', 0), ch('l1', 1, 'luk'), ch('l2', 2, 'luk'), ch('c2', 0)] };
+  const lukId = await lesson('math', content, true);
+  const s = await student();
+  await answer(s.tg, lukId, 'c1', 0);
+  await answer(s.tg, lukId, 'l1', 1);
+  await answer(s.tg, lukId, 'l2', 0); // промах
+  await answer(s.tg, lukId, 'l2', 2, { hints_used: 1 });
+  const p = await call('GET', `/api/curator/progress?group_id=${groupId}`, curatorTg);
+  assert.deepEqual(p.body.lessons.find((l: any) => l.id === lukId).levels, [
+    { title: 'Шаг c1', kind: 'task', steps: ['c1'] },
+    { title: null, kind: 'luk', steps: ['l1', 'l2'] },
+    { title: 'Шаг c2', kind: 'task', steps: ['c2'] },
+  ]);
+  const x = p.body.students.find((r: any) => r.id === s.id).lessons[lukId];
+  assert.deepEqual(x.stars, { c1: 3, l1: 3, l2: 1, c2: 0 });
+  assert.equal(x.medal, null);
+  await answer(s.tg, lukId, 'c2', 0);
+  const p2 = await call('GET', `/api/curator/progress?group_id=${groupId}`, curatorTg);
+  assert.equal(p2.body.students.find((r: any) => r.id === s.id).lessons[lukId].medal, 'bronze'); // промах в «Луке» — не золото
 });
 
 test('уроки только своего предмета: в группе назначен педагог математики — студенту только математика; без педагогов — все', opts, async () => {

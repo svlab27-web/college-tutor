@@ -11,6 +11,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { askStepErrors } from '../api/_lib/ask';
 import { normalizeText, TEXT_ANSWER_MAX } from '../api/_lib/lessons';
+import { isExpert } from '../api/_lib/edition';
 import { VIDEO_URL_MAX, videoUrl } from '../api/_lib/video';
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
@@ -332,6 +333,22 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
       });
     }
     if ('lab' in s) checkLab(s, at, errors);
+    // A14 «Лук»: вопрос по видео мишенями — только выбор ответа, 2–4 варианта (мишени на экране телефона),
+    // не самостоятельная (там без подсказок), без лаборатории и второй части
+    if ('game' in s) {
+      if (s.game !== 'luk') errors.push(`${at}.game: только "luk"`);
+      else {
+        if (type !== 'choice') errors.push(`${at}.game: «Лук» — только у шага choice`);
+        else if (nOpt > 4) errors.push(`${at}.options: в «Луке» не больше 4 мишеней`);
+        if (s.independent === true) errors.push(`${at}.game: самостоятельная задача не бывает «Луком»`);
+        if ('lab' in s || 'number_part' in s) errors.push(`${at}.game: у «Лука» нет лаборатории и второй части ответа`);
+        // экран «Лука» показывает только вопрос и мишени: код, «объясни проще», задание с кодом и таблица проверки туда не попадают
+        const extra = ['code', 'simple', 'free_input', 'checks'].filter((k) => k in s);
+        if (extra.length) errors.push(`${at}.game: на экране «Лука» нет места для ${extra.join(', ')}`);
+        // промах сразу открывает первую подсказку — без неё обещание на экране не выполнится
+        if (!Array.isArray(s.hints) || !s.hints.length) errors.push(`${at}.hints: у «Лука» нужна хотя бы одна подсказка`);
+      }
+    }
     if ('free_input' in s) {
       if (!Array.isArray(s.free_input)) errors.push(`${at}.free_input: массив`);
       else s.free_input.forEach((f, j) => {
@@ -424,7 +441,9 @@ function checkVideo(s: Obj, at: string, errors: string[]) {
   if (!isObj(v)) return errors.push(`${at}.video: нужен { url, transcript, minutes? }`);
   const extra = Object.keys(v).filter((k) => !VIDEO_KEYS.includes(k));
   if (extra.length) errors.push(`${at}.video: лишние поля ${extra.join(', ')}`);
-  if (!videoUrl(v.url)) errors.push(`${at}.video.url: ссылка https://… без пробелов, не длиннее ${VIDEO_URL_MAX} знаков`);
+  // E2a: ссылки может не быть — видео загрузит автор курса в кабинете (lesson_files); есть — должна быть верной
+  if (!('url' in v) && !isExpert()) errors.push(`${at}.video.url: нужна ссылка на видео (загрузка в кабинете есть только в режиме «эксперт»)`);
+  if ('url' in v && !videoUrl(v.url)) errors.push(`${at}.video.url: ссылка https://… без пробелов, не длиннее ${VIDEO_URL_MAX} знаков`);
   if ('minutes' in v && !(Number.isInteger(v.minutes) && (v.minutes as number) >= 1 && (v.minutes as number) <= 600)) {
     errors.push(`${at}.video.minutes: целое число минут, 1…600`);
   }
@@ -449,6 +468,7 @@ export function structureOf(c: Obj): Json {
       id: s.id ?? null,
       answer_type: s.answer_type ?? null,
       independent: s.independent ?? false,
+      game: s.game ?? null, // A14: уровни карты не должны зависеть от языка
       expected: s.expected ?? null,
       tests: s.tests ?? null,
       checks: s.checks ?? null,

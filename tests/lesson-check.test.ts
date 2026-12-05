@@ -11,6 +11,7 @@ import {
   checkAnswer,
   kzDate,
   medalOf,
+  starsOf,
   normalizeText,
   parseNumber,
   publicStep,
@@ -336,4 +337,41 @@ test('text, ревью PR B: русская буква в английском �
 
 test('normalizeText, ревью PR B (2): невидимый знак перед диакритикой и лишняя U+0308 после ё — повтор ничего не меняет', () => {
   for (const x of ['e​́', 'ё̈', 'Ё̈ж']) assert.equal(normalizeText(normalizeText(x)), normalizeText(x), JSON.stringify(x));
+});
+
+test('starsOf: звёзды шага для «Проходки» (A11)', () => {
+  assert.equal(starsOf({ solved: false, firstCorrect: null, hints: 0 }), 0);
+  assert.equal(starsOf({ solved: false, firstCorrect: false, hints: 2 }), 0);
+  assert.equal(starsOf({ solved: true, firstCorrect: true, hints: 0 }), 3);
+  assert.equal(starsOf({ solved: true, firstCorrect: true, hints: 1 }), 2);
+  assert.equal(starsOf({ solved: true, firstCorrect: false, hints: 0 }), 1);
+  assert.equal(starsOf({ solved: true, firstCorrect: null, hints: 0 }), 1);
+});
+
+// ── A14 «Лук»: game = "luk" у шага выбора ──
+test('«Лук»: шаг choice с game luk проходит и отдаётся браузеру; эталон не уходит', () => {
+  const luk = { id: 's1', title: 'Ш', prompt: 'В', answer_type: 'choice', options: ['a', 'b', 'c'], expected: 2, hints: ['Вспомните видео'], game: 'luk' };
+  assert.deepEqual(vTerms({ ...baseLesson(), steps: [luk] }), []);
+  const out = publicStep(luk as never, 0);
+  assert.equal(out.game, 'luk');
+  assert.equal('expected' in out, false);
+});
+test('«Лук»: не choice, больше 4 мишеней, самостоятельная, чужое значение — ошибки', () => {
+  const s = (o: Record<string, unknown>) => vTerms({ ...baseLesson(), steps: [{ id: 's1', title: 'Ш', prompt: 'В', answer_type: 'choice', options: ['a', 'b'], expected: 0, hints: ['Подсказка'], game: 'luk', ...o }] });
+  assert.deepEqual(s({}), []);
+  assert.ok(s({ game: 'bow' }).some((x) => x.includes('только "luk"')));
+  assert.ok(s({ options: ['a', 'b', 'c', 'd', 'e'] }).some((x) => x.includes('не больше 4')));
+  assert.ok(s({ independent: true }).some((x) => x.includes('не бывает «Луком»')));
+  assert.ok(s({ answer_type: 'number', expected: { value: 1, tolerance: 0 } }).some((x) => x.includes('только у шага choice')));
+
+  assert.ok(s({ hints: [] }).some((x) => x.includes('хотя бы одна подсказка')));
+  assert.ok(s({ code: 'print(1)', simple: 'проще' }).some((x) => x.includes('нет места для code, simple')));
+});
+test('«Лук»: промах — свой текст без кнопки «Подсказка», разбор автора остаётся', () => {
+  const luk = { id: 's1', title: 'Ш', prompt: 'В', answer_type: 'choice', options: ['a', 'b', 'c'], expected: 2, hints: ['Вспомните видео'], game: 'luk' };
+  const r = checkAnswer(luk as never, 0, 0, 'ru');
+  assert.equal(r.correct, false);
+  assert.match(r.feedback, /^Мимо\./);
+  assert.equal(checkAnswer({ ...luk, game: undefined } as never, 0, 0, 'ru').feedback.startsWith('Мимо'), false);
+  assert.equal(checkAnswer(luk as never, 0, 2, 'ru').correct, true);
 });

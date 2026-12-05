@@ -10,6 +10,7 @@
 
 import type postgres from 'postgres';
 import { chat, AiUnavailable, type AiResult } from '../ai';
+import { carefulFor } from '../careful';
 import { db } from '../db';
 import { HttpError, json } from '../http';
 import { kzDate, stepsOf, type Lang, type Step } from '../lessons';
@@ -75,7 +76,9 @@ export async function postTutor(req: Request): Promise<Response> {
   const lang: Lang = langOf(req, body);
   // Тьютор спрашивает сам — личный вопрос шага open (A10, docs/ai-ask.md): свой порядок проверок и свой ответ
   if (body.mode === 'ask') return postAsk(sql, v0, body, lang);
-  const crisisAsk = body.mode === 'chat' && typeof body.question === 'string' && isDistress(body.question);
+  // Тревожный текст: в колледже — всегда; у эксперта — только в «Бережном режиме» потока этого курса (D6, решение Светланы 04.12)
+  const careful = await carefulFor(sql, v0.user?.id, body.lesson_id);
+  const crisisAsk = careful && body.mode === 'chat' && typeof body.question === 'string' && isDistress(body.question);
   if (v0.ended && !crisisAsk) throw new HttpError(403, 'access_ended', say('accessEnded'));
   const v = crisisAsk ? { ...v0, ended: true } : v0; // ended → requireLesson по всем потокам (studentSubjects withEnded)
 
@@ -101,7 +104,7 @@ export async function postTutor(req: Request): Promise<Response> {
   const step = stepsOf(content).find((s) => s.id === body.step_id);
   if (typeof body.step_id !== 'string' || !step) throw new HttpError(404, 'step_not_found', 'Шаг урока не найден.');
   // Дистресс — по полному тексту вопроса, до проверки длины и до запрета вопросов в самостоятельной (ревью 408a0ed)
-  const distress = mode === 'chat' && typeof body.question === 'string' && isDistress(body.question);
+  const distress = careful && mode === 'chat' && typeof body.question === 'string' && isDistress(body.question);
   if (step.independent && mode !== 'term' && !distress) {
     throw new HttpError(403, 'independent_step', 'В самостоятельной задаче тьютор не подсказывает — реши её самостоятельно.');
   }
@@ -117,6 +120,8 @@ export async function postTutor(req: Request): Promise<Response> {
     select answer, status, reply_kind, lesson_id, step_id from ai_messages where user_id = ${userId} and request_id = ${requestId}`;
   if (prev) {
     if (prev.lesson_id !== row.id || prev.step_id !== step.id) throw new HttpError(409, 'request_reused', 'Обнови приложение и попробуй ещё раз.');
+    // Тот же request_id ещё в работе у личного вопроса (бронь routes/ask.ts) — ответа пока нет
+    if (prev.status === 'pending') throw new HttpError(409, 'in_progress', 'Ответ ещё готовится. Подождите немного и попробуйте снова.');
     if (prev.status === 'refused' && prev.reply_kind === 'crisis') return json(200, { reply: prev.answer ?? '', kind: 'crisis', source: 'crisis', repeated: true });
     const source: Source = prev.status === 'ok' ? 'ai' : prev.status === 'blocked' ? 'blocked' : 'fallback';
     // answer — то, что студент уже видел; у 'limit' его нет — подсказка урока, как в первый раз
@@ -157,7 +162,7 @@ export async function postTutor(req: Request): Promise<Response> {
     attempt = { answer: a.answer, correct: a.is_correct };
   }
 
-  return tutorExchange(sql, { userId, row, content, step, mode, requestId, language, hintsUsed, question, term, attempt, terms, distress });
+  return tutorExchange(sql, { userId, row, content, step, mode, requestId, language, hintsUsed, question, term, attempt, terms, distress, careful });
 }
 
 export interface ExchangeInput {
@@ -182,6 +187,11 @@ export interface ExchangeInput {
   caseId?: string;
   /** дистресс уже распознан по полному тексту (postTutor); иначе проверяем вопрос здесь */
   distress?: boolean;
+  /**
+   * Защита от тревожного текста (D6): false — у эксперта «Бережный режим» выключен: ни заготовки, ни пометки
+   * автору, тьютор отвечает как обычно. Не задано — включена (колледж, прогон проверки ИИ).
+   */
+  careful?: boolean;
 }
 
 /** Один обмен с тьютором после проверки запроса — общий для POST /api/tutor и прогона проверки ИИ. */
@@ -212,7 +222,8 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   // предела обменов, и «Меня зовут Иванов, я больше не хочу жить» получало «Уберите личные данные». Теперь — сразу
   // заготовка crisisText (куратор, близкие, телефон доверия установки; у эксперта — телефон обратной связи), без ИИ, без лимита и без фильтра. В журнал —
   // reply_kind = crisis (индекс ai_messages_crisis — для куратора), вместо текста студента — только причина.
-  if (x.distress || (question && isDistress(question))) {
+  const careful = x.careful !== false;
+  if (careful && (x.distress || (question && isDistress(question)))) {
     const reply = crisisText(language);
     try {
       await logMessage(sql, { ...base, question: `distress:${mode}`, answer: reply, replyKind: 'crisis', status: 'refused' });
@@ -318,6 +329,8 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   const termDef = mode === 'term' ? terms.find((x) => x.term === term)?.definition : undefined;
   if (status !== 'ok') reply = termDef ? `${term} — ${termDef}` : nextHint();
   // Дистресс по пометке ИИ (вопрос, который распознал сервер, сюда не доходит — заготовка выше)
+  // «Бережный режим» выключен (эксперт, D6) — пометку ИИ не ставим: ни заготовки, ни пометки автору
+  if (status === 'ok' && kind === 'crisis' && !careful) kind = 'explain';
   const crisis = status === 'ok' && kind === 'crisis';
   if (crisis) {
     kind = 'crisis';

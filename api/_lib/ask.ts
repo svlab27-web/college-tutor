@@ -53,7 +53,8 @@ export function isHelpRequest(answer: string): boolean {
   if (!t || t.length > 80) return false;
   if (/^[\s?!.…]+$/.test(t)) return true;
   if (HELP_ANY.test(t)) return true;
-  const clean = t.replace(/[^а-яa-z\s-]/g, ' ').replace(/\s+-\s+/g, ' ').replace(/\s+/g, ' ').trim();
+  // Цифры — содержание (ревью Светы к #119, п. 6): «не знаю, 5», «не знаю, 100%» — это ответ, а не просьба о помощи
+  const clean = t.replace(/[^а-яa-z0-9\s-]/g, ' ').replace(/\s+-\s+/g, ' ').replace(/\s+/g, ' ').trim();
   return HELP_START.test(clean) && clean.split(' ').every((w) => HELP_FILLER.has(w));
 }
 

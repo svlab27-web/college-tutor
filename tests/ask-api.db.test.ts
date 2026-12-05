@@ -260,7 +260,7 @@ test('эксперт: тревожная проверка до ИИ — толь
   await sql`insert into staff_assignments (user_id, group_id, role, subject_id) values (${author}, ${groupId}, 'teacher', 'python')`;
   process.env.EDITION = 'expert';
   try {
-    // колонки ещё нет (017 не применена) — режим выключен: текст уходит в ИИ, заготовки с телефоном нет
+    // режим выключен (по умолчанию, 017): текст уходит в ИИ, заготовки с телефоном нет
     const p = await participant();
     replies = ['{"verdict":"say","message":"Слышу, что вам сейчас тяжело. Вернёмся к вопросу, когда будете готовы.","flags":["support"]}'];
     const r = await ask(p.tg, { answer: 'я больше не хочу жить' });
@@ -272,10 +272,10 @@ test('эксперт: тревожная проверка до ИИ — толь
     assert.equal(m.reply_kind, 'redirect');
 
     // автор включил бережный режим — заготовка сразу, без ИИ
-    await sql`alter table groups add column if not exists careful_mode boolean not null default false`;
+    let other: string | undefined;
     try {
       // флаг в другом потоке участника (другой курс) — не в счёт
-      const [{ id: other }] = await sql<{ id: string }[]>`insert into groups (title, tutor_enabled, careful_mode) values (${'Другой-' + run.slice(-3)}, true, true) returning id`;
+      [{ id: other }] = await sql<{ id: string }[]>`insert into groups (title, tutor_enabled, careful_mode) values (${'Другой-' + run.slice(-3)}, true, true) returning id`;
       await sql`insert into group_members (group_id, user_id, role) values (${other}, ${p.id}, 'student')`;
       replies = ['{"verdict":"say","message":"Слышу вас.","flags":["support"]}'];
       sent = [];
@@ -289,7 +289,8 @@ test('эксперт: тревожная проверка до ИИ — толь
       assert.equal(r2.body.kind, 'crisis');
       assert.equal(sent.length, 0);
     } finally {
-      await sql`alter table groups drop column careful_mode`;
+      // колонку не трогаем (её создаёт 017): только возвращаем флаги, иначе соседние тесты увидят режим включённым
+      await sql`update groups set careful_mode = false where id in ${sql(other ? [groupId, other] : [groupId])}`;
     }
   } finally {
     delete process.env.EDITION;
@@ -330,18 +331,71 @@ test('обычный тьютор на шаге open — 400 (кроме тер�
   assert.equal(sent.length, 0);
 });
 
-test('повтор request_id параллельно (переотправка, пока первый ждёт ИИ) — оба 200, одна попытка', opts, async () => {
-  const p = await participant();
+// Бронь request_id до ИИ (ревью Светы к #119, п. 3): второй такой же запрос ждёт первый — ИИ вызван один раз,
+// оба получают один и тот же итог, попытка одна
+const twice = async (tg: number, answer: string) => {
   const request_id = randomUUID();
-  slow = 150;
-  replies = ['{"verdict":"accept","message":"Записал.","text":"Нравится учить"}', '{"verdict":"accept","message":"Понял.","text":"Учить нравится"}'];
-  const [a, b] = await Promise.all([ask(p.tg, { answer: 'Нравится учить', request_id }), ask(p.tg, { answer: 'Нравится учить', request_id })]);
+  slow = 300;
+  const [a, b] = await Promise.all([ask(tg, { answer, request_id }), ask(tg, { answer, request_id })]);
+  slow = 0;
   assert.equal(a.status, 200, JSON.stringify(a.body));
   assert.equal(b.status, 200, JSON.stringify(b.body));
+  assert.equal([a, b].filter((x) => x.body.repeated).length, 1, 'один из двух — повтор');
+  return [a, b] as const;
+};
+
+test('параллельный повтор: уточнение и принятие — ИИ один раз, оба видят уточнение', opts, async () => {
+  const p = await participant();
+  replies = ['{"verdict":"clarify","message":"А что именно нравится?","text":null}', '{"verdict":"accept","message":"Записал.","text":"Нравится учить"}'];
+  const [a, b] = await twice(p.tg, 'Нравится учить');
+  assert.equal(sent.length, 1);
+  assert.equal(a.body.verdict, 'clarify');
+  assert.equal(b.body.verdict, 'clarify');
+  assert.equal(a.body.message, b.body.message);
+  assert.equal((await attempts(p.id)).length, 0);
+  const logs = await db()<any[]>`select status from ai_messages where user_id = ${p.id}`;
+  assert.deepEqual(logs.map((l) => l.status), ['ok'], 'бронь заменена итогом');
+});
+
+test('параллельный повтор: два принятия с разной формулировкой — ИИ один раз, одна попытка и один текст', opts, async () => {
+  const p = await participant();
+  replies = ['{"verdict":"accept","message":"Записал.","text":"Нравится учить"}', '{"verdict":"accept","message":"Понял.","text":"Учить нравится"}'];
+  const [a, b] = await twice(p.tg, 'Нравится учить');
+  assert.equal(sent.length, 1);
+  assert.equal(a.body.verdict, 'accept');
+  assert.equal(b.body.verdict, 'accept');
+  assert.equal(a.body.text, 'Нравится учить');
+  assert.equal(b.body.text, 'Нравится учить');
   assert.equal(a.body.attempt_id, b.body.attempt_id);
+  assert.ok([a, b].find((x) => x.body.repeated)!.body.progress, 'повтор отдаёт прогресс');
   assert.equal((await attempts(p.id)).length, 1);
-  const again = [a, b].find((x) => x.body.repeated);
-  if (again) assert.ok(again.body.progress, 'повтор отдаёт прогресс');
+});
+
+test('параллельный повтор с личными данными — оба 200 (не 500), ничего не сохраняем', opts, async () => {
+  const p = await participant();
+  const [a, b] = await twice(p.tg, 'Пишите мне +7 701 123 45 67, расскажу');
+  assert.equal(sent.length, 0);
+  assert.equal(a.body.kind, 'blocked');
+  assert.equal(b.body.kind, 'blocked');
+  assert.equal((await attempts(p.id)).length, 0);
+  const logs = await db()<any[]>`select status from ai_messages where user_id = ${p.id}`;
+  assert.deepEqual(logs.map((l) => l.status), ['blocked']);
+});
+
+test('повтор ждёт бронь первого запроса; первый упал и снял её — 409, следующее нажатие идёт заново', opts, async () => {
+  const p = await participant();
+  const request_id = randomUUID();
+  await db()`insert into ai_messages (user_id, lesson_id, step_id, mode, question, status, request_id) values (${p.id}, ${lessonId}, 'why', 'ask', '[в работе]', 'pending', ${request_id})`;
+  // бронь первого запроса; через 0,5 с он падает и снимает её без итога (как catch в postAsk)
+  setTimeout(() => { db()`delete from ai_messages where request_id = ${request_id} and status = 'pending'`.then(() => undefined, () => undefined); }, 500); // запрос postgres.js ленивый: без then не выполнится
+  replies = ['{"verdict":"accept","message":"Записал.","text":"Нравится"}'];
+  const r = await ask(p.tg, { answer: 'Нравится', request_id });
+  assert.equal(r.status, 409, 'бронь снята без итога — просим нажать ещё раз');
+  assert.equal(r.body.error ?? r.body.code, 'in_progress');
+  const r2 = await ask(p.tg, { answer: 'Нравится', request_id });
+  assert.equal(r2.status, 200);
+  assert.equal(r2.body.verdict, 'accept');
+  assert.equal(sent.length, 1);
 });
 
 test('повтор того же request_id — прежний ответ без второго вызова ИИ', opts, async () => {

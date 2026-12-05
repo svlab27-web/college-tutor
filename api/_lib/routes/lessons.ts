@@ -24,6 +24,7 @@ import {
   hiddenFeedback,
   kzDate,
   medalOf,
+  starsOf,
   publicLesson,
   stepsOf,
   streakOf,
@@ -33,6 +34,7 @@ import {
   type Lang,
   type Step,
 } from '../lessons';
+import { applyFiles, filesOf, missingTable } from '../lessonFiles';
 import { HIDDEN_TEXT, typedPii } from '../pii';
 import { ASK_PII_MESSAGE } from '../ask';
 import { loadPiiDict } from '../piiDict';
@@ -149,7 +151,7 @@ async function solvedSteps(sql: Sql, userId: string, lessonId: string): Promise<
 
 export async function lessonProgress(sql: Sql, userId: string, lessonId: string, content: Obj): Promise<LessonProgress | null> {
   const steps = stepsOf(content);
-  const rows = await sql<{ step_id: string; solved: boolean; first_correct: boolean; hints: number }[]>`
+  const rows = await sql<{ step_id: string; solved: boolean; first_correct: boolean | null; hints: number }[]>`
     select step_id, bool_or(is_correct) as solved,
            (array_agg(is_correct order by created_at))[1] as first_correct,
            max(hints_used)::int as hints
@@ -177,6 +179,12 @@ export async function lessonProgress(sql: Sql, userId: string, lessonId: string,
       hints: rows.reduce((n, r) => n + (r.hints || 0), 0),
       independentFirstTry: ir ? Boolean(ir.first_correct) : null,
     }),
+    stars: Object.fromEntries(
+      steps.map((s) => {
+        const r = rows.find((x) => x.step_id === s.id);
+        return [s.id, r ? starsOf({ solved: Boolean(r.solved), firstCorrect: r.first_correct, hints: r.hints || 0 }) : 0];
+      }),
+    ),
   };
 }
 
@@ -265,12 +273,19 @@ export async function getLesson(req: Request): Promise<Response> {
   const { content, language } = contentOf(row);
   const seed = seedOf(v);
   const solved = v.user ? await solvedSteps(sql, v.user.id, row.id) : new Set<string>();
-  const lesson = {
+  let lesson: Obj = {
     id: row.id,
     ...publicLesson(content, (s) => variantIndex(seed, row.id, s), solved),
     language,
     is_published: row.is_published,
   };
+  // E2a: видео и материалы, загруженные автором (018). Нет таблиц или сбой — урок как в файле.
+  try {
+    const files = await filesOf(sql, [{ subject: row.subject_id, slug: row.slug }]);
+    if (files.length) lesson = applyFiles(lesson, files, v.telegramUserId);
+  } catch (e) {
+    if (!missingTable(e)) console.error('lesson files', (e as Error)?.message);
+  }
   const progress = v.user ? await lessonProgress(sql, v.user.id, row.id, row.content) : null;
   // Последняя попытка по каждому шагу — для «Объясни мой ответ» на шаге, проверенном в прошлый раз (#79).
   // Самостоятельной нет: по ней тьютор закрыт.
