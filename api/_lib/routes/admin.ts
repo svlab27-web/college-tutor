@@ -31,7 +31,7 @@ import { revokeAll } from '../webSession';
 export const STAFF_INVITE_HOURS = 48; // invites_staff_48h (007)
 
 const NAME = /^[\p{L}][\p{L}\p{M}' .-]{1,118}[\p{L}.]$/u;
-const GROUP_TITLE = /^[\p{L}\p{N}][\p{L}\p{N}\p{M} .,()\/№-]{0,59}$/u;
+export const GROUP_TITLE = /^[\p{L}\p{N}][\p{L}\p{N}\p{M} .,()\/№-]{0,59}$/u;
 
 function idAt(req: Request, index: number, notFound: string): string {
   const id = new URL(req.url).pathname.split('/')[index] ?? '';

@@ -29,6 +29,7 @@ import { getCronReports } from './routes/cron';
 import {
   deleteCuratorParental,
   getCuratorGroups,
+  postCuratorGroup,
   getCuratorHelp,
   getCuratorStudents,
   patchCuratorHelp,
@@ -66,7 +67,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/web/login': { POST: postWebLogin },
   '/api/web/logout': { POST: postWebLogout },
   '/api/web/logout-all': { POST: postWebLogoutAll },
-  '/api/curator/groups': { GET: getCuratorGroups },
+  '/api/curator/groups': { GET: getCuratorGroups, POST: postCuratorGroup },
   '/api/curator/students': { GET: getCuratorStudents, POST: postCuratorStudent },
   '/api/curator/students/bulk': { POST: postCuratorStudentsBulk },
   '/api/curator/course-link': { GET: getCourseLink, POST: postCourseLink, DELETE: deleteCourseLink },

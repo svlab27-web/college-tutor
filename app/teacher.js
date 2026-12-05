@@ -287,7 +287,7 @@ let LIVE_ERR=null; // #108: ответ /curator/groups с ошибкой — в 
 // «Нет связи» по таймеру 12 с, а кабинет всё же загрузился (список учеников мог прийти и после таймера) — снять заглушку
 const edUngate=()=>{if(window.Ed)window.Ed.ungate()};
 let WEB=false; // кабинет открыт в браузере по сессии (expert)
-function liveStart(){api('GET','/curator/groups').then(r=>{LIVE={groups:r.groups||[],gid:(r.groups&&r.groups[0]||{}).id,st:{},pr:{},help:{}};LIVE.admin=!!r.admin;LIVE.methodist=!!r.methodist;LIVE.subjects=r.subjects||[];LIVE.carefulReady=!!r.careful_ready;
+function liveStart(){api('GET','/curator/groups').then(r=>{LIVE={groups:r.groups||[],gid:(r.groups&&r.groups[0]||{}).id,st:{},pr:{},help:{}};LIVE.admin=!!r.admin;LIVE.methodist=!!r.methodist;LIVE.subjects=r.subjects||[];LIVE.carefulReady=!!r.careful_ready;LIVE.canCreate=!!r.can_create_group;LIVE.courses=r.courses||[];
   if(window.Ed)window.Ed.set(r); // режим установки (#108) — до вкладок: в expert словарь кабинета и без демо-вкладок
   if(window.Ed)window.Ed.ungate(); // ответ пришёл после «нет связи» (12 с): снять и заглушку, и скрытие страницы (ревью Эльвиры 63182)
   if(window.Ed&&window.Ed.expert)webButtons(); // «В браузере» / «Выйти» — только когда сервер подтвердил автора
@@ -693,7 +693,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 
 const minorOf=s=>s.minor!==undefined&&s.minor!==null?s.minor:s.birth?ageOf(s.birth)<18:false;
 const birthText=s=>s.birth?`${T.age(ageOf(s.birth))} · ${fmtBirth(s.birth)}`:s.year?T.yearBorn(s.year):'';
-function roster(){if(LIVE&&!LIVE.gid)return `<h1>${T.rosterTitle}</h1><div class="card muted">${T.noGroups}</div>`;
+function roster(){if(LIVE&&!LIVE.gid)return `<h1>${T.rosterTitle}</h1><div class="card muted">${T.noGroups}</div>${newGroupCard(true)}`;
   const g=LIVE?null:(S.groups.find(x=>x.id===cur)||S.groups[0]);if(!LIVE&&!g)return '';const R=LIVE?(LIVE.st[LIVE.gid]||[]):rosterOf(g);
   const minor=minorOf,wait=R.filter(s=>minor(s)&&!s.consent),inn=R.filter(s=>s.used!==null),errs=R.filter(s=>s.err);
   const shown=R.filter(s=>rf==='wait'?minor(s)&&!s.consent:rf==='out'?s.used===null:rf==='err'?s.err:true);
@@ -709,7 +709,7 @@ function roster(){if(LIVE&&!LIVE.gid)return `<h1>${T.rosterTitle}</h1><div class
     <button class="btn ${s.err?'secondary':'plain'}" data-act="edit" data-s="${s.id}">${T.edit}</button>${adultsOnly?'':s.used!==null?`<button class="btn plain" data-act="unlink" data-s="${s.id}">${T.unlink}</button>`:`<button class="btn ${s.code?'plain':'primary'}" data-act="reissue" data-s="${s.id}">${T.newLink}</button>`}</div></div></div>`;
   const sel=LIVE?`<select class="i" id="lgrp" aria-label="${T.group}">${LIVE.groups.map(x=>`<option value="${x.id}" ${x.id===LIVE.gid?'selected':''}>${esc(x.title)}</option>`).join('')}</select>`:groupSelect();
   return `<h1>${T.rosterTitle}</h1><p class="sub">${T.rosterSub}</p>${LIVE?`<p><span class="tag t-ok">● ${T.live}</span></p>${adultsOnly?'':`<p class="muted" style="margin-top:6px">💡 ${T.linkHint}</p>`}`:''}
-  ${adultsOnly?`<div class="card">${sel}</div>${courseLinkCard()}`:`<div class="card"><div class="row"><div class="grow">${sel}</div><button class="btn primary" data-act="import">${T.uploadList}</button></div><div class="muted" style="margin-top:6px">${T.impFormats}</div></div>`}${carefulCard()}
+  ${adultsOnly?`<div class="card"><div class="row"><div class="grow">${sel}</div>${LIVE&&LIVE.canCreate&&!NG.open?`<button class="btn secondary" data-act="ngopen">${NG_T.btn}</button>`:''}</div></div>${newGroupCard(false)}${courseLinkCard()}`:`<div class="card"><div class="row"><div class="grow">${sel}</div><button class="btn primary" data-act="import">${T.uploadList}</button></div><div class="muted" style="margin-top:6px">${T.impFormats}</div></div>`}${carefulCard()}
   ${R.length?`<div class="tiles"><div class="tile"><b>${R.length}</b><span>${T.rTotal}</span></div><div class="tile"><b>${inn.length}</b><span>${T.rIn}</span></div>${adultsOnly?'':`<div class="tile"><b>${R.filter(minor).length}</b><span>${T.rMinor}</span></div><div class="tile ${wait.length?'alert':''}"><b>${wait.length}</b><span>${T.rWait}</span></div>`}</div>
   <nav style="margin:14px 0 4px;padding:0;flex-wrap:wrap">${Object.entries(T.rf).filter(([k])=>!(adultsOnly&&k==='wait')).map(([k,v])=>`<button type="button" data-act="rf" data-f="${k}" class="${rf===k?'active':''}">${v}${k==='wait'&&wait.length?`<span class="count">${wait.length}</span>`:k==='err'&&errs.length?`<span class="count">${errs.length}</span>`:''}</button>`).join('')}</nav>
   <div class="card"><div class="row"><b class="grow">${T.tableTitle}</b>${adultsOnly?'':`<button class="btn lime" data-act="qrseq">${T.seqBtn}</button>`}</div>${shown.map(row).join('')||`<div class="muted" style="padding:12px 0">—</div>`}</div>`:`<div class="card muted">${T.noRoster}</div>`}
@@ -730,6 +730,30 @@ function carefulCard(){
 function toggleCareful(b){const g=LIVE&&LIVE.groups.find(x=>x.id===LIVE.gid);if(!g)return;const want=!g.careful_mode;b.disabled=true;
   api('PATCH','/curator/groups/'+encodeURIComponent(g.id),{careful_mode:want}).then(r=>{g.careful_mode=!!(r.group&&r.group.careful_mode);render();toast(g.careful_mode?CR.doneOn:CR.doneOff)})
     .catch(e=>{b.disabled=false;toast(e.message||T.errGeneric)})}
+// ── Новый поток (эксперт; сервер — POST /api/curator/groups): автор — куратор, курс привязан, тьютор включён ──
+const NG_T={btn:'Новый поток',title:'Новый поток',nameL:'Название потока',ph:'Например: Поток январь',courseL:'Курс',save:'Создать поток',cancel:'Отмена',
+  about:'Вы будете куратором потока: участники, ссылка курса и обращения. Тьютор в потоке включён.',
+  noCourse:'Курсов пока нет: сначала нужно загрузить уроки курса.',done:'Поток создан. Теперь создайте для него ссылку курса.'};
+let NG={open:false};
+function newGroupCard(empty){
+  if(!LIVE||!LIVE.canCreate||!(window.Ed&&window.Ed.expert))return '';
+  if(!NG.open)return empty?`<div class="card"><button class="btn primary" data-act="ngopen">${NG_T.btn}</button></div>`:'';
+  const cs=LIVE.courses||[];
+  return `<div class="card" id="ngform"><b>${NG_T.title}</b><div class="muted" style="margin-top:6px">${NG_T.about}</div>
+   ${cs.length?`<div style="display:grid;gap:8px;margin-top:10px">
+    <label class="f" for="ng-title">${NG_T.nameL}</label><input class="i" id="ng-title" maxlength="60" placeholder="${NG_T.ph}" value="${esc(NG.title||'')}">
+    <label class="f" for="ng-course">${NG_T.courseL}</label><select class="i" id="ng-course">${cs.map(c=>`<option value="${esc(c.id)}" ${c.id===NG.course?'selected':''}>${esc(c.title)}</option>`).join('')}</select>
+    <div class="row" style="gap:6px"><button class="btn primary" data-act="ngsave">${NG_T.save}</button><button class="btn plain" data-act="ngcancel">${NG_T.cancel}</button></div></div>`
+   :`<div class="mwarn" style="margin-top:8px">${NG_T.noCourse}</div><button class="btn plain" style="margin-top:8px" data-act="ngcancel">${NG_T.cancel}</button>`}</div>`}
+function ngAct(a,b){
+  if(a==='ngopen'){NG={open:true};render();const i=document.getElementById('ng-title');if(i)i.focus();return}
+  if(a==='ngcancel'){NG={open:false};render();return}
+  if(a==='ngsave'){const ti=document.getElementById('ng-title'),co=document.getElementById('ng-course');if(!ti||!co)return;
+    NG.title=ti.value;NG.course=co.value;b.disabled=true;
+    api('POST','/curator/groups',{title:ti.value,subject_id:co.value}).then(r=>{const g=r.group;LIVE.groups=LIVE.groups.filter(x=>x.id!==g.id).concat([g]);
+      LIVE.gid=g.id;LIVE.st[g.id]=[];NG={open:false};MP.card=null;CLF={open:false,arm:false};if(LIVE.help[g.id]===undefined)loadHelp(g.id);render();toast(NG_T.done);
+      loadLive().then(render).catch(()=>{})}) // поток уже создан: сбой загрузки пустого списка не возвращает форму
+      .catch(e=>{b.disabled=false;toast(e.message||T.errGeneric)})}}
 // ── Ссылка курса (эксперт, ②б; сервер — routes/courseLink.ts): участник открывает её, заполняет анкету и сам попадает в поток ──
 const CL={title:'Ссылка курса',
   sub:'Отправьте её участникам после оплаты или бесплатно. Кто откроет её и заполнит анкету, появится в списке ниже.',
@@ -802,6 +826,7 @@ function impSave(){const rows=IMP.rows.map(r=>{const o={full_name:r.name.trim().
   const g=S.groups.find(x=>x.id===cur)||S.groups[0];const R=rosterOf(g);
   rows.forEach((o,i)=>R.push({id:g.id+'-i'+Date.now()+i,name:o.full_name,birth:o.birth_date||null,year:o.birth_year||(o.birth_date?+o.birth_date.slice(0,4):null),consent:null,code:newCode(),used:null,err:false}));
   g.n=Math.max(g.n,R.length);save();IMP=null;closeModal();render();toast(T.impDone(rows.length))}
+document.getElementById('view').addEventListener('input',e=>{if(e.target.id==='ng-title')NG.title=e.target.value}); // «Новый поток»: набранное не теряется при перерисовке
 document.getElementById('modal').addEventListener('input',e=>{const t=e.target;if(!IMP||!IMP.rows||t.dataset.imp===undefined)return;const r=IMP.rows[+t.dataset.i];if(t.dataset.imp==='name')r.name=t.value;else r.birthText=t.value;r.server=''})
 // Статусы строк обновляем на месте — без перерисовки, чтобы не сбивать курсор
 function impStatus(){impCheck();const m=document.getElementById('modal');let bad=0;
@@ -824,6 +849,7 @@ function showSeq(){const list=curRoster().filter(s=>s.used===null&&s.code);
 document.getElementById('view').addEventListener('change',e=>{
   if(e.target.id==='grp'){cur=e.target.value;render()}
   if(e.target.id==='lmap'){MP.lesson=e.target.value;MP.card=null;render();return}
+  if(e.target.id==='ng-course'){NG.course=e.target.value;return}
   if(e.target.id==='lgrp'){LIVE.gid=e.target.value;MP.card=null;CLF={open:false,arm:false};if(LIVE.help[LIVE.gid]===undefined)loadHelp(LIVE.gid);loadLive().then(render).catch(err=>{toast(err.message);render()})}
   if(e.target.id==='roster-file'&&e.target.files[0])toast(LIVE?T.listSoon:T.listUploaded(e.target.files[0].name));
   if(e.target.id==='ktp'&&e.target.files[0]){S.uploaded=e.target.files[0].name;save();render();toast(T.uploaded(S.uploaded,8))}
@@ -858,6 +884,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   if(a==='import')impOpen();
   if(a==='careful'){toggleCareful(b);return}
   if(/^cl(copy|share|new|cancel|revoke|save)$/.test(a)){clAct(a,b);return}
+  if(/^ng(open|cancel|save)$/.test(a)){ngAct(a,b);return}
   if(a==='addForce'&&PENDING){const body=Object.assign({},PENDING,{force:true});PENDING=null;liveDo(api('POST','/curator/students',body),T.added)}
   if(a==='impMode'){IMP.mode=b.dataset.m;impRender()}
   if(a==='impParse'){IMP.text=document.getElementById('imp-text').value;impSet(RosterImport.parseText(IMP.text))}
