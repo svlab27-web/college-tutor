@@ -470,3 +470,22 @@ test('без ИИ шаг open проходится через POST /api/answer',
   assert.equal(r.body.correct, true);
   assert.deepEqual((await attempts(p.id)).map((x) => x.answer), [{ text: 'Нравится видеть заявки' }]);
 });
+
+test('A15: тетрадь — GET урока отдаёт участнику его ответы на личные вопросы (последний по шагу), чужие — нет', opts, async () => {
+  const p = await participant();
+  const other = await participant();
+  replies = ['{"verdict":"accept","message":"Записал.","text":"Нравится помогать с первыми продажами","flags":[]}'];
+  assert.equal((await ask(p.tg, { answer: 'Нравится помогать людям с первыми продажами' })).status, 200);
+  assert.equal((await call('/api/answer', p.tg, { step_id: 'step1', request_id: randomUUID(), answer: 'Записать 5 тем' })).status, 200);
+  assert.equal((await call('/api/answer', p.tg, { step_id: 'step1', request_id: randomUUID(), answer: 'Опросить трёх клиентов' })).status, 200);
+  assert.equal((await call('/api/answer', p.tg, { step_id: 'step1', request_id: randomUUID(), answer: 'Позвонить +7 701 123 45 67' })).status, 400); // личные данные — не пишем
+  const get = async (tg: number) => {
+    const res = await route(new Request(`http://localhost/api/lessons/${lessonId}?lang=ru`, { headers: { 'x-telegram-init-data': initData(tg) } }));
+    return (await res.json()) as any;
+  };
+  const mine = await get(p.tg);
+  assert.deepEqual(mine.notebook, { why: 'Нравится помогать с первыми продажами', step1: 'Опросить трёх клиентов' });
+  assert.deepEqual((await get(other.tg)).notebook, {});
+  const noConsent = await participant({ consent: false });
+  assert.deepEqual((await get(noConsent.tg)).notebook, {});
+});

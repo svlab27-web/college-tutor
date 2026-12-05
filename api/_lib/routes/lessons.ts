@@ -266,6 +266,26 @@ export async function requireLesson(sql: Sql, v: Viewer, lang: Lang, id: unknown
   return row;
 }
 
+/**
+ * A15: тетрадь участника — его собственные ответы на личные вопросы урока (answer_type "open"):
+ * по каждому шагу последняя записанная попытка (ask: accept / fallback, или обычный ответ без ИИ).
+ * Только самому участнику; автору курса ответы не показываем (A16 — без ответов участников).
+ */
+export async function notebookOf(sql: Sql, userId: string, lessonId: string, steps: Step[]): Promise<Record<string, string>> {
+  const ids = steps.filter((s) => s.answer_type === 'open').map((s) => s.id);
+  if (!ids.length) return {};
+  const rows = await sql<{ step_id: string; answer: unknown }[]>`
+    select distinct on (step_id) step_id, answer from attempts
+     where user_id = ${userId} and lesson_id = ${lessonId} and step_id = any(${ids}::text[]) and is_correct
+     order by step_id, created_at desc`;
+  const out: Record<string, string> = {};
+  for (const r of rows) {
+    const t = r.answer && typeof r.answer === 'object' ? (r.answer as { text?: unknown }).text : null;
+    if (typeof t === 'string' && t.trim()) out[r.step_id] = t;
+  }
+  return out;
+}
+
 export async function getLesson(req: Request): Promise<Response> {
   const sql = db();
   const v = await viewer(sql, req);
@@ -307,7 +327,8 @@ export async function getLesson(req: Request): Promise<Response> {
       console.error('tutorAllowed', (e as Error)?.message);
     }
   }
-  return json(200, { can_save_progress: v.canSave, tutor, lesson, progress, last_attempts: lastAttempts });
+  const notebook = v.user && v.canSave ? await notebookOf(sql, v.user.id, row.id, stepsOf(content)) : {};
+  return json(200, { can_save_progress: v.canSave, tutor, lesson, progress, last_attempts: lastAttempts, notebook });
 }
 
 export async function postAnswer(req: Request): Promise<Response> {
