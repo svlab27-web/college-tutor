@@ -250,6 +250,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
   }
 
   if (Array.isArray(c.terms) && Array.isArray(c.steps)) errors.push(...termLeaks(c));
+  if ('medal' in c) errors.push(...medalErrors(c.medal));
 
   const steps = c.steps;
   if ('steps' in c && (!Array.isArray(steps) || steps.length === 0)) errors.push('steps: хотя бы один шаг');
@@ -481,6 +482,24 @@ function stageErrors(steps: unknown[], i: number, at: string): string[] {
   return e;
 }
 
+// Медаль урока (medal, только эксперт): одна на урок, за пройденный урок — { title: название, icon: эмодзи }.
+// Без поля участник видит общий запасной вариант («Урок пройден» 🏅). В колледже медали свои (золото, серебро, бронза).
+export const MEDAL_TITLE_MAX = 40;
+export const MEDAL_ICON_MAX = 8; // эмодзи с модификаторами — несколько знаков
+function medalErrors(m: unknown): string[] {
+  if (!isExpert()) return ['medal: медаль урока — только в режиме «эксперт» (в колледже — золото, серебро, бронза)'];
+  if (!isObj(m)) return ['medal: { "title": "Название медали", "icon": "🧭" }'];
+  const e: string[] = [];
+  const extra = Object.keys(m).filter((k) => k !== 'title' && k !== 'icon');
+  if (extra.length) e.push(`medal: лишние поля ${extra.join(', ')}`);
+  if (!isStr(m.title) || Array.from(m.title as string).length > MEDAL_TITLE_MAX) e.push(`medal.title: непустая строка до ${MEDAL_TITLE_MAX} знаков`);
+  const icon = typeof m.icon === 'string' ? m.icon.trim() : '';
+  if (!icon || Array.from(icon).length > MEDAL_ICON_MAX || /[\p{L}\p{N}<>&"']/u.test(icon)) {
+    e.push(`medal.icon: значок-эмодзи, например «🧭» (без букв и цифр, до ${MEDAL_ICON_MAX} знаков)`);
+  }
+  return e;
+}
+
 // «Скелет» урока — всё, что в переводе обязано совпадать с основным файлом (003)
 export function structureOf(c: Obj): Json {
   const steps = (Array.isArray(c.steps) ? c.steps : []) as Obj[];
@@ -489,6 +508,7 @@ export function structureOf(c: Obj): Json {
     slug: c.slug ?? null,
     // термины перевода — те же по порядку: на них по номеру ссылаются topic_terms (переводятся только тексты)
     terms: Array.isArray(c.terms) ? c.terms.length : 0,
+    medal: isObj(c.medal) ? (c.medal.icon ?? null) : null, // медаль урока та же, значок тот же; название переводится
     steps: steps.map((s, i) => ({
       id: s.id ?? null,
       stage: isStr(s.stage) ? (i > 0 && steps[i - 1].stage === s.stage ? 'join' : 'start') : null, // этапы карты — те же; название переводится

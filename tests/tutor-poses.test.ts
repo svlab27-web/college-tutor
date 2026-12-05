@@ -100,7 +100,8 @@ test('«Лук», карта, финал, тёмная тема Telegram, без
   assert.match(js, /const aim=!res&&!done\?tSay\('bow',k===0\?T\.lukHow:T\.lukAim\):'';/);
   assert.match(js, /<img class="lv-endpose" src="\$\{TI\(hits===n\?'jump':'happy'\)\}"/);
   assert.match(js, /<img class="lv-hero\$\{S\.justDone!==null\?' jump':''\}"/); // прыжок — только сразу после пройденного уровня
-  assert.match(js, /\$\{S\.game\?`<img class="lv-endpose" src="\$\{TI\('jump'\)\}"/);
+  // финал урока у эксперта — медаль урока с лучами, как в закрытой v2 (tests/lesson-medal.test.ts); Тьютор — на карте и в «Луке»
+  assert.match(js, /<section class="card lv-end lv-win">\$\{confetti\(\)\}<div class="lv-mdl" aria-hidden="true">/);
   assert.match(js, /html\[data-theme=dark\] \.lv-tsay\.miss \.lv-msg\.ai\{/); // тема приложения — data-theme (Telegram), не системная
   assert.doesNotMatch(js, /prefers-color-scheme:dark\)\{\.lv-tsay/);
   assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-tsay\.jump \.lv-pose,\.lv-hero\.jump\{animation:none\}\}/);
@@ -119,7 +120,7 @@ test('тексты реакций — на двух языках, без дли�
   for (const line of js.split('\n').filter((l) => /rOk:|rSeries:/.test(l))) assert.ok(!line.includes('—'), line.slice(0, 60));
 });
 
-test('финал: «До серебра» только если в уроке есть самостоятельная задача (как на карте)', () => {
+test('финал колледжа: «До серебра» только если в уроке есть самостоятельная задача', () => {
   assert.match(js, /\$\{T\.medalNext\[md\]&&\(md!=='bronze'\|\|L\.steps\.some\(x=>x\.independent\)\)\?` \$\{T\.medalNext\[md\]\}`:''\}/);
 });
 

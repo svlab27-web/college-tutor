@@ -115,8 +115,10 @@ export function publicStep(step: Step, variant: number, solved = false): Obj {
 
 export function publicLesson(content: Obj, variantFor: (step: Step) => number, solved: Set<string> = new Set()): Obj {
   const steps = stepsOf(content);
+  const medal = lessonMedal(content);
   return {
     ...pick(content, LESSON_FIELDS),
+    ...(medal ? { medal } : {}),
     steps: inheritVideo(steps, steps.map((s) => publicStep(s, variantFor(s), solved.has(s.id)))),
   };
 }
@@ -476,6 +478,20 @@ export function medalOf(f: { completed: boolean; allFirstTry: boolean; hints: nu
   if (f.allFirstTry && f.hints === 0) return 'gold';
   if (f.independentFirstTry) return 'silver';
   return 'bronze';
+}
+
+// Медаль урока у эксперта (поле урока medal, только expert): одна на урок, за пройденный урок, как в закрытой v2.
+// Название и значок — из файла урока (тексты курса в коде не держим); золота, серебра и бронзы у эксперта нет.
+// Без поля участник видит общий запасной вариант («Урок пройден» 🏅) — его держит браузер.
+export interface LessonMedal {
+  title: string;
+  icon: string;
+}
+export function lessonMedal(content: Obj): LessonMedal | null {
+  const m = content.medal;
+  return isObj(m) && typeof m.title === 'string' && m.title.trim() && typeof m.icon === 'string' && m.icon.trim()
+    ? { title: m.title, icon: m.icon }
+    : null;
 }
 
 // ── Серия дней подряд (по дате Казахстана — kzDate из profile.ts) ──

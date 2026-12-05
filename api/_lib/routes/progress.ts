@@ -9,7 +9,7 @@ import { db } from '../db';
 import { groupSubjects } from '../groupSubjects';
 import { json } from '../http';
 import { canManageSubject, filesOf, fmtSize, missingTable } from '../lessonFiles';
-import { levelsOf, medalOf, starsOf, stepsOf, type Medal, type StepStars } from '../lessons';
+import { lessonMedal, levelsOf, medalOf, starsOf, stepsOf, type Medal, type StepStars } from '../lessons';
 import { consentVersion, profileStatus, todayInKazakhstan } from '../profile';
 import { requireIdentity } from '../session';
 import { requireGroup, requireStaff, staffGroups } from '../staff';
@@ -126,11 +126,13 @@ export async function getCuratorProgress(req: Request): Promise<Response> {
   const canUpload = new Map<string, boolean>();
   if (filesReady) for (const s of new Set(lessons.map((l) => l.subject))) canUpload.set(s, await canManageSubject(sql, staff, s));
 
+  const medalOfLesson = (c: Record<string, unknown>) => { const m = lessonMedal(c); return m ? { medal: m } : {}; };
   const today = todayInKazakhstan();
   return json(200, {
     group_id: groupId,
     files_ready: filesReady,
     lessons: lessons.map((l) => ({ id: l.id, subject: l.subject, slug: l.slug, title: l.title, steps_total: stepsOf(l.content).length, levels: levelsOf(stepsOf(l.content)),
+      ...medalOfLesson(l.content), // эксперт: медаль урока из файла урока вместо золота, серебра и бронзы
       can_upload: canUpload.get(l.subject) === true,
       files: files.filter((f) => f.subject_id === l.subject && f.slug === l.slug)
         .map((f) => ({ id: f.id, slot: f.slot, kind: f.kind, title: f.title, url: f.url, size: f.size, size_text: fmtSize(f.size) })) })),
