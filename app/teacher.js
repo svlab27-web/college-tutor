@@ -762,7 +762,9 @@ const CL={title:'Ссылка курса',
   revoke:'Отозвать',revokeSure:'Точно отозвать?',revoked:'Ссылка отозвана. Кто уже вошёл, остаётся в курсе.',made:'Ссылка готова',
   daysL:'Доступ к курсу',daysAll:'Без срока',maxL:'Сколько человек может войти',save:'Создать',cancel:'Отмена',
   remakeNote:'Новая ссылка заменит прежнюю: по старой больше никто не войдёт. Кто уже вошёл, остаётся.',
-  bot:'Чтобы создать ссылку, подключите бота во вкладке «Обращения»: вопросы участников приходят вам в Telegram.',
+  bot:'Чтобы создать ссылку, разрешите боту курса писать вам в Telegram. Так до вас дойдут уведомления о тревожных сообщениях участников, если включите «Бережный режим».',
+  botBtn:'Разрешить боту писать мне',botOnlyTg:'Это делается в Telegram: откройте кабинет из бота курса и нажмите эту кнопку там.',
+  botNo:'Telegram не дал разрешения. Нажмите кнопку ещё раз и выберите «Разрешить».',botDone:'Готово: бот может писать вам. Теперь создайте ссылку.',
   accessTo:d=>`доступ до ${d}`,accessEnd:'доступ закончился',wait:'Загружаю…'};
 const dayWord=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'день':a>=2&&a<=4&&(b<12||b>14)?'дня':'дней'};
 const fmtDay=t=>{const d=new Date(t); // access_until — начало следующего дня по Казахстану: передаём на 1 мс раньше
@@ -784,7 +786,7 @@ function courseLinkCard(){
     <label class="f" for="cl-max">${CL.maxL}</label><input class="i" id="cl-max" type="number" inputmode="numeric" min="1" max="1000" value="${l?l.max_joins:100}">
     ${l?`<div class="muted">${CL.remakeNote}</div>`:''}<div class="row" style="gap:6px"><button class="btn primary" data-act="clsave">${CL.save}</button><button class="btn plain" data-act="clcancel">${CL.cancel}</button></div></div>`:'';
   return `<div class="card" id="clink"><b>${CL.title}</b><div class="muted" style="margin-top:6px">${CL.sub}</div>
-   ${st.connected?'':`<div class="mwarn" style="margin-top:8px">${CL.bot}</div>`}
+   ${st.connected?'':`<div class="mwarn" style="margin-top:8px">${CL.bot}</div><button class="btn primary" style="margin-top:8px" data-act="clbot">${CL.botBtn}</button>`}
    ${l?`<div class="i" style="margin-top:10px;word-break:break-all;user-select:all;-webkit-user-select:all">${esc(l.url||l.token)}</div>
      <div class="muted" style="margin-top:6px">${CL.joins(l.joins,l.max_joins)} · ${CL.access(l.access_days)}</div>
      ${CLF.open?'':`<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn primary" data-act="clcopy">${CL.copy}</button>${inTg?`<button class="btn secondary" data-act="clshare">${CL.share}</button>`:''}<button class="btn plain" data-act="clnew">${CL.remake}</button><button class="btn plain" data-act="clrevoke">${CLF.arm?CL.revokeSure:CL.revoke}</button></div>`}`
@@ -794,6 +796,11 @@ function clAct(a,b){const gid=LIVE&&LIVE.gid,st=LIVE&&LIVE.cl&&LIVE.cl[gid],l=st
   if(a==='clcopy'&&l){copyText(l.url||l.token);return}
   if(a==='clshare'&&l){tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(l.url));return}
   if(a==='clnew'){CLF={open:true,arm:false};render();return}
+  if(a==='clbot'){ // разрешение боту писать — прямо здесь: кнопка «Подключить» во «Обращениях» видна только с «Бережным режимом» (63586)
+    if(!inTg||!tg.requestWriteAccess||!tg.isVersionAtLeast('6.9')){toast(CL.botOnlyTg);return}
+    b.disabled=true;try{tg.requestWriteAccess(ok=>{if(!ok){b.disabled=false;toast(CL.botNo);return}
+      api('POST','/teacher/telegram').then(r=>{REP.tg=r;toast(CL.botDone);loadCourseLink()}).catch(e=>{b.disabled=false;toast(e.message||T.errGeneric)})})}
+    catch(e){b.disabled=false;toast(CL.botOnlyTg)}return}
   if(a==='clcancel'){CLF={open:false,arm:false};render();return}
   if(a==='clrevoke'){if(!CLF.arm){CLF.arm=true;render();return}b.disabled=true;
     api('DELETE','/curator/course-link?group_id='+encodeURIComponent(gid)).then(r=>{LIVE.cl[gid]={link:null,connected:!!r.connected};CLF={open:false,arm:false};render();toast(CL.revoked)})
@@ -883,7 +890,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   if(a==='rf'){rf=b.dataset.f;render()}
   if(a==='import')impOpen();
   if(a==='careful'){toggleCareful(b);return}
-  if(/^cl(copy|share|new|cancel|revoke|save)$/.test(a)){clAct(a,b);return}
+  if(/^cl(copy|share|new|cancel|revoke|save|bot)$/.test(a)){clAct(a,b);return}
   if(/^ng(open|cancel|save)$/.test(a)){ngAct(a,b);return}
   if(a==='addForce'&&PENDING){const body=Object.assign({},PENDING,{force:true});PENDING=null;liveDo(api('POST','/curator/students',body),T.added)}
   if(a==='impMode'){IMP.mode=b.dataset.m;impRender()}
