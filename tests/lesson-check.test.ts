@@ -11,6 +11,7 @@ import {
   checkAnswer,
   kzDate,
   medalOf,
+  starsOf,
   normalizeText,
   parseNumber,
   publicStep,
@@ -336,4 +337,13 @@ test('text, ревью PR B: русская буква в английском �
 
 test('normalizeText, ревью PR B (2): невидимый знак перед диакритикой и лишняя U+0308 после ё — повтор ничего не меняет', () => {
   for (const x of ['e​́', 'ё̈', 'Ё̈ж']) assert.equal(normalizeText(normalizeText(x)), normalizeText(x), JSON.stringify(x));
+});
+
+test('starsOf: звёзды шага для «Проходки» (A11)', () => {
+  assert.equal(starsOf({ solved: false, firstCorrect: null, hints: 0 }), 0);
+  assert.equal(starsOf({ solved: false, firstCorrect: false, hints: 2 }), 0);
+  assert.equal(starsOf({ solved: true, firstCorrect: true, hints: 0 }), 3);
+  assert.equal(starsOf({ solved: true, firstCorrect: true, hints: 1 }), 2);
+  assert.equal(starsOf({ solved: true, firstCorrect: false, hints: 0 }), 1);
+  assert.equal(starsOf({ solved: true, firstCorrect: null, hints: 0 }), 1);
 });
