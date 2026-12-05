@@ -10,13 +10,16 @@ const js = readFileSync(resolve(__dirname, '..', '..', 'app', 'teacher.js'), 'ut
 const api = readFileSync(resolve(__dirname, '..', '..', 'api', '_lib', 'routes', 'courseLink.ts'), 'utf8');
 
 test('карточка «Ссылка курса»: без бота — подсказка и кнопка разрешения здесь же, не во «Обращениях»', () => {
-  assert.match(js, /\$\{st\.connected\?'':`<div class="mwarn" style="margin-top:8px">\$\{CL\.bot\}<\/div><button class="btn primary" style="margin-top:8px" data-act="clbot">\$\{CL\.botBtn\}<\/button>`\}/);
+  assert.match(js, /\$\{st\.connected\?'':curOf\(\)\?`<div class="mwarn" style="margin-top:8px">\$\{CL\.bot\}<\/div><button class="btn primary" style="margin-top:8px" data-act="clbot">\$\{CL\.botBtn\}<\/button>`:`<div class="mwarn" style="margin-top:8px">\$\{CL\.botCurator\}<\/div>`\}/);
+  // ревью: администратор не куратор потока — кнопки нет (его разрешение ссылку не откроет), объясняем, кто должен
+  assert.match(js, /const curOf=\(\)=>\{const g=LIVE&&LIVE\.groups\.find\(x=>x\.id===LIVE\.gid\);return !!\(g&&g\.curator\)\};/);
   assert.match(js, /if\(\/\^cl\(copy\|share\|new\|cancel\|revoke\|save\|bot\)\$\/\.test\(a\)\)\{clAct\(a,b\);return\}/);
-  // Telegram спрашивает разрешение → сервер отмечает → карточка перечитывает «подключён ли бот»
-  assert.match(js, /tg\.requestWriteAccess\(ok=>\{if\(!ok\)\{b\.disabled=false;toast\(CL\.botNo\);return\}\n\s*api\('POST','\/teacher\/telegram'\)\.then\(r=>\{REP\.tg=r;toast\(CL\.botDone\);loadCourseLink\(\)\}\)/);
-  assert.match(js, /if\(!inTg\|\|!tg\.requestWriteAccess\|\|!tg\.isVersionAtLeast\('6\.9'\)\)\{toast\(CL\.botOnlyTg\);return\}/); // в браузере — объяснить, где нажать
+  // Telegram спрашивает разрешение → сервер отмечает → ссылки всех потоков перечитываются; «Готово» — только если ссылка открылась
+  assert.match(js, /api\('POST','\/teacher\/telegram'\)\.then\(r=>\{REP\.tg=r;LIVE\.cl=\{\};LIVE\.cl\[gid\]=\{loading:true\};render\(\);/);
+  assert.match(js, /toast\(x\.connected\?CL\.botDone:CL\.botCurator\)/);
+  assert.match(js, /if\(!inTg\)\{toast\(CL\.botOnlyTg\);return\}\n\s*if\(!tg\.requestWriteAccess\|\|!tg\.isVersionAtLeast\('6\.9'\)\)\{toast\(CL\.botOld\);return\}/); // браузер и старый Telegram — разные подсказки
   // тексты: не отправляют во «Обращения», без длинных тире
-  const texts = /bot:'[^\n]*\n[^\n]*\n[^\n]*botDone:'[^']*'/.exec(js);
+  const texts = /bot:'[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*botCurator:'[^']*'/.exec(js);
   assert.ok(texts);
   assert.ok(!/Обращения/.test(texts[0]));
   assert.ok(!texts[0].includes('—'));
