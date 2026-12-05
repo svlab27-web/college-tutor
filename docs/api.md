@@ -183,19 +183,23 @@
 ```json
 {
   "group_id": "…",
-  "lessons": [{ "id": "8b0e…", "subject": "python", "slug": "01-skidka-v-kafe", "title": "…", "steps_total": 4 }],
+  "lessons": [{ "id": "8b0e…", "subject": "python", "slug": "01-skidka-v-kafe", "title": "…", "steps_total": 4,
+               "levels": [{ "title": "Скидка", "kind": "task", "steps": ["s1"] }, { "title": null, "kind": "luk", "steps": ["s2", "s3"] }] }],
   "students": [
     { "id": "…", "full_name": "Иванов Петр", "can_save_progress": false,
       "lessons": {
         "8b0e…": { "completed_steps": 2, "current_step": "s3", "completed_at": null,
                    "last_activity": "2026-10-16T09:12:00Z", "attempts": 5, "hints_used": 3,
-                   "independent": { "solved": false, "first_try": null } }
+                   "independent": { "solved": false, "first_try": null },
+                   "stars": { "s1": 3, "s2": 1, "s3": 0 }, "medal": null }
       } }
   ]
 }
 ```
 
 `lessons` у студента — только начатые уроки. `first_try` — самостоятельная решена с первой попытки (`null` — ещё не пробовал).
+
+**A16, карта урока в кабинете автора курса.** `levels` — уровни урока, как их видит участник (A11/A14): подряд идущие шаги «Лука» — один уровень (`title: null`, `kind: "luk"`), остальные — уровень на шаг; `kind`: `video`, `luk`, `independent`, `task` (блок «Материалы урока»). У начатого урока `stars` (id шага → 0…3, та же формула, что `progress.stars` у участника) и `medal`; по попыткам прежней версии урока их нет (шаги могли смениться). Ответов участников по-прежнему нет. Кабинет эксперта рисует по ним карту: участник × уровни (пройден / сейчас на нём / впереди), статус (медаль, уровень k из n, «нужна поддержка» по выбранному уроку), без рейтинга: сначала кому нужна поддержка, дальше по имени; по нажатию — карточка участника (путь по уроку со звёздами, другие уроки). Колледж — прежняя таблица.
 
 ## 2а. Кабинет куратора (#9, часть 1)
 

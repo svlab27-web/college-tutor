@@ -194,7 +194,7 @@ document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='
 
 function renderTabs(){const H=LIVE&&LIVE.help&&LIVE.help[LIVE.gid];const open=LIVE?(Array.isArray(H)?H.filter(h=>h.status==='new').length:0):S.help.filter(h=>!h.done).length;
   document.getElementById('tabs').innerHTML=Object.entries(T.tabs).map(([k,v])=>`<button type="button" data-tab="${k}" class="${k===tab?'active':''}">${v}${k==='help'&&open?`<span class="count">${open}</span>`:''}</button>`).join('')}
-document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;if(tab==='progress'&&LIVE&&LIVE.gid&&LIVE.pr[LIVE.gid]!=='loading')delete LIVE.pr[LIVE.gid];if(tab==='help'&&LIVE&&LIVE.gid&&LIVE.help[LIVE.gid]!=='loading')delete LIVE.help[LIVE.gid];render();window.scrollTo({top:0})}});
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;MP.card=null;if(tab==='progress'&&LIVE&&LIVE.gid&&LIVE.pr[LIVE.gid]!=='loading')delete LIVE.pr[LIVE.gid];if(tab==='help'&&LIVE&&LIVE.gid&&LIVE.help[LIVE.gid]!=='loading')delete LIVE.help[LIVE.gid];render();window.scrollTo({top:0})}});
 function groupSelect(){return `<select class="i" id="grp" aria-label="${T.group}">${S.groups.map(g=>`<option value="${g.id}" ${g.id===cur?'selected':''}>${esc(g.name)} · ${T.subjects[g.subject]}</option>`).join('')}</select>`}
 function render(){renderTabs();document.getElementById('view').innerHTML=({groups,roster,progress,plan,tasks,help,aicheck,report})[tab]()+(LIVE&&(tab==='roster'||tab==='progress'||tab==='help'||tab==='aicheck'||tab==='report')?'':`<p class="note">${T.demoNote}</p>`)}
 
@@ -335,6 +335,8 @@ async function runAiCases(){
   }catch(e){AI.busy=null;if(run){AI.run=run;try{localStorage.setItem('my-college-ai-run',run)}catch(err){}}toast(e.message||TA.err);render()}
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='pcard'){MP.card=b.dataset.sid;render();window.scrollTo({top:0});return} // A16: карточка участника
+  if(a==='pback'){MP.card=null;render();return}
   if(a==='airun'&&!AI.busy){runAiCases();return}
   if(a==='aifilter'){AI.onlyNew=!AI.onlyNew;render();return}
   if(a==='aiv'){const id=b.dataset.id,v=b.dataset.v;b.disabled=true;api('PATCH','/admin/ai-cases/review/'+id,{verdict:v}).then(()=>{const x=AI.data&&AI.data.items.find(i=>i.message_id===id);if(x)x.verdict=v;loadAiRun()}).catch(e=>{b.disabled=false;toast(e.message||TA.err)})}
@@ -372,6 +374,8 @@ function liveHelp(){
     (done.length?`<button class="btn plain" data-act="lhelpall">${HELP_ALL?TH.hideAll:TH.showAll} (${done.length})</button>${HELP_ALL?done.map(card).join(''):''}`:'')}
 
 // ── Прогресс группы на настоящих данных (GET /api/curator/progress, docs/api.md п. 2) ──
+// «Застрял» в уроке: не закончен, занимался за последнюю неделю, а лишних попыток или подсказок уже 3+
+const stuckIn=(x,hoursAgo)=>!!x&&!x.completed_at&&hoursAgo(x.last_activity)!==null&&hoursAgo(x.last_activity)<24*7&&((x.attempts||0)-(x.completed_steps||0)>=3||(x.hints_used||0)>=3);
 const TP={ru:{started:'начали уроки',lessonsDone:'уроков пройдено',stuck:'застряли',students:'студентов',
   stuckTitle:'Кто застрял',stuckSub:'Урок не закончен, а попыток или подсказок уже много. Стоит написать или подойти на паре.',noStuck:'Никто не застрял — все движутся.',
   stuckWhy:(l,a,h)=>`«${l}» — ${a} ${plural(a,['попытка','попытки','попыток'])}, ${h} ${plural(h,['подсказка','подсказки','подсказок'])}`,
@@ -410,10 +414,11 @@ function liveProgress(){
     const done=ls.filter(([,x])=>x.completed_at).length,steps=ls.reduce((a,[,x])=>a+(x.completed_steps||0),0),hints=ls.reduce((a,[,x])=>a+(x.hints_used||0),0);
     const ind=ls.filter(([,x])=>x.independent&&x.independent.solved),first=ind.filter(([,x])=>x.independent.first_try).length;
     const last=ls.map(([,x])=>x.last_activity).filter(Boolean).sort().pop()||null;
-    const stuck=ls.filter(([,x])=>!x.completed_at&&hoursAgo(x.last_activity)!==null&&hoursAgo(x.last_activity)<24*7&&((x.attempts||0)-(x.completed_steps||0)>=3||(x.hints_used||0)>=3))
+    const stuck=ls.filter(([,x])=>stuckIn(x,hoursAgo))
       .map(([id,x])=>TP.stuckWhy(title(id),x.attempts||0,x.hints_used||0));
     return {s,started:ls.length>0,done,steps,hints,ind:ind.length,first,last,stuck}});
   const stuck=rows.filter(r=>r.stuck.length);
+  if(window.Ed&&window.Ed.expert)return head+mapProgress(L,rows,hoursAgo); // A16: у автора курса — прогресс по карте урока
   const tiles=`<div class="tiles"><div class="tile"><b>${n}</b><span>${TP.students}</span></div><div class="tile"><b>${rows.filter(r=>r.started).length}</b><span>${TP.started}</span></div><div class="tile"><b>${rows.reduce((a,r)=>a+r.done,0)}</b><span>${TP.lessonsDone}</span></div><div class="tile ${stuck.length?'alert':''}"><b>${stuck.length}</b><span>${TP.stuck}</span></div></div>`;
   const stuckCard=`<div class="card"><b>${TP.stuckTitle}</b><div class="muted">${TP.stuckSub}</div>${stuck.length?stuck.map(r=>`<div class="topic"><span class="num">!</span><div class="grow"><b>${esc(r.s.full_name||'—')}</b>${r.stuck.map(w=>`<div class="muted">${esc(w)}</div>`).join('')}</div></div>`).join(''):`<div class="muted" style="margin-top:10px">${TP.noStuck}</div>`}</div>`;
   const lessonsCard=`<div class="card"><b>${TP.lessonsTitle}</b>${L.map(l=>{const xs=St.map(s=>(s.lessons||{})[l.id]).filter(Boolean),c=xs.filter(x=>x.completed_at).length,
@@ -423,6 +428,79 @@ function liveProgress(){
     ${rows.slice().sort((a,b)=>(b.stuck.length?1:0)-(a.stuck.length?1:0)||b.steps-a.steps).map(r=>`<tr class="${r.stuck.length?'stuck':''}"><td>${esc(r.s.full_name||'—')}${r.s.can_save_progress?'':`<div class="muted">${TP.demoTag}</div>`}</td><td>${r.done}/${L.length}</td><td>${r.steps}</td><td>${r.hints}</td><td>${r.ind?`${r.first}/${r.ind}`:'—'}</td><td class="muted">${r.last?T.ago(hoursAgo(r.last)):r.s.can_save_progress?TP.never:'—'}</td></tr>`).join('')}
     </tbody></table></div><p class="muted" style="margin-top:10px">${TP.how}</p></div>`;
   return head+tiles+stuckCard+lessonsCard+table}
+
+// ── A16: кабинет автора курса — прогресс участников по карте урока (без рейтинга), карточка участника, «Материалы урока» ──
+// Уровни урока и звёзды по шагам считает сервер (GET /api/curator/progress: lessons[].levels, students[].lessons[id].stars/medal).
+const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейчас на нём',legendAhead:'впереди',
+  hint:'Нажмите на участника, чтобы открыть его путь по уроку.',noRank:'Каждый участник видит только свой путь, рейтинга между участниками нет.',
+  started:'начали урок',medals:'с медалью',support:'нужна поддержка',notStarted:'не начинали',
+  levelOf:(a,b)=>`уровень ${a} из ${b}`,allLevels:'все уровни пройдены',medal:{gold:'🥇 золото',silver:'🥈 серебро',bronze:'🥉 бронза'},
+  whereTitle:'Где сейчас участники',whereLine:(n,t)=>`${n} ${plural(n,['участник','участника','участников'])}: ${t}`,whereNone:'Пока никто не в пути: урок ещё не начинали или уже прошли.',
+  luk:n=>`Лук: ${n} ${plural(n,['вопрос','вопроса','вопросов'])}`,
+  matsTitle:'Материалы урока',matsSub:'Из чего состоит урок, по уровням.',
+  kinds:{video:'Видео',luk:'Вопросы по видео',independent:'Самостоятельная задача',task:'Задание'},
+  back:'‹ К прогрессу',card:'Карточка участника',last:'Последнее занятие',never:'ещё не занимался(ась)',path:'Путь по уроку',now:'сейчас',
+  why:'Почему «нужна поддержка»',whyLine:(a,h)=>`Урок не закончен: ${a} ${plural(a,['попытка','попытки','попыток'])}, ${h} ${plural(h,['подсказка','подсказки','подсказок'])}. Стоит написать участнику.`,other:'Другие уроки',noAnswers:'Ответы участника здесь не показываем, только путь по уроку и звёзды.',
+  starsAria:n=>`Звёзд: ${n} из 3`},
+ kk:{lesson:'Сабақ',legendDone:'өтілді',legendCur:'қазір осында',legendAhead:'алда',
+  hint:'Қатысушының сабақтағы жолын ашу үшін оны басыңыз.',noRank:'Әр қатысушы тек өз жолын көреді, қатысушылар арасында рейтинг жоқ.',
+  started:'сабақты бастады',medals:'медальмен',support:'қолдау керек',notStarted:'бастамаған',
+  levelOf:(a,b)=>`деңгей ${a}/${b}`,allLevels:'барлық деңгей өтілді',medal:{gold:'🥇 алтын',silver:'🥈 күміс',bronze:'🥉 қола'},
+  whereTitle:'Қатысушылар қазір қайда',whereLine:(n,t)=>`${n} қатысушы: ${t}`,whereNone:'Әзірге ешкім жолда емес: сабақ басталмаған немесе өтілген.',
+  luk:n=>`Садақ: ${n} сұрақ`,
+  matsTitle:'Сабақ материалдары',matsSub:'Сабақ деңгейлер бойынша неден тұрады.',
+  kinds:{video:'Бейне',luk:'Бейне бойынша сұрақтар',independent:'Өз бетінше есеп',task:'Тапсырма'},
+  back:'‹ Прогреске',card:'Қатысушы картасы',last:'Соңғы сабақ',never:'әлі оқымаған',path:'Сабақтағы жол',now:'қазір',
+  why:'Неге «қолдау керек»',whyLine:(a,h)=>`Сабақ аяқталмаған: ${a} әрекет, ${h} кеңес. Қатысушыға жазған жөн.`,other:'Басқа сабақтар',noAnswers:'Қатысушының жауаптарын мұнда көрсетпейміз, тек сабақтағы жол мен жұлдыздар.',
+  starsAria:n=>`Жұлдыз: ${n}/3`}}[lang];
+const MP={lesson:null,card:null};
+const medalTxt=md=>TM.medal[md]||'🏅'; // незнакомое значение с сервера — без «undefined» // выбранный урок карты, открытая карточка участника (id)
+const lvName=lv=>lv.kind==='luk'?TM.luk(lv.steps.length):esc(lv.title||'—');
+const lvIcon={video:'🎬',luk:'🏹',independent:'🎯',task:'✏️'};
+// Состояние участника на карте урока: пройденные уровни, текущий, звёзды уровня (у «Лука» — доля попаданий с первого выстрела)
+function mapOf(l,x){const lv=l.levels||[],st=x&&x.stars||{};
+  const done=lv.map(v=>v.steps.every(id=>(st[id]||0)>0));
+  const stars=lv.map(v=>v.kind==='luk'?Math.round(3*v.steps.filter(id=>st[id]===3).length/v.steps.length):(st[v.steps[0]]||0));
+  const ci=done.indexOf(false),started=!!x;
+  return {done,stars,cur:started&&ci>=0?ci:-1,all:lv.length>0&&ci<0,started,medal:x&&x.medal||null,n:lv.length}}
+const starsTxt=n=>`<span class="mstars" role="img" aria-label="${TM.starsAria(n)}">${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i></span>`;
+function mapStatus(m,stuck){
+  if(m.medal)return `<span class="tag t-ok">${medalTxt(m.medal)}</span>`;
+  if(stuck.length)return `<span class="tag t-draft">${TM.support}</span>`;
+  if(!m.started)return `<span class="muted">${TM.notStarted}</span>`;
+  return `<span class="tag t-none">${m.all?TM.allLevels:TM.levelOf(m.cur+1,m.n)}</span>`}
+function mapProgress(L,rows,hoursAgo){
+  const withMap=L.filter(l=>Array.isArray(l.levels)&&l.levels.length);if(!withMap.length)return `<div class="card muted">${TP.noLessons}</div>`;
+  if(!withMap.some(l=>l.id===MP.lesson))MP.lesson=(withMap.find(l=>rows.some(r=>(r.s.lessons||{})[l.id]))||withMap[0]).id;
+  const l=withMap.find(x=>x.id===MP.lesson),lv=l.levels;
+  if(MP.card){const r=rows.find(x=>x.s.id===MP.card);if(r)return mapCard(r,l,withMap,hoursAgo);MP.card=null}
+  // «нужна поддержка» — по выбранному уроку, а не по всем: иначе плитка и список расходятся
+  const M=rows.map(r=>{const x=(r.s.lessons||{})[l.id];return {r,m:mapOf(l,x),stuck:stuckIn(x,hoursAgo)?[TM.whyLine(x.attempts||0,x.hints_used||0)]:[]}});
+  const sel=withMap.length>1?`<div class="row" style="margin-bottom:10px"><div class="grow"><select class="i" id="lmap" aria-label="${TM.lesson}">${withMap.map(x=>`<option value="${esc(x.id)}" ${x.id===l.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div></div>`:`<p style="margin:0 0 10px"><b>${esc(l.title)}</b></p>`;
+  const tiles=`<div class="tiles"><div class="tile"><b>${rows.length}</b><span>${TP.students}</span></div><div class="tile"><b>${M.filter(x=>x.m.started).length}</b><span>${TM.started}</span></div><div class="tile"><b>${M.filter(x=>x.m.medal).length}</b><span>${TM.medals}</span></div><div class="tile ${M.some(x=>x.stuck.length)?'alert':''}"><b>${M.filter(x=>x.stuck.length).length}</b><span>${TM.support}</span></div></div>`;
+  // Без рейтинга: сначала те, кому нужна поддержка, дальше по имени
+  const order=M.slice().sort((a,b)=>(b.stuck.length?1:0)-(a.stuck.length?1:0)||String(a.r.s.full_name||'').localeCompare(String(b.r.s.full_name||''),lang==='kk'?'kk':'ru'));
+  const dots=m=>`<span class="mdots" aria-hidden="true">${lv.map((v,i)=>`<i class="${m.done[i]?'d':i===m.cur?'c':''}"></i>`).join('')}</span>`;
+  const list=`<div class="card"><div class="mlist">${order.map(({r,m,stuck})=>`<button type="button" class="mrow" data-act="pcard" data-sid="${esc(r.s.id)}"><span class="mname">${esc(r.s.full_name||'—')}${r.s.can_save_progress?'':`<small class="muted">${TP.demoTag}</small>`}</span>${dots(m)}<span class="mst">${mapStatus(m,stuck)}</span><span class="go" aria-hidden="true">›</span></button>`).join('')}</div>
+    <div class="muted" style="margin-top:8px">${TM.hint}</div>
+    <div class="mlegend"><span><i class="d"></i>${TM.legendDone}</span><span><i class="c"></i>${TM.legendCur}</span><span><i></i>${TM.legendAhead}</span></div>
+    <p class="muted" style="margin:8px 0 0">${TM.noRank}</p></div>`;
+  const where=lv.map((v,i)=>({v,n:M.filter(x=>x.m.cur===i).length})).filter(x=>x.n);
+  const whereCard=`<div class="card"><b>${TM.whereTitle}</b>${where.length?where.map(x=>`<div class="muted" style="margin-top:6px">${TM.whereLine(x.n,`${TM.levelOf(lv.indexOf(x.v)+1,lv.length)}, ${lvName(x.v)}`)}</div>`).join(''):`<div class="muted" style="margin-top:6px">${TM.whereNone}</div>`}</div>`;
+  const mats=`<div class="card"><b>${TM.matsTitle}</b><div class="muted">${TM.matsSub}</div><ol class="mmats">${lv.map(v=>`<li><span aria-hidden="true">${lvIcon[v.kind]||'✏️'}</span><span><b>${lvName(v)}</b><small class="muted">${TM.kinds[v.kind]||''}</small></span></li>`).join('')}</ol></div>`;
+  return sel+tiles+list+whereCard+mats}
+function mapCard(r,l,all,hoursAgo){
+  const x=(r.s.lessons||{})[l.id],lv=l.levels,m=mapOf(l,x),stuck=stuckIn(x,hoursAgo)?[TM.whyLine(x.attempts||0,x.hints_used||0)]:[];
+  const last=r.last?T.ago(hoursAgo(r.last)):TM.never;
+  const path=`<ol class="mpath">${lv.map((v,i)=>{const c=m.done[i]?'d':i===m.cur?'c':'';return `<li class="${c}"><span class="n" aria-hidden="true">${c==='d'?'✓':i+1}</span><span class="grow">${lvName(v)}${c==='c'?` <span class="tag t-none">${TM.now}</span>`:''}</span>${c==='d'?starsTxt(m.stars[i]):''}</li>`}).join('')}</ol>`;
+  const others=all.filter(x=>x.id!==l.id).map(x=>{const mm=mapOf(x,(r.s.lessons||{})[x.id]);return `<div class="row" style="margin-top:6px"><span class="grow">${esc(x.title)}</span>${mm.medal?`<span class="tag t-ok">${medalTxt(mm.medal)}</span>`:mm.started?`<span class="tag t-none">${mm.all?TM.allLevels:TM.levelOf(mm.cur+1,mm.n)}</span>`:`<span class="muted">${TM.notStarted}</span>`}</div>`}).join('');
+  return `<button type="button" class="btn plain" data-act="pback" style="padding-left:0">${TM.back}</button>
+    <div class="card"><div class="muted">${TM.card}</div><b style="font-size:18px">${esc(r.s.full_name||'—')}</b>${r.s.can_save_progress?'':` <span class="tag t-none">${TP.demoTag}</span>`}
+    <div class="muted" style="margin-top:4px">${TM.last}: ${last} · ${esc(l.title)}: ${m.medal?medalTxt(m.medal):m.started?(m.all?TM.allLevels:TM.levelOf(m.cur+1,m.n)):TM.notStarted}</div>
+    ${stuck.length?`<div class="mnote"><b>${TM.why}</b>${stuck.map(w=>`<div>${esc(w)}</div>`).join('')}</div>`:''}
+    <h3 style="margin:14px 0 6px;font-size:15px">${TM.path}</h3>${path}
+    ${others?`<h3 style="margin:14px 0 6px;font-size:15px">${TM.other}</h3>${others}`:''}
+    <p class="muted" style="margin:12px 0 0">${TM.noAnswers}</p></div>`}
 
 // ── Отчёт педагогу (GET /api/teacher/report, docs/teacher-report.md): за день / неделю, имена — только здесь ──
 const RT={ru:{tab:'Отчёт',title:'Отчёт по группе',sub:'Только факты из журнала: кто занимался, где застряли, какие термины и ошибки повторяются. Имена студентов — только здесь, в Telegram приходят одни числа.',
@@ -643,7 +721,8 @@ function showSeq(){const list=curRoster().filter(s=>s.used===null&&s.code);
 // ── Действия ────────────────────────────────────────────────
 document.getElementById('view').addEventListener('change',e=>{
   if(e.target.id==='grp'){cur=e.target.value;render()}
-  if(e.target.id==='lgrp'){LIVE.gid=e.target.value;if(LIVE.help[LIVE.gid]===undefined)loadHelp(LIVE.gid);loadLive().then(render).catch(err=>{toast(err.message);render()})}
+  if(e.target.id==='lmap'){MP.lesson=e.target.value;MP.card=null;render();return}
+  if(e.target.id==='lgrp'){LIVE.gid=e.target.value;MP.card=null;if(LIVE.help[LIVE.gid]===undefined)loadHelp(LIVE.gid);loadLive().then(render).catch(err=>{toast(err.message);render()})}
   if(e.target.id==='roster-file'&&e.target.files[0])toast(LIVE?T.listSoon:T.listUploaded(e.target.files[0].name));
   if(e.target.id==='ktp'&&e.target.files[0]){S.uploaded=e.target.files[0].name;save();render();toast(T.uploaded(S.uploaded,8))}
 });
