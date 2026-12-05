@@ -482,11 +482,15 @@ const medalTxt=md=>TM.medal[md]||'🏅'; // незнакомое значени�
 const lvName=lv=>lv.kind==='luk'?TM.luk(lv.steps.length):esc(lv.title||'—');
 const lvIcon={video:'🎬',luk:'🏹',independent:'🎯',task:'✏️'};
 // Состояние участника на карте урока: пройденные уровни, текущий, звёзды уровня (у «Лука» — доля попаданий с первого выстрела)
-function mapOf(l,x){const lv=l.levels||[],st=x&&x.stars||{};
-  const done=lv.map(v=>v.steps.every(id=>(st[id]||0)>0));
-  const stars=lv.map(v=>v.kind==='luk'?Math.round(3*v.steps.filter(id=>st[id]===3).length/v.steps.length):(st[v.steps[0]]||0));
+// Этапы карты (stage из файла урока): подряд идущие уровни с одним stage — одна остановка, как у участника; без stage этап = уровень
+function stagesOf(l){const out=[];(l.levels||[]).forEach((v,i)=>{const p=out[out.length-1];if(v.stage&&p&&p.g===v.stage)p.lv.push(i);else out.push({g:v.stage||null,lv:[i]})});return out}
+const stName=(l,g)=>g.g?esc(g.g):lvName(l.levels[g.lv[0]]);
+function mapOf(l,x){const lv=l.levels||[],st=x&&x.stars||{},ss=stagesOf(l);
+  const lvDone=lv.map(v=>v.steps.every(id=>(st[id]||0)>0));
+  const lvStars=lv.map(v=>v.kind==='luk'?Math.round(3*v.steps.filter(id=>st[id]===3).length/v.steps.length):(st[v.steps[0]]||0));
+  const done=ss.map(g=>g.lv.every(i=>lvDone[i])),stars=ss.map(g=>Math.min(...g.lv.map(i=>lvStars[i]))); // звёзды этапа — по самому слабому уровню, как у участника
   const ci=done.indexOf(false),started=!!x;
-  return {done,stars,cur:started&&ci>=0?ci:-1,all:lv.length>0&&ci<0,started,medal:x&&x.medal||null,n:lv.length}}
+  return {ss,done,stars,cur:started&&ci>=0?ci:-1,all:ss.length>0&&ci<0,started,medal:x&&x.medal||null,n:ss.length}}
 const starsTxt=n=>`<span class="mstars" role="img" aria-label="${TM.starsAria(n)}">${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i></span>`;
 function mapStatus(m,stuck){
   if(m.medal)return `<span class="tag t-ok">${medalTxt(m.medal)}</span>`;
@@ -504,13 +508,13 @@ function mapProgress(L,rows,hoursAgo){
   const tiles=`<div class="tiles"><div class="tile"><b>${rows.length}</b><span>${TP.students}</span></div><div class="tile"><b>${M.filter(x=>x.m.started).length}</b><span>${TM.started}</span></div><div class="tile"><b>${M.filter(x=>x.m.medal).length}</b><span>${TM.medals}</span></div><div class="tile ${M.some(x=>x.stuck.length)?'alert':''}"><b>${M.filter(x=>x.stuck.length).length}</b><span>${TM.support}</span></div></div>`;
   // Без рейтинга: сначала те, кому нужна поддержка, дальше по имени
   const order=M.slice().sort((a,b)=>(b.stuck.length?1:0)-(a.stuck.length?1:0)||String(a.r.s.full_name||'').localeCompare(String(b.r.s.full_name||''),lang==='kk'?'kk':'ru'));
-  const dots=m=>`<span class="mdots" aria-hidden="true">${lv.map((v,i)=>`<i class="${m.done[i]?'d':i===m.cur?'c':''}"></i>`).join('')}</span>`;
+  const dots=m=>`<span class="mdots" aria-hidden="true">${m.ss.map((v,i)=>`<i class="${m.done[i]?'d':i===m.cur?'c':''}"></i>`).join('')}</span>`;
   const list=`<div class="card"><div class="mlist">${order.map(({r,m,stuck})=>`<button type="button" class="mrow" data-act="pcard" data-sid="${esc(r.s.id)}"><span class="mname">${esc(r.s.full_name||'—')}${r.s.can_save_progress?'':`<small class="muted">${TP.demoTag}</small>`}</span>${dots(m)}<span class="mst">${mapStatus(m,stuck)}</span><span class="go" aria-hidden="true">›</span></button>`).join('')}</div>
     <div class="muted" style="margin-top:8px">${TM.hint}</div>
     <div class="mlegend"><span><i class="d"></i>${TM.legendDone}</span><span><i class="c"></i>${TM.legendCur}</span><span><i></i>${TM.legendAhead}</span></div>
     <p class="muted" style="margin:8px 0 0">${TM.noRank}</p></div>`;
-  const where=lv.map((v,i)=>({v,n:M.filter(x=>x.m.cur===i).length})).filter(x=>x.n);
-  const whereCard=`<div class="card"><b>${TM.whereTitle}</b>${where.length?where.map(x=>`<div class="muted" style="margin-top:6px">${TM.whereLine(x.n,`${TM.levelOf(lv.indexOf(x.v)+1,lv.length)}, ${lvName(x.v)}`)}</div>`).join(''):`<div class="muted" style="margin-top:6px">${TM.whereNone}</div>`}</div>`;
+  const ss=stagesOf(l),where=ss.map((v,i)=>({v,i,n:M.filter(x=>x.m.cur===i).length})).filter(x=>x.n);
+  const whereCard=`<div class="card"><b>${TM.whereTitle}</b>${where.length?where.map(x=>`<div class="muted" style="margin-top:6px">${TM.whereLine(x.n,`${TM.levelOf(x.i+1,ss.length)}, ${stName(l,x.v)}`)}</div>`).join(''):`<div class="muted" style="margin-top:6px">${TM.whereNone}</div>`}</div>`;
   return sel+tiles+list+whereCard+matsCard(l)}
 // E2a: «Материалы урока» с загрузкой — видео у шагов-видео (файл через бота или ссылка), файлы для участников
 function matsCard(l){
@@ -541,7 +545,7 @@ function reloadMats(){if(LIVE&&LIVE.gid){delete LIVE.pr[LIVE.gid];render();setTi
 function mapCard(r,l,all,hoursAgo){
   const x=(r.s.lessons||{})[l.id],lv=l.levels,m=mapOf(l,x),stuck=stuckIn(x,hoursAgo)?[TM.whyLine(x.attempts||0,x.hints_used||0)]:[];
   const last=r.last?T.ago(hoursAgo(r.last)):TM.never;
-  const path=`<ol class="mpath">${lv.map((v,i)=>{const c=m.done[i]?'d':i===m.cur?'c':'';return `<li class="${c}"><span class="n" aria-hidden="true">${c==='d'?'✓':i+1}</span><span class="grow">${lvName(v)}${c==='c'?` <span class="tag t-none">${TM.now}</span>`:''}</span>${c==='d'?starsTxt(m.stars[i]):''}</li>`}).join('')}</ol>`;
+  const path=`<ol class="mpath">${m.ss.map((v,i)=>{const c=m.done[i]?'d':i===m.cur?'c':'';return `<li class="${c}"><span class="n" aria-hidden="true">${c==='d'?'✓':i+1}</span><span class="grow">${stName(l,v)}${c==='c'?` <span class="tag t-none">${TM.now}</span>`:''}</span>${c==='d'?starsTxt(m.stars[i]):''}</li>`}).join('')}</ol>`;
   const others=all.filter(x=>x.id!==l.id).map(x=>{const mm=mapOf(x,(r.s.lessons||{})[x.id]);return `<div class="row" style="margin-top:6px"><span class="grow">${esc(x.title)}</span>${mm.medal?`<span class="tag t-ok">${medalTxt(mm.medal)}</span>`:mm.started?`<span class="tag t-none">${mm.all?TM.allLevels:TM.levelOf(mm.cur+1,mm.n)}</span>`:`<span class="muted">${TM.notStarted}</span>`}</div>`}).join('');
   return `<button type="button" class="btn plain" data-act="pback" style="padding-left:0">${TM.back}</button>
     <div class="card"><div class="muted">${TM.card}</div><b style="font-size:18px">${esc(r.s.full_name||'—')}</b>${r.s.can_save_progress?'':` <span class="tag t-none">${TP.demoTag}</span>`}
