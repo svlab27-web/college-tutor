@@ -370,6 +370,18 @@ export interface LessonProgress {
   independent: IndependentFacts;
   hints_used: number; // подсказок за урок: по каждому шагу — максимум открытых при ответе
   medal: Medal;
+  stars: Record<string, StepStars>; // A11 «Проходка»: звёзды по шагам урока (id шага → 0…3)
+}
+
+// ── Звёзды шага (A11 «Проходка») ─────────────────────────────
+// 3 — с первой попытки и без подсказок; 2 — с первой попытки, но с подсказкой;
+// 1 — пройден не с первой попытки; 0 — ещё не пройден.
+export type StepStars = 0 | 1 | 2 | 3;
+
+export function starsOf(f: { solved: boolean; firstCorrect: boolean | null; hints: number }): StepStars {
+  if (!f.solved) return 0;
+  if (f.firstCorrect !== true) return 1;
+  return f.hints > 0 ? 2 : 3;
 }
 
 // ── Значок урока (геймификация) ──────────────────────────────

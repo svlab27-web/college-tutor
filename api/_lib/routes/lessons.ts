@@ -24,6 +24,7 @@ import {
   hiddenFeedback,
   kzDate,
   medalOf,
+  starsOf,
   publicLesson,
   stepsOf,
   streakOf,
@@ -147,7 +148,7 @@ async function solvedSteps(sql: Sql, userId: string, lessonId: string): Promise<
 
 async function lessonProgress(sql: Sql, userId: string, lessonId: string, content: Obj): Promise<LessonProgress | null> {
   const steps = stepsOf(content);
-  const rows = await sql<{ step_id: string; solved: boolean; first_correct: boolean; hints: number }[]>`
+  const rows = await sql<{ step_id: string; solved: boolean; first_correct: boolean | null; hints: number }[]>`
     select step_id, bool_or(is_correct) as solved,
            (array_agg(is_correct order by created_at))[1] as first_correct,
            max(hints_used)::int as hints
@@ -175,6 +176,12 @@ async function lessonProgress(sql: Sql, userId: string, lessonId: string, conten
       hints: rows.reduce((n, r) => n + (r.hints || 0), 0),
       independentFirstTry: ir ? Boolean(ir.first_correct) : null,
     }),
+    stars: Object.fromEntries(
+      steps.map((s) => {
+        const r = rows.find((x) => x.step_id === s.id);
+        return [s.id, r ? starsOf({ solved: Boolean(r.solved), firstCorrect: r.first_correct, hints: r.hints || 0 }) : 0];
+      }),
+    ),
   };
 }
 
