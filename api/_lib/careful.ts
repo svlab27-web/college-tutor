@@ -8,12 +8,26 @@ import { isExpert } from './edition';
 type Sql = postgres.Sql | postgres.TransactionSql;
 const undefinedColumn = (e: unknown) => (e as { code?: string })?.code === '42703';
 
-/** Участник хотя бы в одном потоке с включённым режимом. */
-export async function carefulOn(sql: Sql, userId: string): Promise<boolean> {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Участник в потоке с включённым режимом. С уроком — только поток ЭТОГО курса (автор потока ведёт предмет урока,
+ * staff_assignments): флаг автора другого курса не включает защиту здесь (ревью Светы к #119, п. 4).
+ * Без урока — любой поток участника. Урок задан, но не uuid — false (урока не найдём всё равно).
+ */
+export async function carefulOn(sql: Sql, userId: string, lessonId?: unknown): Promise<boolean> {
+  if (lessonId !== undefined && (typeof lessonId !== 'string' || !UUID.test(lessonId))) return false;
   try {
-    const [row] = await sql<{ ok: boolean }[]>`
-      select exists (select 1 from group_members gm join groups g on g.id = gm.group_id
-                      where gm.user_id = ${userId} and gm.role = 'student' and g.careful_mode) as ok`;
+    const [row] = lessonId === undefined
+      ? await sql<{ ok: boolean }[]>`
+          select exists (select 1 from group_members gm join groups g on g.id = gm.group_id
+                          where gm.user_id = ${userId} and gm.role = 'student' and g.careful_mode) as ok`
+      : await sql<{ ok: boolean }[]>`
+          select exists (select 1 from group_members gm
+                           join groups g on g.id = gm.group_id
+                           join staff_assignments sa on sa.group_id = g.id and sa.role = 'teacher'
+                           join lessons l on l.subject_id = sa.subject_id and l.id = ${lessonId as string}
+                          where gm.user_id = ${userId} and gm.role = 'student' and g.careful_mode) as ok`;
     return Boolean(row?.ok);
   } catch (e) {
     if (undefinedColumn(e)) return false;
@@ -21,10 +35,10 @@ export async function carefulOn(sql: Sql, userId: string): Promise<boolean> {
   }
 }
 
-/** Защита от тревожного текста для этого участника: колледж — всегда, эксперт — по «Бережному режиму». */
-export async function carefulFor(sql: Sql, userId: string | null | undefined): Promise<boolean> {
+/** Защита от тревожного текста для этого участника: колледж — всегда, эксперт — по «Бережному режиму» (курса урока). */
+export async function carefulFor(sql: Sql, userId: string | null | undefined, lessonId?: unknown): Promise<boolean> {
   if (!isExpert()) return true;
-  return userId ? carefulOn(sql, userId) : false;
+  return userId ? carefulOn(sql, userId, lessonId) : false;
 }
 
 /** Режим по потокам; null — колонки ещё нет (017 не применена). */

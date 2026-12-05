@@ -41,6 +41,7 @@ import {
   type Reply,
 } from '../tutor';
 import { contentOf, langOf, requireLesson, subjectTitle, viewer, type LessonRow } from './lessons';
+import { postAsk } from './ask';
 import { say } from '../terms';
 
 type Obj = Record<string, unknown>;
@@ -73,8 +74,10 @@ export async function postTutor(req: Request): Promise<Response> {
   const v0 = await viewer(sql, req, { allowEnded: true });
   const body = await readJson(req);
   const lang: Lang = langOf(req, body);
-  // Тревожный текст: в колледже — всегда; у эксперта — только в «Бережном режиме» потока (D6, решение Светланы 04.12)
-  const careful = await carefulFor(sql, v0.user?.id);
+  // Тьютор спрашивает сам — личный вопрос шага open (A10, docs/ai-ask.md): свой порядок проверок и свой ответ
+  if (body.mode === 'ask') return postAsk(sql, v0, body, lang);
+  // Тревожный текст: в колледже — всегда; у эксперта — только в «Бережном режиме» потока этого курса (D6, решение Светланы 04.12)
+  const careful = await carefulFor(sql, v0.user?.id, body.lesson_id);
   const crisisAsk = careful && body.mode === 'chat' && typeof body.question === 'string' && isDistress(body.question);
   if (v0.ended && !crisisAsk) throw new HttpError(403, 'access_ended', say('accessEnded'));
   const v = crisisAsk ? { ...v0, ended: true } : v0; // ended → requireLesson по всем потокам (studentSubjects withEnded)
@@ -105,6 +108,11 @@ export async function postTutor(req: Request): Promise<Response> {
   if (step.independent && mode !== 'term' && !distress) {
     throw new HttpError(403, 'independent_step', 'В самостоятельной задаче тьютор не подсказывает — реши её самостоятельно.');
   }
+  // Личный вопрос (open): Тьютор ведёт его сам (mode ask); «объясни мой ответ», подсказка и чат здесь не к месту —
+  // верного ответа нет. Термин — можно; тревожный текст в чате — как везде (ревью Светы к #119)
+  if (step.answer_type === 'open' && mode !== 'term' && !distress) {
+    throw new HttpError(400, 'open_step', 'В личном вопросе Тьютор спрашивает сам. Напишите ответ своими словами.');
+  }
   const hintsUsed = Number.isInteger(body.hints_used) ? Math.max(0, Math.min(3, body.hints_used as number)) : 0;
 
   // Повтор того же нажатия — прежний ответ, без второго вызова ИИ
@@ -112,6 +120,8 @@ export async function postTutor(req: Request): Promise<Response> {
     select answer, status, reply_kind, lesson_id, step_id from ai_messages where user_id = ${userId} and request_id = ${requestId}`;
   if (prev) {
     if (prev.lesson_id !== row.id || prev.step_id !== step.id) throw new HttpError(409, 'request_reused', 'Обнови приложение и попробуй ещё раз.');
+    // Тот же request_id ещё в работе у личного вопроса (бронь routes/ask.ts) — ответа пока нет
+    if (prev.status === 'pending') throw new HttpError(409, 'in_progress', 'Ответ ещё готовится. Подождите немного и попробуйте снова.');
     if (prev.status === 'refused' && prev.reply_kind === 'crisis') return json(200, { reply: prev.answer ?? '', kind: 'crisis', source: 'crisis', repeated: true });
     const source: Source = prev.status === 'ok' ? 'ai' : prev.status === 'blocked' ? 'blocked' : 'fallback';
     // answer — то, что студент уже видел; у 'limit' его нет — подсказка урока, как в первый раз
@@ -229,7 +239,7 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   const [{ n: shownFallbacks }] = await sql<{ n: number }[]>`
     select count(*)::int as n from ai_messages
      where user_id = ${userId} and lesson_id = ${row.id} and step_id = ${step.id}
-       and status in ('fallback', 'limit', 'error') and mode <> 'term' and run_id is null and created_at >= ${since0}`;
+       and status in ('fallback', 'limit', 'error') and mode not in ('term', 'ask') and run_id is null and created_at >= ${since0}`;
   const nextHint = () => fallbackReply(step, hintsUsed + shownFallbacks, language);
 
   // Лимиты (#58) — после согласий, до фильтра: заблокированные вопросы тоже считаются (ревью #71, п. 3).
@@ -261,7 +271,7 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   const history = runId ? [] : await sql<{ question: string; answer: string }[]>`
     select question, answer from ai_messages
      where user_id = ${userId} and lesson_id = ${row.id} and step_id = ${step.id}
-       and status = 'ok' and answer is not null and run_id is null and created_at >= ${since}
+       and status = 'ok' and answer is not null and mode <> 'ask' and run_id is null and created_at >= ${since}
      order by created_at`;
   if (history.length >= EXCHANGES_MAX) {
     const reply = enoughText(language);
@@ -351,11 +361,13 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   return json(200, { reply, kind: status === 'ok' || crisis ? kind : 'explain', source, hidden, ...(status === 'ok' ? {} : { fallback: true }), exchanges_left: Math.max(0, EXCHANGES_MAX - history.length - (status === 'ok' ? 1 : 0)), ...(hidden ? { hidden_note: piiHiddenMessage(language) } : {}) });
 }
 
-interface LogRow {
+export interface LogRow {
   userId: string;
   lessonId: string;
   stepId: string;
-  mode: Mode;
+  mode: Mode | 'ask';
+  /** своя версия правил (mode ask — ASK_PROMPT_VERSION); по умолчанию — версия тьютора */
+  promptVersion?: string;
   requestId: string;
   language: Lang;
   materialRef: string;
@@ -372,7 +384,7 @@ interface LogRow {
  * Что сохранить педагогу, если ответ ИИ не разобрался. Пустой ответ (живая проверка 01.12: только пробелы,
  * а токены потрачены) — пометка с причиной завершения и длиной скрытых рассуждений, чтобы понять, куда ушёл ответ.
  */
-function rawForTeacher(ai: AiResult | undefined): string | null {
+export function rawForTeacher(ai: AiResult | undefined): string | null {
   if (!ai) return null;
   if (ai.text.trim()) return ai.text;
   return `[пустой ответ] finish=${ai.finishReason ?? '?'} reasoning=${ai.reasoningLength} симв. tokens=${ai.outputTokens ?? '?'}`;
@@ -384,7 +396,7 @@ async function stepSolved(sql: postgres.Sql, userId: string, lessonId: string, s
   return Boolean(r?.ok);
 }
 
-async function logMessage(sql: postgres.Sql, r: LogRow): Promise<string> {
+export async function logMessage(sql: postgres.Sql, r: LogRow): Promise<string> {
   const [{ id }] = await sql<{ id: string }[]>`
     insert into ai_messages (user_id, lesson_id, step_id, mode, question, answer, ai_raw, reply_kind, material_ref, status,
                              provider, model, input_tokens, output_tokens, cost_usd, latency_ms,
@@ -392,7 +404,7 @@ async function logMessage(sql: postgres.Sql, r: LogRow): Promise<string> {
     values (${r.userId}, ${r.lessonId}, ${r.stepId}, ${r.mode}, ${r.question}, ${r.answer}, ${r.aiRaw ?? null}, ${r.replyKind ?? null},
             ${r.materialRef}, ${r.status},
             ${r.ai?.provider ?? null}, ${r.ai?.model ?? null}, ${r.ai?.inputTokens ?? null}, ${r.ai?.outputTokens ?? null},
-            ${r.ai?.costUsd ?? null}, ${r.ai?.latencyMs ?? null}, ${r.language}, ${r.requestId}, ${promptVersion()}, ${r.runId ?? null})
+            ${r.ai?.costUsd ?? null}, ${r.ai?.latencyMs ?? null}, ${r.language}, ${r.requestId}, ${r.promptVersion ?? promptVersion()}, ${r.runId ?? null})
     returning id`;
   return id;
 }
@@ -409,7 +421,7 @@ export async function maybeStuck(sql: postgres.Sql, userId: string, lessonId: st
          select is_correct from attempts where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${stepId}
           order by created_at desc limit 3) t where t.is_correct = false) as wrong_tail,
       (select count(*)::int from ai_messages where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${stepId}
-          and status in ('ok','fallback') and run_id is null and created_at >= ${since}) as talks,
+          and status in ('ok','fallback') and mode <> 'ask' and run_id is null and created_at >= ${since}) as talks,
       exists (select 1 from learning_events where user_id = ${userId} and lesson_id = ${lessonId} and step_id = ${stepId}
           and kind = 'step_stuck' and created_at >= ${since}) as already`;
   if (s.solved || s.already || (s.wrong_tail < 3 && s.talks < 4)) return false;

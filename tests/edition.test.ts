@@ -76,12 +76,12 @@ test('expert: название школы и «автор курса» — бо�
     assert.match(r, /^Ты — тьютор участника онлайн-курса «Английский для путешествий»\./);
     assert.match(r, /через пример из повседневной жизни,/);
     assert.ok(!/колледж/i.test(r));
-    assert.equal(crisisText('ru', '150'), 'Если вам сейчас тяжело — не нужно оставаться с этим в одиночку. Напишите близкому человеку или автору курса. Телефон обратной связи: 150.');
+    assert.equal(crisisText('ru', '150'), 'Если вам сейчас тяжело, не нужно оставаться с этим в одиночку. Напишите близкому человеку или автору курса. Телефон обратной связи: 150.');
     assert.match(crisisText('kk', undefined), /курс авторына жазыңыз\.$/);
     assert.match(r, /на «вы» \(по-казахски — на «сіз»\)/);
     assert.ok(!/на «ты»|«сен»|объясни своими/.test(r), 'эксперт — на «вы»');
-    assert.equal(fallbackReply({ id: 's', title: 't', prompt: 'p', answer_type: 'choice', hints: [] } as never, 0, 'ru'), 'Перечитайте условие и попробуйте ответить — потом разберём вместе.');
-    assert.equal(enoughText('ru'), 'Давайте попробуем ответить — потом разберём.');
+    assert.equal(fallbackReply({ id: 's', title: 't', prompt: 'p', answer_type: 'choice', hints: [] } as never, 0, 'ru'), 'Перечитайте условие и попробуйте ответить, потом разберём вместе.');
+    assert.equal(enoughText('ru'), 'Давайте попробуем ответить, потом разберём.');
     assert.equal(say('tutorOff'), 'Тьютор пока не включён для вашего потока. Пользуйтесь подсказками урока.');
     assert.equal(promptVersion(), `${PROMPT_VERSION}-expert3`);
     assert.match(piiBlockMessage('ru'), /^Уберите из вопроса .* Пишите только вопрос по уроку\.$/);
