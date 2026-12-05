@@ -249,6 +249,51 @@ test('сотрудник по ссылке курса в ученики не п�
   assert.equal(n, 0);
 });
 
+test('автор открыл ссылку своего курса: анкета участника, потом уроки; место не занимает, кабинет остаётся', opts, async () => {
+  const sql = db();
+  const [{ id: gid }] = await sql<{ id: string }[]>`insert into groups (title) values ('Поток автора тест') returning id`;
+  const tg = ++nextTg;
+  const [{ id: uid }] = await sql<{ id: string }[]>`
+    insert into users (telegram_user_id, full_name, full_name_source, role, bot_write_at)
+    values (${tg}, 'Автор Своего', 'roster', 'teacher', now()) returning id`;
+  await sql`insert into staff_assignments (user_id, group_id, role) values (${uid}, ${gid}, 'curator')`;
+  const made = await call('POST', '/api/curator/course-link', tg, { body: { group_id: gid } });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  const token = made.body.link.token;
+
+  // Нет года и согласия — та же анкета, что у участника; в базу ничего не пишем
+  const me = await call('GET', '/api/me', tg, { startParam: token });
+  assert.equal(me.body.join.status, 'course');
+  assert.equal(me.body.join.group.title, 'Поток автора тест');
+  assert.ok(me.body.staff, 'кабинет у автора остаётся');
+  const [{ n: none }] = await sql<{ n: number }[]>`select count(*)::int as n from group_members where user_id = ${uid}`;
+  assert.equal(none, 0);
+
+  // Анкета: год и согласие — автору, ФИО из кабинета не меняем, в поток участником, предел входов не тратим
+  const r = await call('POST', '/api/join', tg, { startParam: token, body: form({ full_name: 'Другое Имя' }) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.join.status, 'joined');
+  assert.equal(r.body.user.full_name, 'Автор Своего');
+  assert.equal(r.body.user.role, 'teacher');
+  assert.equal(r.body.can_save_progress, true);
+  const [m] = await sql<{ role: string; access_until: Date | null; joins: number }[]>`
+    select m.role, m.access_until, c.joins from group_members m join course_links c on c.token = m.course_link
+     where m.user_id = ${uid} and m.group_id = ${gid}`;
+  assert.deepEqual([m.role, m.access_until, m.joins], ['student', null, 0]);
+
+  // Повторно по ссылке — «уже ваш», без анкеты; без ссылки — по-прежнему сотрудник с кабинетом
+  const again = await call('GET', '/api/me', tg, { startParam: token });
+  assert.equal(again.body.join.status, 'already_yours');
+  const plain = await call('GET', '/api/me', tg);
+  assert.ok(plain.body.staff);
+  assert.equal(plain.body.join, null);
+
+  // Чужой автор анкетой в этот поток не войдёт
+  const stranger = await call('POST', '/api/join', strangerTg, { startParam: token, body: form() });
+  assert.equal(stranger.status, 409);
+  assert.equal(stranger.body.error, 'already_registered');
+});
+
 test('предел входов: лишний — «full»; одновременно последний вход получает один', opts, async () => {
   const token = await newLink(streamId, { max_joins: 1 });
   const [a, b] = await Promise.all([register(token, { full_name: 'Ахметов Ерлан' }), register(token, { full_name: 'Жумабаева Асель' })]);

@@ -94,13 +94,47 @@ async function addMember(tx: postgres.TransactionSql, link: CourseLinkRow, userI
   return true;
 }
 
+/** Автор (куратор) этого потока — сотрудник может пройти свой курс участником (решение Эльвиры 05.12). */
+async function isAuthorOf(sql: Sql, groupId: string, userId: string): Promise<boolean> {
+  const [row] = await sql`
+    select 1 from staff_assignments where group_id = ${groupId} and user_id = ${userId} and role = 'curator'`;
+  return !!row;
+}
+
+/** Автор вступает в свой поток участником: место в пределе входов не занимает, «доступ до» — без срока. */
+async function addAuthor(tx: postgres.TransactionSql, link: CourseLinkRow, userId: string): Promise<void> {
+  await tx`
+    insert into group_members (group_id, user_id, role, course_link)
+    values (${link.group_id}, ${userId}, 'student', ${link.token})
+    on conflict (group_id, user_id) do nothing`;
+}
+
+/**
+ * Автор открыл ссылку своего курса: смотрит курс глазами участника, кабинет остаётся (меню бота без ссылки).
+ * Нет года рождения или согласия — та же анкета, что у участника (course); всё есть — сразу в поток.
+ * Сотрудник чужого потока — как раньше, already_registered.
+ */
+async function joinAsAuthor(sql: postgres.Sql, user: { id: string }, token: string, ready: boolean): Promise<JoinResult> {
+  return sql.begin(async (tx) => {
+    const link = await findLink(tx, token, true);
+    if (!link || link.revoked || !(await isAuthorOf(tx, link.group_id, user.id))) return { status: 'already_registered' };
+    const group = { id: link.group_id, title: link.group_title };
+    const [mine] = await tx`select 1 from group_members where group_id = ${link.group_id} and user_id = ${user.id}`;
+    if (!ready) return { status: 'course', group };
+    if (mine) return { status: 'already_yours', group };
+    await addAuthor(tx, link, user.id);
+    return { status: 'joined', group };
+  });
+}
+
 /**
  * Участник уже в базе (вошёл раньше по этой или другой ссылке курса) открыл ссылку курса — добавляем в поток
- * без анкеты: ФИО, год и согласие уже есть. Сотрудника ссылкой курса в участники не записываем.
+ * без анкеты: ФИО, год и согласие уже есть. Сотрудника — только автора этого потока (joinAsAuthor).
+ * ready — у пользователя есть год рождения и действующее согласие (для автора: иначе сначала анкета).
  */
-export async function joinCourseAsUser(sql: postgres.Sql, user: { id: string; role: string }, token: string): Promise<JoinResult> {
+export async function joinCourseAsUser(sql: postgres.Sql, user: { id: string; role: string }, token: string, ready = true): Promise<JoinResult> {
   if (!isExpert()) return { status: 'invalid' };
-  if (user.role !== 'student') return { status: 'already_registered' };
+  if (user.role !== 'student') return joinAsAuthor(sql, user, token, ready);
   return sql.begin(async (tx) => {
     const link = await findLink(tx, token, true);
     const group = link ? { id: link.group_id, title: link.group_title } : undefined;
@@ -138,8 +172,19 @@ export async function registerByCourse(
       const link = await findLink(tx, token, true);
       const no = closed(link);
       if (no) return { userId: null, join: no };
-      const [taken] = await tx`select 1 from users where telegram_user_id = ${r.telegramUserId}`;
-      if (taken) return { userId: null, join: { status: 'already_registered' } };
+      const [taken] = await tx<{ id: string; role: string }[]>`select id, role from users where telegram_user_id = ${r.telegramUserId}`;
+      if (taken) {
+        // Автор этого потока прислал анкету участника: год рождения и согласие — ему, ФИО из кабинета не меняем
+        if (taken.role === 'student' || !(await isAuthorOf(tx, link!.group_id, taken.id))) {
+          return { userId: null, join: { status: 'already_registered' } };
+        }
+        await tx`update users set birth_year = ${r.birthYear}, birth_date = ${r.birthDate} where id = ${taken.id}`;
+        await tx`
+          insert into consents (user_id, telegram_user_id, kind, doc_version, granted_via)
+          values (${taken.id}, ${r.telegramUserId}, 'personal_data', ${r.consentVersion}, 'telegram')`;
+        await addAuthor(tx, link!, taken.id);
+        return { userId: taken.id, join: { status: 'joined', group: { id: link!.group_id, title: link!.group_title } } };
+      }
       const [{ id }] = await tx<{ id: string }[]>`
         insert into users (telegram_user_id, full_name, full_name_source, birth_year, birth_date, role, ui_language)
         values (${r.telegramUserId}, ${r.fullName}, 'self', ${r.birthYear}, ${r.birthDate}, 'student', ${r.language})
