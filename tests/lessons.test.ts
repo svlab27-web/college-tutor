@@ -80,6 +80,10 @@ test('перевод с другим верным ответом или числ
   const diff = structureDiff(structureOf(ru), structureOf(kk));
   assert.ok(diff.includes('steps[0].expected'), diff.join());
   assert.ok(diff.includes('steps[1].options'), diff.join());
+
+  // A14: «Лук» в одном языке и обычный шаг в другом — карта урока разошлась бы по языкам
+  (ru.steps as Obj[])[1].game = 'luk';
+  assert.ok(structureDiff(structureOf(ru), structureOf(kk)).includes('steps[1].game'));
 });
 
 test('файлы: перевод без основного, language не по имени, ошибка структуры — в списке ошибок', () => {

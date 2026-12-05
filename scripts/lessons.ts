@@ -330,6 +330,22 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
       });
     }
     if ('lab' in s) checkLab(s, at, errors);
+    // A14 «Лук»: вопрос по видео мишенями — только выбор ответа, 2–4 варианта (мишени на экране телефона),
+    // не самостоятельная (там без подсказок), без лаборатории и второй части
+    if ('game' in s) {
+      if (s.game !== 'luk') errors.push(`${at}.game: только "luk"`);
+      else {
+        if (type !== 'choice') errors.push(`${at}.game: «Лук» — только у шага choice`);
+        else if (nOpt > 4) errors.push(`${at}.options: в «Луке» не больше 4 мишеней`);
+        if (s.independent === true) errors.push(`${at}.game: самостоятельная задача не бывает «Луком»`);
+        if ('lab' in s || 'number_part' in s) errors.push(`${at}.game: у «Лука» нет лаборатории и второй части ответа`);
+        // экран «Лука» показывает только вопрос и мишени: код, «объясни проще», задание с кодом и таблица проверки туда не попадают
+        const extra = ['code', 'simple', 'free_input', 'checks'].filter((k) => k in s);
+        if (extra.length) errors.push(`${at}.game: на экране «Лука» нет места для ${extra.join(', ')}`);
+        // промах сразу открывает первую подсказку — без неё обещание на экране не выполнится
+        if (!Array.isArray(s.hints) || !s.hints.length) errors.push(`${at}.hints: у «Лука» нужна хотя бы одна подсказка`);
+      }
+    }
     if ('free_input' in s) {
       if (!Array.isArray(s.free_input)) errors.push(`${at}.free_input: массив`);
       else s.free_input.forEach((f, j) => {
@@ -447,6 +463,7 @@ export function structureOf(c: Obj): Json {
       id: s.id ?? null,
       answer_type: s.answer_type ?? null,
       independent: s.independent ?? false,
+      game: s.game ?? null, // A14: уровни карты не должны зависеть от языка
       expected: s.expected ?? null,
       tests: s.tests ?? null,
       checks: s.checks ?? null,
