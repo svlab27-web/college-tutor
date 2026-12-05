@@ -250,6 +250,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
   }
 
   if (Array.isArray(c.terms) && Array.isArray(c.steps)) errors.push(...termLeaks(c));
+  if ('medal' in c) errors.push(...medalErrors(c.medal));
 
   const steps = c.steps;
   if ('steps' in c && (!Array.isArray(steps) || steps.length === 0)) errors.push('steps: хотя бы один шаг');
@@ -299,6 +300,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
     errors.push(...askStepErrors(s, at, (steps as unknown[]).slice(0, i).filter(isObj))); // личный вопрос open (A10, docs/ai-ask.md); ask, intro, followup, scores — только у него
     errors.push(...personalErrors(s, at, (steps as unknown[]).slice(0, i).filter(isObj))); // A15б: темы, оценка, пьедестал
     errors.push(...stageErrors(steps as unknown[], i, at));
+    errors.push(...resultLabelErrors(s, at));
     if (type === 'video') checkVideo(s, at, errors, srcs[i] >= 0);
     else if ('video' in s) errors.push(`${at}.video: только у шага с answer_type video`);
     if (type === 'code' && 'tests' in s) checkTests(s.tests, `${at}.tests`, errors);
@@ -352,6 +354,11 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
         // промах сразу открывает первую подсказку — без неё обещание на экране не выполнится
         if (!Array.isArray(s.hints) || !s.hints.length) errors.push(`${at}.hints: у «Лука» нужна хотя бы одна подсказка`);
       }
+    }
+    // пояснение «почему ответ верный» после попадания (как в закрытой v2): выдаёт ответ, поэтому приходит только после верного
+    if ('why' in s) {
+      if (s.game !== 'luk') errors.push(`${at}.why: пояснение после попадания бывает только у выстрела «Лука» (game: "luk")`);
+      else if (!isStr(s.why) || Array.from(s.why as string).length > WHY_MAX) errors.push(`${at}.why: непустая строка до ${WHY_MAX} знаков`);
     }
     if ('free_input' in s) {
       if (!Array.isArray(s.free_input)) errors.push(`${at}.free_input: массив`);
@@ -466,6 +473,7 @@ function checkVideo(s: Obj, at: string, errors: string[], inherits = false) {
 // Этап карты (stage): подряд идущие шаги с одним stage — одна остановка на карте участника и в кабинете автора
 // (часть видео + её «Лук», вопросы задания). Название этапа — сам stage. Без stage этап = уровень, как раньше.
 export const STAGE_MAX = 60;
+export const WHY_MAX = 300; // «почему верно» у выстрела «Лука»: одна-две фразы в реплике Тьютора
 function stageErrors(steps: unknown[], i: number, at: string): string[] {
   const s = steps[i] as Obj, prev = i > 0 && isObj(steps[i - 1]) ? (steps[i - 1] as Obj) : null;
   const e: string[] = [];
@@ -481,6 +489,35 @@ function stageErrors(steps: unknown[], i: number, at: string): string[] {
   return e;
 }
 
+// Подпись ответа в «Ваш результат в тетради» на финале урока (result_label, только эксперт, только open):
+// короткая, вместо заголовка шага. Текст — переводится, как title (в «скелет» перевода не входит).
+export const RESULT_LABEL_MAX = 60;
+function resultLabelErrors(s: Obj, at: string): string[] {
+  if (!('result_label' in s)) return [];
+  if (!isExpert()) return [`${at}.result_label: подпись в «Ваш результат в тетради» — только в режиме «эксперт»`];
+  if (s.answer_type !== 'open') return [`${at}.result_label: только у шага с answer_type open (личный вопрос)`];
+  if (!isStr(s.result_label) || Array.from(s.result_label as string).length > RESULT_LABEL_MAX) return [`${at}.result_label: непустая строка до ${RESULT_LABEL_MAX} знаков`];
+  return [];
+}
+
+// Медаль урока (medal, только эксперт): одна на урок, за пройденный урок — { title: название, icon: эмодзи }.
+// Без поля участник видит общий запасной вариант («Урок пройден» 🏅). В колледже медали свои (золото, серебро, бронза).
+export const MEDAL_TITLE_MAX = 40;
+export const MEDAL_ICON_MAX = 8; // эмодзи с модификаторами — несколько знаков
+function medalErrors(m: unknown): string[] {
+  if (!isExpert()) return ['medal: медаль урока — только в режиме «эксперт» (в колледже — золото, серебро, бронза)'];
+  if (!isObj(m)) return ['medal: { "title": "Название медали", "icon": "🧭" }'];
+  const e: string[] = [];
+  const extra = Object.keys(m).filter((k) => k !== 'title' && k !== 'icon');
+  if (extra.length) e.push(`medal: лишние поля ${extra.join(', ')}`);
+  if (!isStr(m.title) || Array.from(m.title as string).length > MEDAL_TITLE_MAX) e.push(`medal.title: непустая строка до ${MEDAL_TITLE_MAX} знаков`);
+  const icon = typeof m.icon === 'string' ? m.icon.trim() : '';
+  if (!icon || Array.from(icon).length > MEDAL_ICON_MAX || /[\p{L}\p{N}<>&"']/u.test(icon)) {
+    e.push(`medal.icon: значок-эмодзи, например «🧭» (без букв и цифр, до ${MEDAL_ICON_MAX} знаков)`);
+  }
+  return e;
+}
+
 // «Скелет» урока — всё, что в переводе обязано совпадать с основным файлом (003)
 export function structureOf(c: Obj): Json {
   const steps = (Array.isArray(c.steps) ? c.steps : []) as Obj[];
@@ -489,12 +526,14 @@ export function structureOf(c: Obj): Json {
     slug: c.slug ?? null,
     // термины перевода — те же по порядку: на них по номеру ссылаются topic_terms (переводятся только тексты)
     terms: Array.isArray(c.terms) ? c.terms.length : 0,
+    medal: isObj(c.medal) ? (c.medal.icon ?? null) : null, // медаль урока та же, значок тот же; название переводится
     steps: steps.map((s, i) => ({
       id: s.id ?? null,
       stage: isStr(s.stage) ? (i > 0 && steps[i - 1].stage === s.stage ? 'join' : 'start') : null, // этапы карты — те же; название переводится
       answer_type: s.answer_type ?? null,
       independent: s.independent ?? false,
       game: s.game ?? null, // A14: уровни карты не должны зависеть от языка
+      why: isStr(s.why), // пояснение после попадания: в переводе там же, текст переводится
       personal: personalStructure(s) as Json, // A15б: число тем, критериев, вопросов и ссылки from — те же в переводе
       // задание как разговор: уточнение автора есть/нет и «Ваши баллы» (scores.from) — те же в переводе; тексты переводятся
       followup: isObj(s.followup),

@@ -411,6 +411,22 @@ test('A16: «Лук» в кабинете — один уровень, звёз�
   assert.equal(p2.body.students.find((r: any) => r.id === s.id).lessons[lukId].medal, 'bronze'); // промах в «Луке» — не золото
 });
 
+test('медаль урока (эксперт): название и значок из файла урока — участнику в уроке и в списке, автору в кабинете', opts, async () => {
+  const medal = { title: 'Медаль теста', icon: '🧭' };
+  const withId = await lesson('math', { ...math, slug: 'medal-own', title: 'Урок с медалью', medal }, true);
+  const s = await student();
+  const one = await call('GET', `/api/lessons/${withId}`, s.tg);
+  assert.deepEqual(one.body.lesson.medal, medal);
+  const all = await call('GET', '/api/lessons', s.tg);
+  assert.deepEqual(all.body.lessons.find((l: any) => l.id === withId).medal, medal);
+  assert.equal('medal' in all.body.lessons.find((l: any) => l.id === mathId), false); // без поля (колледж) — ответ прежний
+  const plain = await call('GET', `/api/lessons/${mathId}`, s.tg);
+  assert.equal('medal' in plain.body.lesson, false);
+  const p = await call('GET', `/api/curator/progress?group_id=${groupId}`, curatorTg);
+  assert.deepEqual(p.body.lessons.find((l: any) => l.id === withId).medal, medal);
+  assert.equal('medal' in p.body.lessons.find((l: any) => l.id === mathId), false);
+});
+
 test('уроки только своего предмета: в группе назначен педагог математики — студенту только математика; без педагогов — все', opts, async () => {
   const sql = db();
   const [{ id: g2 }] = await sql<{ id: string }[]>`insert into groups (title) values (${`Математики ${run}`}) returning id`;
