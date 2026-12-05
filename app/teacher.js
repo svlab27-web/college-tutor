@@ -443,10 +443,11 @@ function liveProgress(){
 
 // ── A16: кабинет автора курса — прогресс участников по карте урока (без рейтинга), карточка участника, «Материалы урока» ──
 // Уровни урока и звёзды по шагам считает сервер (GET /api/curator/progress: lessons[].levels, students[].lessons[id].stars/medal).
+// Медаль у эксперта одна на урок, за пройденный урок: название и значок — lessons[].medal из файла урока (без золота, серебра, бронзы).
 const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейчас на нём',legendAhead:'впереди',
   hint:'Нажмите на участника, чтобы открыть его путь по уроку.',noRank:'Каждый участник видит только свой путь, рейтинга между участниками нет.',
   started:'начали урок',medals:'с медалью',support:'нужна поддержка',notStarted:'не начинали',
-  levelOf:(a,b)=>`уровень ${a} из ${b}`,allLevels:'все уровни пройдены',medal:{gold:'🥇 золото',silver:'🥈 серебро',bronze:'🥉 бронза'},
+  levelOf:(a,b)=>`уровень ${a} из ${b}`,allLevels:'все уровни пройдены',medalDone:'🏅 урок пройден',
   whereTitle:'Где сейчас участники',whereLine:(n,t)=>`${n} ${plural(n,['участник','участника','участников'])}: ${t}`,whereNone:'Пока никто не в пути: урок ещё не начинали или уже прошли.',
   luk:n=>`Лук: ${n} ${plural(n,['вопрос','вопроса','вопросов'])}`,
   matsTitle:'Материалы урока',matsSub:'Из чего состоит урок, по уровням. Видео и файлы загружаете здесь: вы сами или тот, кто помогает вам с курсом.',
@@ -463,7 +464,7 @@ const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейч�
  kk:{lesson:'Сабақ',legendDone:'өтілді',legendCur:'қазір осында',legendAhead:'алда',
   hint:'Қатысушының сабақтағы жолын ашу үшін оны басыңыз.',noRank:'Әр қатысушы тек өз жолын көреді, қатысушылар арасында рейтинг жоқ.',
   started:'сабақты бастады',medals:'медальмен',support:'қолдау керек',notStarted:'бастамаған',
-  levelOf:(a,b)=>`деңгей ${a}/${b}`,allLevels:'барлық деңгей өтілді',medal:{gold:'🥇 алтын',silver:'🥈 күміс',bronze:'🥉 қола'},
+  levelOf:(a,b)=>`деңгей ${a}/${b}`,allLevels:'барлық деңгей өтілді',medalDone:'🏅 сабақ өтілді',
   whereTitle:'Қатысушылар қазір қайда',whereLine:(n,t)=>`${n} қатысушы: ${t}`,whereNone:'Әзірге ешкім жолда емес: сабақ басталмаған немесе өтілген.',
   luk:n=>`Садақ: ${n} сұрақ`,
   matsTitle:'Сабақ материалдары',matsSub:'Сабақ деңгейлер бойынша неден тұрады. Бейне мен файлдарды осында жүктейсіз: өзіңіз немесе курсқа көмектесетін адам.',
@@ -477,8 +478,8 @@ const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейч�
   back:'‹ Прогреске',card:'Қатысушы картасы',last:'Соңғы сабақ',never:'әлі оқымаған',path:'Сабақтағы жол',now:'қазір',
   why:'Неге «қолдау керек»',whyLine:(a,h)=>`Сабақ аяқталмаған: ${a} әрекет, ${h} кеңес. Қатысушыға жазған жөн.`,other:'Басқа сабақтар',noAnswers:'Қатысушының жауаптарын мұнда көрсетпейміз, тек сабақтағы жол мен жұлдыздар.',
   starsAria:n=>`Жұлдыз: ${n}/3`}}[lang];
-const MP={lesson:null,card:null,wait:null,linkFor:null,delArm:null}; // wait — ждём файл в боте {slot,lesson,until,bot}; linkFor — поле ссылки у слота
-const medalTxt=md=>TM.medal[md]||'🏅'; // незнакомое значение с сервера — без «undefined» // выбранный урок карты, открытая карточка участника (id)
+const MP={lesson:null,card:null,wait:null,linkFor:null,delArm:null}; // lesson, card — выбранный урок карты, открытая карточка участника (id); wait — ждём файл в боте {slot,lesson,until,bot}; linkFor — поле ссылки у слота
+const medalTxt=l=>{const m=l&&l.medal;return m&&m.icon&&m.title?`${esc(m.icon)} ${esc(m.title)}`:TM.medalDone}; // медаль урока l (из файла урока) или общий вариант
 const lvName=lv=>lv.kind==='luk'?TM.luk(lv.steps.length):esc(lv.title||'—');
 const lvIcon={video:'🎬',luk:'🏹',independent:'🎯',task:'✏️'};
 // Состояние участника на карте урока: пройденные уровни, текущий, звёзды уровня (у «Лука» — доля попаданий с первого выстрела)
@@ -492,8 +493,8 @@ function mapOf(l,x){const lv=l.levels||[],st=x&&x.stars||{},ss=stagesOf(l);
   const ci=done.indexOf(false),started=!!x;
   return {ss,done,stars,cur:started&&ci>=0?ci:-1,all:ss.length>0&&ci<0,started,medal:x&&x.medal||null,n:ss.length}}
 const starsTxt=n=>`<span class="mstars" role="img" aria-label="${TM.starsAria(n)}">${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i></span>`;
-function mapStatus(m,stuck){
-  if(m.medal)return `<span class="tag t-ok">${medalTxt(m.medal)}</span>`;
+function mapStatus(m,stuck,l){
+  if(m.medal)return `<span class="tag t-ok">${medalTxt(l)}</span>`;
   if(stuck.length)return `<span class="tag t-draft">${TM.support}</span>`;
   if(!m.started)return `<span class="muted">${TM.notStarted}</span>`;
   return `<span class="tag t-none">${m.all?TM.allLevels:TM.levelOf(m.cur+1,m.n)}</span>`}
@@ -509,7 +510,7 @@ function mapProgress(L,rows,hoursAgo){
   // Без рейтинга: сначала те, кому нужна поддержка, дальше по имени
   const order=M.slice().sort((a,b)=>(b.stuck.length?1:0)-(a.stuck.length?1:0)||String(a.r.s.full_name||'').localeCompare(String(b.r.s.full_name||''),lang==='kk'?'kk':'ru'));
   const dots=m=>`<span class="mdots" aria-hidden="true">${m.ss.map((v,i)=>`<i class="${m.done[i]?'d':i===m.cur?'c':''}"></i>`).join('')}</span>`;
-  const list=`<div class="card"><div class="mlist">${order.map(({r,m,stuck})=>`<button type="button" class="mrow" data-act="pcard" data-sid="${esc(r.s.id)}"><span class="mname">${esc(r.s.full_name||'—')}${r.s.can_save_progress?'':`<small class="muted">${TP.demoTag}</small>`}</span>${dots(m)}<span class="mst">${mapStatus(m,stuck)}</span><span class="go" aria-hidden="true">›</span></button>`).join('')}</div>
+  const list=`<div class="card"><div class="mlist">${order.map(({r,m,stuck})=>`<button type="button" class="mrow" data-act="pcard" data-sid="${esc(r.s.id)}"><span class="mname">${esc(r.s.full_name||'—')}${r.s.can_save_progress?'':`<small class="muted">${TP.demoTag}</small>`}</span>${dots(m)}<span class="mst">${mapStatus(m,stuck,l)}</span><span class="go" aria-hidden="true">›</span></button>`).join('')}</div>
     <div class="muted" style="margin-top:8px">${TM.hint}</div>
     <div class="mlegend"><span><i class="d"></i>${TM.legendDone}</span><span><i class="c"></i>${TM.legendCur}</span><span><i></i>${TM.legendAhead}</span></div>
     <p class="muted" style="margin:8px 0 0">${TM.noRank}</p></div>`;
@@ -546,10 +547,10 @@ function mapCard(r,l,all,hoursAgo){
   const x=(r.s.lessons||{})[l.id],lv=l.levels,m=mapOf(l,x),stuck=stuckIn(x,hoursAgo)?[TM.whyLine(x.attempts||0,x.hints_used||0)]:[];
   const last=r.last?T.ago(hoursAgo(r.last)):TM.never;
   const path=`<ol class="mpath">${m.ss.map((v,i)=>{const c=m.done[i]?'d':i===m.cur?'c':'';return `<li class="${c}"><span class="n" aria-hidden="true">${c==='d'?'✓':i+1}</span><span class="grow">${stName(l,v)}${c==='c'?` <span class="tag t-none">${TM.now}</span>`:''}</span>${c==='d'?starsTxt(m.stars[i]):''}</li>`}).join('')}</ol>`;
-  const others=all.filter(x=>x.id!==l.id).map(x=>{const mm=mapOf(x,(r.s.lessons||{})[x.id]);return `<div class="row" style="margin-top:6px"><span class="grow">${esc(x.title)}</span>${mm.medal?`<span class="tag t-ok">${medalTxt(mm.medal)}</span>`:mm.started?`<span class="tag t-none">${mm.all?TM.allLevels:TM.levelOf(mm.cur+1,mm.n)}</span>`:`<span class="muted">${TM.notStarted}</span>`}</div>`}).join('');
+  const others=all.filter(x=>x.id!==l.id).map(x=>{const mm=mapOf(x,(r.s.lessons||{})[x.id]);return `<div class="row" style="margin-top:6px"><span class="grow">${esc(x.title)}</span>${mm.medal?`<span class="tag t-ok">${medalTxt(x)}</span>`:mm.started?`<span class="tag t-none">${mm.all?TM.allLevels:TM.levelOf(mm.cur+1,mm.n)}</span>`:`<span class="muted">${TM.notStarted}</span>`}</div>`}).join('');
   return `<button type="button" class="btn plain" data-act="pback" style="padding-left:0">${TM.back}</button>
     <div class="card"><div class="muted">${TM.card}</div><b style="font-size:18px">${esc(r.s.full_name||'—')}</b>${r.s.can_save_progress?'':` <span class="tag t-none">${TP.demoTag}</span>`}
-    <div class="muted" style="margin-top:4px">${TM.last}: ${last} · ${esc(l.title)}: ${m.medal?medalTxt(m.medal):m.started?(m.all?TM.allLevels:TM.levelOf(m.cur+1,m.n)):TM.notStarted}</div>
+    <div class="muted" style="margin-top:4px">${TM.last}: ${last} · ${esc(l.title)}: ${m.medal?medalTxt(l):m.started?(m.all?TM.allLevels:TM.levelOf(m.cur+1,m.n)):TM.notStarted}</div>
     ${stuck.length?`<div class="mnote"><b>${TM.why}</b>${stuck.map(w=>`<div>${esc(w)}</div>`).join('')}</div>`:''}
     <h3 style="margin:14px 0 6px;font-size:15px">${TM.path}</h3>${path}
     ${others?`<h3 style="margin:14px 0 6px;font-size:15px">${TM.other}</h3>${others}`:''}

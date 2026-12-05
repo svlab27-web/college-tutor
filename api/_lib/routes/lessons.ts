@@ -23,6 +23,7 @@ import {
   checkAnswer,
   hiddenFeedback,
   kzDate,
+  lessonMedal,
   medalOf,
   starsOf,
   publicLesson,
@@ -220,6 +221,7 @@ export async function getLessons(req: Request): Promise<Response> {
     const sr = stepRows.filter((x) => x.lesson_id === row.id);
     const hints = sr.reduce((n, x) => n + (x.hints || 0), 0);
     const ind = sr.find((x) => x.independent);
+    const medal = lessonMedal(content); // эксперт: название и значок медали урока (главная, коллекция медалей)
     return {
       id: row.id,
       subject: row.subject_id,
@@ -233,6 +235,7 @@ export async function getLessons(req: Request): Promise<Response> {
       language,
       is_published: row.is_published,
       steps_total: stepsOf(content).length,
+      ...(medal ? { medal } : {}),
       progress: p
         ? {
             completed_steps: p.completed_steps,
