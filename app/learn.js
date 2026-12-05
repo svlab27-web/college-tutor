@@ -66,6 +66,9 @@
     lukHit:'🎯 В цель!',lukMiss:'Мимо. Прочитайте подсказку и стреляйте ещё раз.',lukMissTag:'мимо',lukHitTag:'в цель',
     lukNext:'Следующий выстрел ›',lukToSum:'Итог серии ›',lukDone:'Серия пройдена',
     lukSum:(a,b)=>`В цель с первого выстрела: ${a} из ${b}`,lukRetry:n=>`Не с первого выстрела: ${n}`,
+    // как в закрытой v2: «В яблочко! +1 ⭐» за попадание с первого выстрела; на итоге серии реплика о части видео и полоска до медали
+    lukBull:'В яблочко! +1 ⭐',lukHitLate:'Верно, не с первого выстрела.',lukPart:(a,b)=>`Часть ${a} из ${b} пройдена.`,lukOn:'Смотрим дальше, видео продолжится с этого места.',
+    lukLater:'К видео вернёмся позже, оно продолжится с этого места.',lukVidEnd:'Видео досмотрено до конца.',lukToMedal:'До медали урока',
     // E2a: видео и материалы, загруженные автором курса
     vChat:'▶ Прислать видео в чат',vChatNote:'Видео большое: бот пришлёт его в чат. Посмотрите и вернитесь сюда, чтобы отметить просмотр.',
     vPart:(a,b)=>`Видео урока, часть ${a} из ${b}`,vRange:(a,b)=>`Смотрите с ${a} до ${b}`,vPartHow:'В конце части видео остановится само, дальше вопросы.',vWatchOn:'▶ Смотреть дальше',vRewatch:'▶ Пересмотреть часть',toMap:'К карте урока',
@@ -123,6 +126,8 @@
     lukHit:'🎯 Дәл тиді!',lukMiss:'Тимеді. Кеңесті оқып, қайта атыңыз.',lukMissTag:'тимеді',lukHitTag:'дәл тиді',
     lukNext:'Келесі атыс ›',lukToSum:'Серия қорытындысы ›',lukDone:'Серия өтілді',
     lukSum:(a,b)=>`Бірінші атыстан дәл тиді: ${a}/${b}`,lukRetry:n=>`Бірінші атыстан емес: ${n}`,
+    lukBull:'Дәл ортасына! +1 ⭐',lukHitLate:'Дұрыс, бірінші атыстан емес.',lukPart:(a,b)=>`${b} бөлімнің ${a}-бөлімі өтілді.`,lukOn:'Әрі қарай көреміз, бейне осы жерден жалғасады.',
+    lukLater:'Бейнеге кейін ораламыз, ол осы жерден жалғасады.',lukVidEnd:'Бейне соңына дейін қаралды.',lukToMedal:'Сабақ медаліне дейін',
     vChat:'▶ Бейнені чатқа жіберу',vChatNote:'Бейне үлкен: бот оны чатқа жібереді. Көріп болған соң, белгі қою үшін осында оралыңыз.',
     vPart:(a,b)=>`Бейнесабақ, ${b} бөлімнің ${a}-бөлімі`,vRange:(a,b)=>`${a} бастап ${b} дейін көріңіз`,vPartHow:'Бөлім соңында бейне өзі тоқтайды, одан кейін сұрақтар.',vWatchOn:'▶ Әрі қарай көру',vRewatch:'▶ Бөлімді қайта көру',toMap:'Сабақ картасына',
     vSent:'Бейне ботпен чатта. Көріп, сабаққа оралыңыз.',vNone:'Бейне курс авторы жүктегенде осында пайда болады.',
@@ -234,31 +239,41 @@ html[data-theme=dark] .lv-win{background:radial-gradient(90% 60% at 50% 18%,#3a3
 html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#4a4430}html[data-theme=dark] .lv-tsay.miss .lv-msg.ai b{color:#e2c98a}`;
     // A14 «Лук»: тир, как в закрытой v2 (05.12): мишени в сцене покачиваются (sway), кольцо вздрагивает при попадании (hitr),
     // всплывает «+1 ⭐» (rise), на итоге серии конфетти (fall). Промах честный: стрела мимо центра, мишень бледнее.
+    // Тьютор с луком стоит в сцене (lv-archer), стрела летит от лука к мишени (lukShoot); итог серии: прыжок, ✓/💡, полоска до медали.
     st.textContent+=`.lv-dots{display:flex;gap:6px;margin:2px 0 10px}.lv-dots span{width:12px;height:12px;border-radius:50%;background:var(--line)}
 .lv-dots .hit{background:#c9a24a}.lv-dots .half{background:linear-gradient(90deg,#c9a24a 50%,var(--line) 50%)}.lv-dots .now{outline:2px solid var(--green);outline-offset:2px}
-.lv-targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin:14px 0;padding:18px 12px 30px;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#d6ddec,#f1f2f4 58%,#d7e8c8 58%,#c7ddb6)}
+.lv-targets{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin:14px 0;padding:18px 12px 30px;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#d6ddec,#f1f2f4 58%,#d7e8c8 58%,#c7ddb6)}
 .lv-target{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;text-align:center;min-width:0;animation:lvsway 4s ease-in-out infinite}
 .lv-target:nth-child(even){margin-top:26px;animation-delay:-1.3s}.lv-target:nth-child(3n){animation-delay:-2.6s}
-.lv-target:disabled{cursor:default;opacity:1}.lv-targets.done .lv-target:not(.hit){opacity:.6}
+.lv-target:disabled{cursor:default;opacity:1}.lv-targets.done .lv-target:not(.hit){opacity:.6}.lv-targets.done .lv-target{animation:none}
 .lv-target:focus-visible{outline:2px solid var(--green);outline-offset:4px;border-radius:12px}
 .lv-target .ring{position:relative;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle,#b3261e 0 18%,#fff 18% 34%,#b3261e 34% 50%,#fff 50% 66%,#b3261e 66% 82%,#fff 82%);box-shadow:0 4px 0 #0002}
 .lv-target .ring:after{position:absolute;font-size:26px;line-height:1;color:var(--ink)}
-.lv-target .t{display:block;width:100%;background:var(--white);border-radius:10px;padding:6px 8px;font-size:13px;font-weight:600;line-height:1.3;box-shadow:0 2px 0 var(--line);overflow-wrap:anywhere;white-space:pre-wrap}
+.lv-target .t{display:block;width:100%;background:var(--white);border-radius:10px;padding:6px 8px;font-size:13px;font-weight:600;line-height:1.3;box-shadow:0 2px 0 var(--line);overflow-wrap:anywhere;white-space:pre-wrap;-webkit-hyphens:auto;hyphens:auto}
 .lv-target .tag{font-size:11px;font-weight:700;color:var(--muted)}
 .lv-target.miss{opacity:.75}.lv-target.miss .t{background:#f6e3dc}.lv-target.miss .ring:after{content:'➶';right:-16px;top:-14px;color:var(--muted)}
 .lv-target.hit .t{background:var(--green);color:#fff;box-shadow:none}.lv-target.hit .tag{color:var(--green)}.lv-target.hit .ring:after{content:'➶';left:20px;top:4px}
-.lv-target.hit.fly .ring:after{animation:lvarrow .45s ease-out}.lv-target.hit.fly .ring{animation:lvhitr .5s .4s}
+.lv-target.hit.fly .ring{animation:lvhitr .5s .4s}
 .lv-plus{position:absolute;top:-4px;right:6px;z-index:2;font-weight:900;font-size:18px;color:#c9a24a;text-shadow:0 2px 0 #fff;pointer-events:none;animation:lvrise 1.8s ease-out both}
 .lv-luksum .lv-plus{top:40px;right:18%;font-size:22px;animation-iteration-count:infinite}
 @keyframes lvsway{50%{transform:translateY(-8px)}}
 @keyframes lvhitr{40%{transform:scale(1.18)}}
-@keyframes lvarrow{0%{transform:translate(-60px,-50px);opacity:0}100%{transform:translate(0,0);opacity:1}}
+.lv-archer{grid-column:1;align-self:end;width:96px;height:144px;object-fit:contain;margin:0 0 -26px -8px;pointer-events:none}
+.lv-arrow{--a:#14213d;position:absolute;left:0;top:-2px;width:54px;height:4px;border-radius:2px;background:var(--a);transform-origin:0 50%;opacity:0;pointer-events:none;z-index:3}
+.lv-arrow:after{content:'';position:absolute;right:-8px;top:-5px;border:7px solid transparent;border-left:10px solid var(--a)}
+.lv-arrow.fly{opacity:1;transition:transform .5s cubic-bezier(.2,.6,.3,1)}.lv-target .lv-plus{animation-delay:.45s}
+@keyframes lvlate{from{background:var(--white);color:var(--ink);box-shadow:0 2px 0 var(--line)}}@keyframes lvlate2{from{opacity:0}}
+@media (prefers-reduced-motion:no-preference){.lv-target.fly .ring:after{content:none}.lv-target.fly .t{animation:lvlate .5s step-end}.lv-target.fly .tag{animation:lvlate2 .5s step-end}}
 @keyframes lvrise{0%{opacity:0;transform:translateY(10px)}30%{opacity:1}100%{opacity:0;transform:translateY(-40px)}}
 .lv-luksum{text-align:center;position:relative;overflow:hidden}.lv-luksum>:not(.lv-confw):not(.lv-plus){position:relative;z-index:1}.lv-luksum .lv-medal{margin:6px auto 8px}
 .lv-confw{position:absolute;inset:0;pointer-events:none}.lv-conf{position:absolute;top:-20px;width:8px;height:12px;border-radius:2px;animation:lvfall 2.6s linear infinite}
 @keyframes lvfall{to{transform:translateY(720px) rotate(540deg)}}
-html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a302e 58%,#24382a 58%,#1f3324)}html[data-theme=dark] .lv-target.miss .t{background:#3a2a24}html[data-theme=dark] .lv-plus{text-shadow:0 2px 0 #000}
-@media (prefers-reduced-motion:reduce){.lv-target,.lv-target.hit.fly .ring,.lv-target.hit.fly .ring:after,.lv-plus{animation:none}.lv-confw{display:none}}`;
+.lv-luksum .lv-endpose{animation:lvbounce .8s ease-out}.lv-streak{display:flex;gap:6px;justify-content:center;margin:6px 0}
+.lv-streak i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;background:#c9a24a;color:#182c29}
+.lv-luksum .lv-msg.ai{max-width:none;margin-top:10px;text-align:left;white-space:normal}
+.lv-meterh{margin:12px 0 6px;font-size:12px;font-weight:600;color:var(--muted);text-align:left}.lv-meter{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.lv-meter i{display:block;height:100%;background:linear-gradient(90deg,#c9a24a,#e3c77e)}
+html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a302e 58%,#24382a 58%,#1f3324)}html[data-theme=dark] .lv-target.miss .t{background:#3a2a24}html[data-theme=dark] .lv-plus{text-shadow:0 2px 0 #000}html[data-theme=dark] .lv-arrow{--a:#e3c77e}html[data-theme=dark] .lv-target.hit .tag{color:#8fc97f}
+@media (prefers-reduced-motion:reduce){.lv-target,.lv-target.hit.fly .ring,.lv-plus,.lv-luksum .lv-endpose{animation:none}.lv-confw,.lv-arrow{display:none}}`;
     document.head.appendChild(st);
     root=document.createElement('div');root.className='lv';document.body.insertBefore(root,document.body.firstChild);
     root.addEventListener('click',onClick);root.addEventListener('input',onInput);
@@ -403,27 +418,42 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // A14 «Лук»: выстрел = шаг-выбор; верный ответ знает только сервер (/api/answer). Промах честный: мишень «мимо»,
   // подсказка до следующего выстрела. A12: Тьютор с луком целится, радуется попаданию, при промахе даёт подсказку.
   const confetti=()=>`<div class="lv-confw" aria-hidden="true">${Array.from({length:18},(_,i)=>`<i class="lv-conf" style="left:${i*23%100}%;background:${['#c9a24a','#14213d','#b3261e','#8fc97f'][i%4]};animation-delay:${i%6*.4}s"></i>`).join('')}</div>`; // как в закрытой v2
+  // Стрела летит от лука Тьютора к мишени, как в закрытой v2: попадание в центр кольца, промах мимо мишени. Итог выстрела уже
+  // от сервера (экран нарисован с ним), стрела только показывает выстрел; без движения по настройке системы полёта нет.
+  function lukShoot(){const sc=root.querySelector('.lv-targets'),t=sc&&sc.querySelector('.lv-target.fly'),a=sc&&sc.querySelector('.lv-arrow'),b=sc&&sc.querySelector('.lv-archer');
+    if(!t||!a||!b||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const r=sc.getBoundingClientRect(),q=b.getBoundingClientRect(),g=t.querySelector('.ring').getBoundingClientRect(),x0=q.left-r.left+q.width*.82,y0=q.top-r.top+q.height*.45;
+    let x=g.left-r.left+g.width/2,y=g.top-r.top+g.height/2;
+    if(t.classList.contains('miss')){const d=g.width*.95;x=x+d<r.width-12?x+d:x-d;y-=g.height*.6}
+    const an=Math.atan2(y-y0,x-x0),at=(px,py)=>`translate(${px}px,${py}px) rotate(${an}rad)`;
+    a.style.transform=at(x0,y0);void a.offsetWidth;a.classList.add('fly');a.style.transform=at(x-54*Math.cos(an),y-54*Math.sin(an))}
   function showLuk(toTop){
     const L=S.lesson,ls=levels(),lv=ls[lvOf(ls,S.idx)],shots=lvSteps(lv),n=shots.length,k=lv.idx.indexOf(S.idx),s=L.steps[S.idx];
     S.view='luk';
     const top=`<div class="lv-head"><button type="button" class="btn plain" data-act="map" style="padding-left:0">${T.mapBack}</button><div class="eyebrow">${esc(L.skill)}</div><h1>${esc(L.title)}</h1></div>`;
     const lvNo=lvNoOf(ls,ls.indexOf(lv));
-    let body;
+    let body,shoot=false;
     if(S.lukSum){
-      const hits=lukHits(lv),k3=lvStars(lv);
-      body=`<section class="card lv-luksum">${confetti()}${k3?`<span class="lv-plus" aria-hidden="true">+${k3} ⭐</span>`:''}<div class="step-header"><span>${lvNo}</span></div><img class="lv-endpose" src="${TI(hits===n?'jump':'happy')}" alt="" aria-hidden="true"><h2>${T.lukDone}</h2>${starsHtml(k3)}<p>${T.lukSum(hits,n)}</p>${hits<n?`<p class="small">${T.lukRetry(n-hits)}</p>`:''}<div class="actions" style="justify-content:center">${(()=>{const nx=ls[ls.indexOf(lv)+1];return isPartLv(nx)&&(lvPassed(nx)||ls.indexOf(nx)===curLv(ls))?`<button type="button" class="btn primary" data-act="lwatch">${T.vWatchOn}</button><button type="button" class="btn plain" data-act="lend" data-map="1">${T.toMap}</button>`:`<button type="button" class="btn primary" data-act="lend">${T.next}</button>`})()}</div></section>`;
+      const hits=lukHits(lv),k3=lvStars(lv),li=ls.indexOf(lv),ss=stations(ls);
+      // как в закрытой v2: Тьютор в прыжке, ✓ попадание с первого выстрела, 💡 с подсказкой; реплика о части видео (номер части из урока:
+      // по порядку частей video.part); полоска «До медали урока» = доля пройденных этапов урока
+      const ps=L.steps.filter(x=>x.answer_type==='video'&&partOf(x.video)),pk=isPartLv(ls[li-1])?ps.indexOf(L.steps[ls[li-1].idx[0]])+1:0;
+      const say=pk?`<div class="lv-msg ai"><b>${T.tutor}</b>${T.lukPart(pk,ps.length)} ${pk===ps.length?T.lukVidEnd:isPartLv(ls[li+1])?T.lukOn:T.lukLater}</div>`:'';
+      const pct=Math.round(100*ss.filter(st=>st.lv.every(j=>lvPassed(ls[j]))).length/ss.length);
+      const meter=`<div class="lv-meterh">${T.lukToMedal}</div><div class="lv-meter" role="progressbar" aria-label="${T.lukToMedal}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`;
+      body=`<section class="card lv-luksum">${confetti()}${k3?`<span class="lv-plus" aria-hidden="true">+${k3} ⭐</span>`:''}<div class="step-header"><span>${lvNo}</span></div><img class="lv-endpose" src="${TI('jump')}" alt="" aria-hidden="true"><h2>${T.lukDone}</h2>${starsHtml(k3)}<div class="lv-streak" aria-hidden="true">${shots.map(x=>`<i>${starsFor(x)===3?'✓':'💡'}</i>`).join('')}</div><p>${T.lukSum(hits,n)}</p>${hits<n?`<p class="small">${T.lukRetry(n-hits)}</p>`:''}${say}${meter}<div class="actions" style="justify-content:center">${(()=>{const nx=ls[ls.indexOf(lv)+1];return isPartLv(nx)&&(lvPassed(nx)||ls.indexOf(nx)===curLv(ls))?`<button type="button" class="btn primary" data-act="lwatch">${T.vWatchOn}</button><button type="button" class="btn plain" data-act="lend" data-map="1">${T.toMap}</button>`:`<button type="button" class="btn primary" data-act="lend">${T.next}</button>`})()}</div></section>`;
     }else{
-      const res=S.result[s.id],hit=S.solved.has(s.id),done=passed(s),miss=S.miss[s.id]||new Set(),fly=S.lukAnim===s.id;
+      const res=S.result[s.id],hit=S.solved.has(s.id),done=passed(s),miss=S.miss[s.id]||new Set(),fly=S.lukAnim===s.id&&!!res,w=(S.reveal[s.id]||{}).why||s.why;shoot=fly;
       const prev=S.lastAttempt&&S.lastAttempt[s.id];if(!done&&!res&&prev&&prev.correct===false&&!S.hints[s.id]&&(s.hints||[]).length)S.hints[s.id]=1; // промах был в прошлый раз — подсказка снова на экране
       const dots=`<div class="lv-dots" aria-hidden="true">${shots.map((x,j)=>`<span class="${passed(x)?(starsFor(x)===3?'hit':'half'):''}${j===k?' now':''}"></span>`).join('')}</div>`;
       const targets=`<div class="lv-targets${done?' done':''}">${(s.options||[]).map((o,j)=>{
         const isHit=hit&&res&&res.answered===j,isMiss=miss.has(j)&&!isHit;
-        return `<button type="button" class="lv-target${isHit?' hit':''}${isHit&&fly?' fly':''}${isMiss?' miss':''}" data-shot="${j}" ${done||isMiss||S.busy?'disabled':''}><span class="ring" aria-hidden="true"></span>${isHit&&fly&&starsFor(s)===3?'<span class="lv-plus" aria-hidden="true">+1 ⭐</span>':''}<span class="t">${esc(o)}</span>${isHit?`<span class="tag">${T.lukHitTag}</span>`:isMiss?`<span class="tag">${T.lukMissTag}</span>`:''}</button>`}).join('')}</div>`;
+        return `<button type="button" class="lv-target${isHit?' hit':''}${fly&&res.answered===j?' fly':''}${isMiss?' miss':''}" data-shot="${j}" ${done||isMiss||S.busy?'disabled':''}><span class="ring" aria-hidden="true"></span>${isHit&&fly&&starsFor(s)===3?'<span class="lv-plus" aria-hidden="true">+1 ⭐</span>':''}<span class="t">${esc(o)}</span>${isHit?`<span class="tag">${T.lukHitTag}</span>`:isMiss?`<span class="tag">${T.lukMissTag}</span>`:''}</button>`}).join('')}<img class="lv-archer" src="${TI('bow')}" alt="" aria-hidden="true" style="grid-row:${(s.options||[]).length===3?2:Math.ceil((s.options||[]).length/2)+1}"><i class="lv-arrow" aria-hidden="true"></i></div>`; // Тьютор с луком в сцене: при 3 мишенях под первой, иначе рядом снизу
       const hs=s.hints||[],shown=S.hints[s.id]||0;
       const hl=hs.slice(0,shown).map(h=>`<p>💡 ${esc(h)}</p>`).join('');
       const hints=shown&&!(res&&res.correct===false)?`<div class="lv-hints">${hl}</div>`:''; // A12: промах — подсказка в реакции Тьютора; иначе списком (Тьютор уже на экране)
-      const aim=!res&&!done?tSay('bow',k===0?T.lukHow:T.lukAim):'';
-      const fb=res&&res.correct!==null?`<div role="status">${reactHtml(s,res,res.correct===false?hl:'')}</div>`:res?`<div class="feedback${res.correct===true?'':res.correct===null?' neutral':' warn'}" role="status">${res.correct===false?esc(res.feedback||T.lukMiss):`${res.correct===true?T.lukHit+' ':''}${esc(res.feedback||'')}`}</div>`:done?`<div class="feedback" role="status">${T.lukHit}</div>`:''; // пройден раньше (другой сеанс) — без отметки мишени
+      const aim=!res&&!done?`<div class="lv-msgs"><div class="lv-msg ai"><b>${T.tutor}</b>${k===0?T.lukHow:T.lukAim}</div></div>`:''; // Тьютор с луком уже стоит в сцене: здесь только его слова
+      const fb=res&&res.correct!==null?`<div role="status">${reactHtml(s,res,res.correct===false?hl:'')}</div>`:res?`<div class="feedback${res.correct===true?'':res.correct===null?' neutral':' warn'}" role="status">${res.correct===false?esc(res.feedback||T.lukMiss):`${res.correct===true?T.lukHit+' ':''}${esc(res.feedback||'')}`}</div>`:done?`<div class="feedback" role="status">${T.lukHit}${w?` ${esc(w)}`:''}</div>`:''; // пройден раньше (другой сеанс) — без отметки мишени
       const last=nextShot(lv)===null;
       const pv=ls[ls.indexOf(lv)-1],rew=!done&&miss.size&&isPartLv(pv)?`<div class="actions"><button type="button" class="btn plain" data-act="lrew">${T.vRewatch}</button></div>`:'';
       const act=done?`<div class="actions"><button type="button" class="btn primary" data-act="lnext">${last?T.lukToSum:T.lukNext}</button></div>`:rew;
@@ -434,6 +464,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     root.innerHTML=header()+top+body;
     back(true);
     if(toTop)window.scrollTo(0,0);
+    if(shoot)lukShoot();
   }
   // Следующий выстрел: первый непройденный после текущего, иначе любой непройденный; серия уже пройдена — просто по порядку
   function nextShot(lv){const rest=lv.idx.filter(i=>!passed(S.lesson.steps[i])),k=lv.idx.indexOf(S.idx);
@@ -561,7 +592,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // промах — поза «подсказка», текст сервера (разбор типичной ошибки или «пока не так») и сразу подсказка урока
   function reactHtml(s,res,hintLines){
     if(res.correct===true){const ser=res.series||0,luk=s.game==='luk';
-      return tSay(ser>=3&&ser%2===1?'jump':'happy',`<strong>${luk?T.lukHit:res.first?T.rOk:T.rOkLate}</strong>${ser>=2?`<span class="lv-ser">${T.rSeries(ser)}</span>`:''}`,ser>=3&&ser%2===1?'jump':'')}
+      const w=luk&&((S.reveal[s.id]||{}).why||s.why); // «Лук»: «В яблочко! +1 ⭐» только с первого выстрела (звезда засчитана) и «почему верно» из урока
+      return tSay(ser>=3&&ser%2===1?'jump':'happy',`<strong>${luk?(starsFor(s)===3?T.lukBull:T.lukHitLate):res.first?T.rOk:T.rOkLate}</strong>${ser>=2?`<span class="lv-ser">${T.rSeries(ser)}</span>`:''}${w?`<p>${esc(w)}</p>`:''}`,ser>=3&&ser%2===1?'jump':'')}
     return tSay('hint',`<strong>${esc(res.feedback||(s.game==='luk'?T.lukMiss:T.rMiss))}</strong>${res.parts?` ${T.partsBad}`:''}${hintLines}`,'miss')}
   // Серия верных с первой попытки (в этом заходе в урок): не с первой — серия с нуля; промах — ещё и сразу первая подсказка
   // (не в самостоятельной). Просмотр видео — не ответ: ни серии, ни реакции.
@@ -809,7 +841,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(S.game&&s.game==='luk'){ // A14: промах помечаем на мишени и сразу открываем подсказку; попадание — со стрелой
       if(res.correct===false&&res.answered!==null){(S.miss[s.id]=S.miss[s.id]||new Set()).add(res.answered);if(!S.hints[s.id]&&(s.hints||[]).length)S.hints[s.id]=1}
       if(res.correct===null)S.neutral.add(s.id);
-      if(res.correct===true)S.lukAnim=s.id}
+      if(res.correct!==null)S.lukAnim=s.id} // выстрел (попадание и промах) со стрелой от лука
     if(res.progress)S.progress=res.progress;
     // С первой попытки: сохранено — знает сервер; демо — считаем сами
     if(s.independent&&res.correct!==null){S.indepTries=(S.indepTries||0)+1;if(res.correct===true&&S.firstTry===null)S.firstTry=S.indepTries===1}

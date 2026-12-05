@@ -78,10 +78,11 @@ function pick(source: Obj, fields: readonly string[]): Obj {
 // И то и другое выдаёт ответ шага: checks 999→999, 1000→900 однозначно дают «>», эталон free_input
 // в математике s1 — ровно верная формула. Браузер проверяет free_input сам, но уже после того,
 // как шаг засчитан. В самостоятельной free_input не отдаём вовсе (математика s4: эталон 450 —
-// тот же ответ, что и у задачи).
+// тот же ответ, что и у задачи). why у выстрела «Лука» («почему ответ верный») называет верный ответ.
 export function afterSolved(step: Step): Obj {
   const out: Obj = {};
   if (Array.isArray(step.checks)) out.checks = step.checks;
+  if (step.game === 'luk' && typeof step.why === 'string' && step.why.trim()) out.why = step.why;
   if (Array.isArray(step.free_input) && !step.independent) {
     out.free_input = step.free_input.filter(isObj).map((f) => pick(f, FREE_INPUT_FIELDS));
   }
