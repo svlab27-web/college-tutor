@@ -57,7 +57,7 @@
     podNo:'Спасибо за честный ответ, так и задумано. Если есть хотя бы одно «нет», пересмотрите оценку или проверьте другую тему: нужна тема, где на все четыре вопроса твёрдое «да».',podRescore:'Пересмотреть оценку',podOther:t=>`Проверить тему «${t}»`,podNoRows:'Сначала оцените темы на предыдущем уровне.',podChosen:t=>`Ваша тема: «${t}»`,nbLegend:(a,b,m)=>`Баллы от ${a} до ${b}, Σ: сумма из ${m}.`,nbTopic:'Тема',
     nbTitle:'📓 Моя тетрадь',nbCopy:'Скопировать тетрадь',nbCopied:'Тетрадь скопирована.',nbCopyFail:'Не удалось скопировать. Выделите текст и скопируйте вручную.',collection:'Коллекция медалей',
     medalLesson:'Медаль урока',mapAll:'Все уровни пройдены',locked:n=>`Сначала пройдите уровень ${n}`,here:'вы здесь',
-    prevLv:'‹ Предыдущий уровень',mapLeft:n=>`осталось ${n}`,mapVideo:n=>`Видео ${n}`,mapShots:n=>`${n} ${plural(n,['выстрел','выстрела','выстрелов'])}`,mapMedal:'Медаль ждёт вас',mapGet:'Получить медаль',
+    prevLv:'‹ Предыдущий уровень',mapLeft:n=>`осталось ${n}`,mapVideo:n=>`Видео ${n}`,mapShots:n=>`${n} ${plural(n,['выстрел','выстрела','выстрелов'])}`,mapMedal:'Медаль получена',mapGet:'Получить медаль',
     starsHow:'Звёзды: ★★★ с первой попытки без подсказок, ★★ с первой попытки с подсказкой, ★ не с первой попытки.',starsCount:(a,b)=>`⭐ ${a} из ${b}`,endLevels:(a,b)=>`Уровней пройдено: ${a} из ${b}`,starsAria:n=>`Звёзд: ${n} из 3`,
     // A14 «Лук»: серия вопросов-мишеней, звёзды уровня по попаданиям с первого выстрела
     lukName:n=>`🎯 Тир: ${n} ${plural(n,['вопрос','вопроса','вопросов'])}`,lukShot:(a,b)=>`Выстрел ${a} из ${b}`,
@@ -121,7 +121,7 @@
     podNo:'Адал жауап, солай болуы керек. Бір «жоқ» болса да, бағалауды қайта қараңыз немесе басқа тақырыпты тексеріңіз, барлық сұраққа нақты «иә» деп жауап бергенше.',podRescore:'Бағалауды қайта қарау',podOther:t=>`«${t}» тақырыбын тексеру`,podNoRows:'Алдымен жоғарыдағы деңгейде тақырыптарды бағалаңыз.',podChosen:t=>`Сіздің тақырыбыңыз: «${t}»`,nbLegend:(a,b,m)=>`Балдар ${a}-ден ${b}-ге дейін, Σ: ${m} ішінен қосынды.`,nbTopic:'Тақырып',
     nbTitle:'📓 Менің дәптерім',nbCopy:'Дәптерді көшіру',nbCopied:'Дәптер көшірілді.',nbCopyFail:'Көшіру мүмкін болмады. Мәтінді белгілеп, қолмен көшіріңіз.',collection:'Медальдар жинағы',
     medalLesson:'Сабақ медалі',mapAll:'Барлық деңгей өтілді',locked:n=>`Алдымен ${n}-деңгейді өтіңіз`,here:'сіз осындасыз',
-    prevLv:'‹ Алдыңғы деңгей',mapLeft:n=>`${n} қалды`,mapVideo:n=>`${n}-бейне`,mapShots:n=>`${n} атыс`,mapMedal:'Медаль сізді күтіп тұр',mapGet:'Медальді алу',
+    prevLv:'‹ Алдыңғы деңгей',mapLeft:n=>`${n} қалды`,mapVideo:n=>`${n}-бейне`,mapShots:n=>`${n} атыс`,mapMedal:'Медаль алынды',mapGet:'Медальді алу',
     starsHow:'Жұлдыздар: ★★★ бірінші әрекеттен кеңессіз, ★★ бірінші әрекеттен кеңеспен, ★ бірінші әрекеттен емес.',starsCount:(a,b)=>`⭐ ${a}/${b}`,endLevels:(a,b)=>`Өтілген деңгейлер: ${a}/${b}`,starsAria:n=>`Жұлдыз: ${n}/3`,
     lukName:n=>`🏹 Садақ: ${n} сұрақ`,lukShot:(a,b)=>`Атыс ${a}/${b}`,
     lukHow:'Дұрыс жауабы бар нысананы басыңыз. Деңгей жұлдыздары бірінші атыстан дәл тигендер бойынша есептеледі. Тимесе, кеңес шығады, қайта атыңыз.',
@@ -209,7 +209,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
 .lv-mdl .rib{position:absolute;left:50%;top:-22px;width:60px;height:40px;margin-left:-30px;background:linear-gradient(90deg,#14213d 50%,#b3261e 50%);clip-path:polygon(0 0,100% 0,80% 100%,20% 100%)}
 .lv-mdl .coin{position:absolute;inset:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f1e2b8,#c9a24a 55%,#a8843a);box-shadow:inset 0 0 0 6px #e3c77e,0 8px 0 #8a6c2c;display:grid;place-items:center;font-size:52px;line-height:1}
 @keyframes lvspin{to{transform:rotate(1turn)}}
-.lv-hi{margin:0;font-weight:700;font-size:14px;color:var(--green)}.lv-win h1{font-size:22px;margin:4px 0 6px}.lv-win h1+p{margin:0}
+.lv-hi{margin:0;font-weight:700;font-size:14px;color:var(--green)}.lv-nameerr{margin:0 0 2px}.lv-win h1{font-size:22px;margin:4px 0 6px}.lv-win h1+p{margin:0}
 .lv-res{margin:14px 0 4px;padding:12px 14px;border:2px dashed #c9a24a;border-radius:16px;background:var(--white);text-align:left}.lv-resi{margin-top:8px}.lv-resi b{display:block;font-size:13px}.lv-resi p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .lv-medal.off{filter:grayscale(1);opacity:.45}
 html[data-theme=dark] .lv-win{background:radial-gradient(90% 60% at 50% 18%,#3a3220,var(--white))}html[data-theme=dark] .lv-hi{color:#a9d6b8}
@@ -221,15 +221,18 @@ html[data-theme=dark] .lv-win{background:radial-gradient(90% 60% at 50% 18%,#3a3
 .lv-stbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}.lv-stbl th,.lv-stbl td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:center}.lv-stbl th:first-child,.lv-stbl td:first-child{text-align:left;overflow-wrap:anywhere}.lv-stbl tr.win td{font-weight:700}.lv-stbl .tot{font-weight:700}
 .lv-nb{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--white)}.lv-nb p,.lv-nbi p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}.lv-nbook{margin:12px 0}.lv-nbi{margin-top:10px}.lv-coll{margin:16px 0 4px}.lv-cicons{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;font-size:26px;line-height:1.2}.lv-cempty{color:var(--muted);font-size:22px}
 .lv-mhead{display:flex;gap:12px;align-items:center}.lv-mhead .lv-medal{margin:0;font-size:38px}.lv-mhead p{margin:2px 0 0}
-/* «Проходка» как в закрытой v2: сцена с небом, облаками и холмами, платформы снизу вверх, флаг у последней. Зелёного в фирменном виде нет: платформы и холмы песочные, как земля в тире */
-.lv-scene{position:relative;margin:0 0 12px;border-radius:16px;overflow:hidden;line-height:normal;background:linear-gradient(180deg,#cdd6e8 0%,#eef0f5 55%,var(--bg) 100%)}.lv-scene>div{position:relative;width:330px;max-width:100%;height:100%;margin:0 auto}
-.lv-cloud{position:absolute;background:#fff;border-radius:40px;opacity:.9}.lv-hill{position:absolute;border-radius:50%;background:#f0e7cf}.lv-hill+.lv-hill{background:#ecdfc0}.lv-flag{position:absolute;font-size:30px}
+/* «Проходка» как в закрытой v2: экран карты — сцена на всю ширину и высоту (небо, облака, холмы, платформы снизу вверх, флаг у последней), внизу закреплённая карточка.
+   Зелёного в фирменном виде нет: платформы и холмы песочные, как земля в тире. Координаты по ширине закрытой (390 px) в процентах: на узком экране сжимаются, не обрезаются */
+.lv-mapscr{margin:0 -16px}
+.lv-scene{position:relative;overflow:hidden;line-height:normal;height:var(--h);height:max(var(--h),calc(100vh - var(--mt,0px) - var(--mp,0px)));height:max(var(--h),calc(100dvh - var(--mt,0px) - var(--mp,0px)));background:linear-gradient(180deg,#cdd6e8 0%,#eef0f5 55%,var(--bg) 100%)}
+.lv-world{position:absolute;left:0;right:0;bottom:0;height:var(--h);max-width:390px;margin:0 auto}
+.lv-cloud{position:absolute;background:#fff;border-radius:40px;opacity:.9}.lv-hill{position:absolute;border-radius:50%;background:#e8dcc0}.lv-hill+.lv-hill{background:#dccba3}.lv-flag{position:absolute;font-size:30px}
 .lv-pl{position:absolute;width:74px;height:22px;padding:0;border:0;border-radius:12px;background:linear-gradient(#e2cf9f,#cdb27a);box-shadow:0 6px 0 #b08a5a;font:inherit;line-height:normal;color:#14213d;cursor:pointer}
 .lv-pl .n{position:absolute;left:50%;top:-38px;transform:translateX(-50%);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;background:#fff;color:#14213d;box-shadow:0 2px 0 #0002}.lv-pl.done .n{background:#14213d;color:#fff}
 .lv-pl.lock{background:linear-gradient(#dcd5c6,#c9c2b2);box-shadow:0 6px 0 #a69c88;cursor:default}.lv-pl.lock .n{background:#eee;color:#aaa}
 .lv-pl .st{position:absolute;left:50%;top:26px;transform:translateX(-50%);font-size:11px;white-space:nowrap;letter-spacing:1px}
-.lv-pl .nm{position:absolute;left:50%;top:32px;transform:translateX(-50%);width:max-content;max-width:112px;font-weight:700;font-size:12px;color:#14213d;background:#ffffffd9;border-radius:8px;padding:1px 6px}.lv-pl.lock .nm{color:#5f5848}
-.lv-mcard{position:sticky;bottom:10px;z-index:4;margin:6px 0 12px;padding:12px;border-radius:20px;background:#fff;box-shadow:0 6px 18px #0002}.lv-mcard .k{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}.lv-mcard .tt{font-family:var(--brand-h,inherit);font-weight:700;font-size:15px;line-height:1.3;margin:2px 0 8px}
+.lv-pl .nm{position:absolute;left:50%;top:32px;transform:translateX(-50%);width:max-content;max-width:104px;font-weight:700;font-size:12px;color:#14213d;background:#ffffffd9;border-radius:8px;padding:1px 6px}.lv-pl.lock .nm{color:#5f5848}
+.lv-mcard{position:sticky;bottom:10px;z-index:4;margin:6px 10px 10px;padding:12px;border-radius:20px;background:#fff;box-shadow:0 6px 18px #0002}.lv-mcard .k{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}.lv-mcard .tt{font-family:var(--brand-h,inherit);font-weight:700;font-size:15px;line-height:1.3;margin:2px 0 8px}
 .lv-start{display:block;width:100%;border:0;border-radius:16px;padding:14px;font:inherit;font-weight:700;font-size:15px;background:#c9a24a;color:#1b2540;box-shadow:0 4px 0 #9a7a30;cursor:pointer;touch-action:manipulation}.lv-start:active{transform:translateY(2px);box-shadow:0 2px 0 #9a7a30}
 .lv-stars{letter-spacing:1px;font-size:13px;color:#c9a24a}.lv-stars i{font-style:normal;color:var(--line)}
 .lv-tsay{display:flex;gap:6px;align-items:flex-end;margin-top:10px}.lv-msgs>.lv-tsay{margin-top:0}.lv-tsay .lv-pose{width:88px;height:132px;object-fit:contain;flex:0 0 auto}.lv-tsay .lv-msg{max-width:none;flex:1;min-width:0}
@@ -315,11 +318,15 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     let demo='';
     // consent.js меняет me.needs после согласия — баннер следует за ним, S.canSave обновится при следующем запросе
     if(!S.canSave){const needs=me.needs||[];demo=!me.registered?T.demoGuest:needs.includes('consent')?T.demoConsent:needs.includes('parental_consent')?T.demoParent:''}
-    const nameBtn=me.registered?`<button type="button" class="btn plain lv-small" data-act="nameerr">${T.nameErr}</button>`:'';
-    const nameForm=S.helpOpen==='__name'?helpForm(T.nameTitle,'',me.user&&me.user.full_name||''):'';
-    return `<header class="lv-top"><span class="lv-logo" aria-hidden="true">↗</span><span class="lv-brand">${T.brand}</span><span class="lang-switch" role="group" aria-label="Язык · Тіл"><button type="button" data-lang="ru" class="${lang==='ru'?'active':''}">РУС</button><button type="button" data-lang="kk" class="${lang==='kk'?'active':''}">ҚАЗ</button></span><span class="lv-who"><span>${esc(name)}</span><span class="avatar" title="${esc(name)}" aria-label="${esc(name)}">${esc(ini||'·')}</span></span></header>${nameBtn?`<div style="text-align:right">${nameBtn}</div>`:''}${nameForm}${demo?`<p class="lv-demo" role="status">${demo}</p>`:''}`;
+    // эксперт: на карте урока сцена на весь экран (шапки нет), «Ошибка в ФИО?» — на финале рядом с поздравлением по имени
+    const onMap=S.game&&S.view==='map',nameHere=!(S.game&&(S.view==='map'||S.view==='end'));
+    const nameBtn=me.registered&&nameHere?nameErrBtn():'';
+    const nameForm=S.helpOpen==='__name'&&nameHere?nameErrForm():'';
+    return `${onMap?'':`<header class="lv-top"><span class="lv-logo" aria-hidden="true">↗</span><span class="lv-brand">${T.brand}</span><span class="lang-switch" role="group" aria-label="Язык · Тіл"><button type="button" data-lang="ru" class="${lang==='ru'?'active':''}">РУС</button><button type="button" data-lang="kk" class="${lang==='kk'?'active':''}">ҚАЗ</button></span><span class="lv-who"><span>${esc(name)}</span><span class="avatar" title="${esc(name)}" aria-label="${esc(name)}">${esc(ini||'·')}</span></span></header>`}${nameBtn?`<div style="text-align:right">${nameBtn}</div>`:''}${nameForm}${demo?`<p class="lv-demo" role="status">${demo}</p>`:''}`;
   }
 
+  const nameErrBtn=()=>`<button type="button" class="btn plain lv-small" data-act="nameerr">${T.nameErr}</button>`;
+  const nameErrForm=()=>{const me=S.me||{};return helpForm(T.nameTitle,'',me.user&&me.user.full_name||'')};
   function helpForm(title,ph,value){
     return `<div class="card" style="margin:10px 0"><b>${title}</b><textarea class="input" data-help maxlength="1000" placeholder="${esc(ph)}" style="width:100%;min-height:90px;margin-top:8px">${esc(value)}</textarea><div class="actions"><button type="button" class="btn primary" data-act="helpsend">${T.send}</button><button type="button" class="btn plain" data-act="helpclose">${T.cancel}</button></div></div>`;
   }
@@ -401,40 +408,48 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const curLv=ls=>{const i=ls.findIndex(l=>!lvPassed(l));return i<0?ls.length:i};
   // Перерисовать тот экран, где участник сейчас (карта, итог, «Лук», шаг, список)
   function redrawView(){if(S.view==='map')showMap();else if(S.view==='end')end();else if(S.view==='luk'&&S.lesson)showLuk();else if(S.view==='step'&&S.lesson){keepInputs();lesson()}else list()}
-  const MAPX=[14,120,230,130,20,130,240,120]; // x платформ закрытой v2 (PL), снизу вверх
+  const MAPX=[14,120,230,130,20,130,240,120],MAPW=390; // x платформ закрытой v2 (PL), снизу вверх; ширина её экрана
+  const mx=x=>`${(x/MAPW*100).toFixed(2)}%`; // x закрытой → доля ширины сцены: на 390 px как там, уже — сжимается
   function showMap(toTop){
-    const L=S.lesson,steps=L.steps,ls=levels(),n=ls.length,ci=curLv(ls),all=ci>=n,p=S.progress;
-    S.view='map';S.lukSum=false;S.lukAnim=null;
-    const total=stations(ls).reduce((a,st)=>a+Math.min(...st.lv.map(j=>lvStars(ls[j]))),0),sN=stations(ls).length; // звёзды этапа — по самому слабому его уровню
-    const got=all||!!(p&&p.medal),lm=lMedal(L),named=lm.own||got; // одна медаль урока — за пройденный урок; звёзды уровней рядом
-    const medal=`<section class="card" style="margin-bottom:12px"><div class="lv-mhead"><div class="lv-medal${got?'':' off'}" aria-hidden="true">${esc(lm.icon)}</div><div><div class="eyebrow">${T.medalLesson}</div><b>${named?esc(lm.title):T.starsCount(total,3*sN)}</b><p class="small">${got?T.lmGot:T.lmHow}${named?` ${T.starsCount(total,3*sN)}`:''}</p></div></div></section>`; // без своей медали в уроке «Урок пройден» до прохождения не пишем
+    const L=S.lesson,steps=L.steps,ls=levels(),n=ls.length,ci=curLv(ls),all=ci>=n;
+    S.view='map';S.lukSum=false;S.lukAnim=null;if(S.helpOpen==='__name')S.helpOpen=null;
     const ss=stations(ls),sn=ss.length,sci=all?sn:stOfLv(ss,ci),from=S.justDone!==null?stOfLv(ss,S.justDone):-1;
     // «Проходка» как в закрытой v2 (SCREENS.map): платформы снизу вверх с шагом 60 px, флаг 🏁 у последней, Тьютор стоит на текущей
     const H=220+60*(sn-1),pos=i=>[MAPX[i%MAPX.length],H-80-60*i],hi=Math.min(sci,sn-1),[hx,hy]=pos(hi),[fx,fy]=pos(sn-1);
-    let vk=0; // под платформой — короткое название: часть видео с тиром «Видео N», иначе название этапа (или шага) из файла урока
-    const names=ss.map(st=>{const lv=ls[st.lv[0]],x=steps[lv.idx[0]];return x.video&&st.lv.some(j=>ls[j].luk)?T.mapVideo(++vk):st.g||(lv.luk?T.lukName(lv.idx.length):x.title)});
+    // под платформой короткая подпись, как в закрытой: stage_short из файла урока; без неё часть видео с тиром — «Видео N»,
+    // иначе название этапа (или шага). Полное название уровня — в нижней карточке
+    let vk=0;
+    const names=ss.map(st=>{const lv=ls[st.lv[0]],x=steps[lv.idx[0]],vn=x.video&&st.lv.some(j=>ls[j].luk)?++vk:0,sh=typeof x.stage_short==='string'&&x.stage_short.trim();
+      return sh||(vn?T.mapVideo(vn):st.g||(lv.luk?T.lukName(lv.idx.length):x.title))});
     const plats=ss.map((st,i)=>{
       const lvs=st.lv.map(j=>ls[j]),done=lvs.every(lvPassed),cur=i===sci,lock=!done&&!cur,[x,y]=pos(i);
       const k=Math.min(...lvs.map(lvStars)),ix=st.lv.flatMap(j=>ls[j].idx),stale=st.lv.find(j=>ls[j].idx.some(q=>isStale(steps[q]))),go=stale!==undefined?stale:cur?ci:st.lv[0]; // устаревший шаг этапа — сразу на него
       const old=ix.some(j=>isStale(steps[j])),sub=old?`<span class="nm">↻ ${T.psStaleMap}</span>`:done?`<span class="st">${'⭐'.repeat(k)}${'☆'.repeat(3-k)}</span>`:`<span class="nm">${esc(names[i])}</span>`;
-      return `<button type="button" class="lv-pl${done?' done':lock?' lock':''}" style="left:${x}px;top:${y}px" data-lvl="${go}" aria-label="${esc(`${T.levelOf(i+1,sn)}. ${names[i]}. ${old?T.psStaleMap:done?T.starsAria(k):cur?T.here:T.locked(sci+1)}`)}"${lock?' aria-disabled="true"':''}><span class="n" aria-hidden="true">${done?'✓':i+1}</span>${sub}</button>`}).join('');
-    const scene=`<div class="lv-scene" style="height:${H}px"><div><i class="lv-cloud" style="left:20px;top:30px;width:70px;height:26px"></i><i class="lv-cloud" style="left:220px;top:70px;width:90px;height:30px"></i><i class="lv-hill" style="left:-60px;bottom:-120px;width:260px;height:220px"></i><i class="lv-hill" style="left:150px;bottom:-140px;width:300px;height:230px"></i>${plats}<span class="lv-flag" style="left:${fx+72}px;top:${fy-56}px" aria-hidden="true">🏁</span><img class="lv-hero" src="${TI('walk')}" style="left:${hx-2}px;top:${hy-109}px" alt="" aria-hidden="true"></div></div>`;
-    // Нижняя карточка, как в закрытой v2: «Уровень N из M · осталось K», название уровня (часть видео — «+ N выстрела»), «Начать уровень»
+      return `<button type="button" class="lv-pl${done?' done':lock?' lock':''}" style="left:${mx(x)};top:${y}px" data-lvl="${go}" aria-label="${esc(`${T.levelOf(i+1,sn)}. ${names[i]}. ${old?T.psStaleMap:done?T.starsAria(k):cur?T.here:T.locked(sci+1)}`)}"${lock?' aria-disabled="true"':''}><span class="n" aria-hidden="true">${done?'✓':i+1}</span>${sub}</button>`}).join('');
+    const hl=x=>`calc(${mx(x)} - 2px)`; // Тьютор 80 px стоит на платформе 74 px
+    const scene=`<div class="lv-scene" style="--h:${H}px"><i class="lv-hill" style="left:-60px;bottom:-120px;width:260px;height:220px"></i><i class="lv-hill" style="right:-60px;bottom:-140px;width:300px;height:230px"></i><div class="lv-world"><i class="lv-cloud" style="left:${mx(20)};top:30px;width:70px;height:26px"></i><i class="lv-cloud" style="left:${mx(220)};top:70px;width:90px;height:30px"></i>${plats}<span class="lv-flag" style="left:${mx(fx+72)};top:${fy-56}px" aria-hidden="true">🏁</span><img class="lv-hero" src="${TI('walk')}" style="left:${hl(hx)};top:${hy-109}px" alt="" aria-hidden="true"></div></div>`;
+    // Нижняя карточка, как в закрытой v2: «Уровень N из M · осталось K», полное название уровня (часть видео — «+ N выстрела»), «Начать уровень»
     const cs=all?null:ss[sci],clv=cs&&ls[cs.lv[0]],cx=clv&&steps[clv.idx[0]],shots=cs?cs.lv.filter(j=>ls[j].luk).reduce((a,j)=>a+ls[j].idx.length,0):0;
     const title=all?T.mapMedal:`${cs.g?esc(cs.g):clv.luk?T.lukName(clv.idx.length):esc(cx.title)}${cx.video&&shots?` + ${T.mapShots(shots)}`:''}`;
     const card=`<div class="lv-mcard"><div class="k">${all?T.mapAll:`${T.levelOf(sci+1,sn)} · ${T.mapLeft(sn-sci)}`}</div><div class="tt">${title}</div>${all?`<button type="button" class="lv-start" data-act="end">${T.mapGet}</button>`:`<button type="button" class="lv-start" data-lvl="${ci}">${T.go}</button>`}</div>`;
-    const top=`<div class="lv-head"><button type="button" class="btn plain" data-act="list" style="padding-left:0">${T.all}</button><div class="eyebrow">${esc(L.skill)}</div><h1>${esc(L.title)}</h1><p class="small" style="margin:0">${all?T.mapAll:T.levelOf(sci+1,sn)}</p></div>`;
-    root.innerHTML=header()+top+medal+scene+card+matsHtml()+nbHtml();
+    // Экран карты как в закрытой: шапки урока и карточки медали нет (медаль и «‹ Назад» — в верхней панели, она встанет над сценой;
+    // пока её нет — кнопка «Назад» Telegram). header() на карте отдаёт только плашку демо-режима (и верхнюю панель, когда её добавят)
+    root.innerHTML=header()+`<div class="lv-mapscr">${scene}${card}</div>`+matsHtml()+nbHtml();
     S.justDone=null;
     back(true);
+    // Сцена на всю высоту экрана: до неё (верхняя панель, плашка) — --mt, под ней закреплённая карточка — --mp; платформы стоят снизу сцены, над карточкой
+    const sc=root.querySelector('.lv-scene'),mc=root.querySelector('.lv-mcard'),bar=root.querySelector('.lv-hud');
+    const mt=sc.getBoundingClientRect().top+window.scrollY,mp=mc.offsetHeight+16;
+    sc.style.setProperty('--mt',`${Math.round(mt)}px`);sc.style.setProperty('--mp',`${mp}px`);
     // Только что пройден этап: Тьютор прыгает с прошлой платформы на текущую и шагает (закрытая v2, AFTER.map); без движения по настройке — просто стоит
-    const h=root.querySelector('.lv-scene .lv-hero'),jump=!!h&&from>=0&&from!==sci&&!matchMedia('(prefers-reduced-motion: reduce)').matches,[px,py]=jump?pos(from):[hx,hy];
-    // Над сценой шапка и медаль урока: если Тьютор (и платформа, с которой он прыгает) ниже нижней карточки, страница сразу показывает его, как в закрытой v2
-    if(toTop){const hb=root.querySelector('.lv-scene'),mc=root.querySelector('.lv-mcard');window.scrollTo(0,0);
-      if(hb&&mc){const y=hb.getBoundingClientRect().top+Math.max(hy,py)+58-(innerHeight-mc.offsetHeight-16);if(y>0)window.scrollTo(0,y)}}
+    const h=sc.querySelector('.lv-hero'),jump=!!h&&from>=0&&from!==sci&&!matchMedia('(prefers-reduced-motion: reduce)').matches,[px,py]=jump?pos(from):[hx,hy];
+    // Экран ниже сцены: страница сразу показывает Тьютора (и платформу, с которой он прыгает) с соседними платформами между верхней панелью и карточкой
+    if(toTop){window.scrollTo(0,0);
+      const end=mt+sc.offsetHeight,top=end-H,a=Math.max(mt,top+Math.min(hy,py)-125),b=Math.min(end,top+Math.max(hy,py)+105),bt=bar?bar.offsetHeight:0,bb=innerHeight-mp;
+      if(b>bb)window.scrollTo(0,Math.max(0,Math.min(a-bt,(a+b)/2-(bt+bb)/2)))}
     if(jump){
-      h.style.transition='none';h.style.left=`${px-2}px`;h.style.top=`${py-109}px`;void h.offsetWidth;h.style.transition='';
-      setTimeout(()=>{h.src=TI('jump');h.classList.add('hop');h.style.left=`${hx-2}px`;h.style.top=`${hy-109}px`;
+      h.style.transition='none';h.style.left=hl(px);h.style.top=`${py-109}px`;void h.offsetWidth;h.style.transition='';
+      setTimeout(()=>{h.src=TI('jump');h.classList.add('hop');h.style.left=hl(hx);h.style.top=`${hy-109}px`;
         setTimeout(()=>{let k=0;const t=setInterval(()=>{h.src=k++%2?TI('walk'):TI('walk-2')},220);setTimeout(()=>{clearInterval(t);h.src=TI('walk');h.classList.remove('hop')},1100)},700)},350)}
   }
   // A14 «Лук»: выстрел = шаг-выбор; верный ответ знает только сервер (/api/answer). Промах честный: мишень «мимо»,
@@ -1063,13 +1078,13 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function winHtml(extra){
     const L=S.lesson,ls=levels(),ss=stations(ls),lm=lMedal(L),u=tg.initDataUnsafe&&tg.initDataUnsafe.user||{},nm=String(u.first_name||'').trim().slice(0,40);
     const total=ss.reduce((a,st)=>a+Math.min(...st.lv.map(j=>lvStars(ls[j]))),0);
-    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(nm))}</p><h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p>${esc(L.title)}</p><p class="small">${T.starsCount(total,3*ss.length)} · ${T.endLevels(ss.filter(st=>st.lv.every(j=>lvPassed(ls[j]))).length,ss.length)} · ${S.canSave?T.saved:T.notSaved}</p>${extra}${resultHtml()}${collectionHtml(true)}<div class="actions" style="justify-content:center"><button type="button" class="btn secondary" data-act="map">${T.mapBack}</button><button type="button" class="btn primary" data-act="list">${T.back}</button></div></section>`}
+    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(nm))}</p>${S.me&&S.me.registered?`<div class="lv-nameerr">${nameErrBtn()}</div>${S.helpOpen==='__name'?nameErrForm():''}`:''}<h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p>${esc(L.title)}</p><p class="small">${T.starsCount(total,3*ss.length)} · ${T.endLevels(ss.filter(st=>st.lv.every(j=>lvPassed(ls[j]))).length,ss.length)} · ${S.canSave?T.saved:T.notSaved}</p>${extra}${resultHtml()}${collectionHtml(true)}<div class="actions" style="justify-content:center"><button type="button" class="btn secondary" data-act="map">${T.mapBack}</button><button type="button" class="btn primary" data-act="list">${T.back}</button></div></section>`}
 
   function end(){
     const L=S.lesson,tot=L.steps.length,n=S.solved.size;const p=S.progress;
     const ft=p&&p.independent?p.independent.first_try:S.firstTry;
     const indepSolved=L.steps.some(s=>s.independent&&S.solved.has(s.id)),indepHtml=indepSolved?`<p>${ft?T.firstTry:T.notFirst}</p>`:'';
-    if(S.game){back(true);root.innerHTML=header()+winHtml(indepHtml)+nbHtml();S.view='end';window.scrollTo(0,0);return} // эксперт: одна медаль урока
+    if(S.game){back(true);S.view='end';root.innerHTML=header()+winHtml(indepHtml)+nbHtml();window.scrollTo(0,0);return} // эксперт: одна медаль урока
     // Значок колледжа: сохранено — считает сервер; демо — по этой сессии, той же формулой
     let md=p&&p.medal!==undefined?p.medal:null;
     if(!S.canSave&&n===tot){const hints=Object.values(S.hints).reduce((a,b)=>a+b,0),all=L.steps.every(s=>S.first[s.id]===true);

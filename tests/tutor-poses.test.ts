@@ -102,7 +102,7 @@ test('«Лук», карта, финал, тёмная тема Telegram, без
   assert.match(js, /const aim=!res&&!done\?`<div class="lv-msgs"><div class="lv-msg ai"><b>\$\{T\.tutor\}<\/b>\$\{k===0\?T\.lukHow:T\.lukAim\}<\/div><\/div>`:'';/);
   assert.match(js, /<img class="lv-archer" src="\$\{TI\('bow'\)\}" alt="" aria-hidden="true"/);
   assert.match(js, /<img class="lv-endpose" src="\$\{TI\('jump'\)\}" alt="" aria-hidden="true"><h2>\$\{T\.lukDone\}/);
-  assert.match(js, /<img class="lv-hero" src="\$\{TI\('walk'\)\}" style="left:\$\{hx-2\}px;top:\$\{hy-109\}px" alt="" aria-hidden="true">/); // стоит на текущей платформе
+  assert.match(js, /<img class="lv-hero" src="\$\{TI\('walk'\)\}" style="left:\$\{hl\(hx\)\};top:\$\{hy-109\}px" alt="" aria-hidden="true">/); // стоит на текущей платформе
   // финал урока у эксперта — медаль урока с лучами, как в закрытой v2 (tests/lesson-medal.test.ts); Тьютор — на карте и в «Луке»
   assert.match(js, /<section class="card lv-end lv-win">\$\{confetti\(\)\}<div class="lv-mdl" aria-hidden="true">/);
   assert.match(js, /html\[data-theme=dark\] \.lv-tsay\.miss \.lv-msg\.ai\{/); // тема приложения — data-theme (Telegram), не системная
@@ -130,7 +130,11 @@ test('финал колледжа: «До серебра» только если
 // Замечания Эльвиры 05.12 (прошла урок участником): Тьютор на карте мелкий, «Лук» без тира, в чате непонятная голова
 test('карта как в закрытой v2: Тьютор 80×120 (05.12 Света: «мелкая фигурка теряется») стоит на платформе, после уровня прыгает и шагает', () => {
   assert.match(js, /\.lv-hero\{position:absolute;z-index:3;width:80px;height:120px;/);
-  assert.match(js, /const MAPX=\[14,120,230,130,20,130,240,120\];/); // x платформ закрытой v2 (PL), шаг по высоте 60
+  assert.match(js, /const MAPX=\[14,120,230,130,20,130,240,120\],MAPW=390;/); // x платформ закрытой v2 (PL), шаг по высоте 60
+  // x — доля ширины закрытой (390 px): на 390 как там, на 360 и 320 сжимается и не обрезается; Тьютор 80 px на платформе 74 px
+  assert.match(js, /const mx=x=>`\$\{\(x\/MAPW\*100\)\.toFixed\(2\)\}%`;/);
+  assert.match(js, /const hl=x=>`calc\(\$\{mx\(x\)\} - 2px\)`;/);
+  assert.match(js, /\.lv-world\{position:absolute;left:0;right:0;bottom:0;height:var\(--h\);max-width:390px;margin:0 auto\}/);
   assert.match(js, /const H=220\+60\*\(sn-1\),pos=i=>\[MAPX\[i%MAPX\.length\],H-80-60\*i\]/);
   assert.match(js, /@keyframes lvjump\{40%\{transform:translateY\(-40px\) rotate\(-6deg\)\}100%\{transform:none\}\}/); // hop закрытой v2
   // прыжок только сразу после пройденного этапа и не по настройке «меньше движения»; потом шаги walk/walk-2 по 220 мс 1,1 с

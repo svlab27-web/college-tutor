@@ -178,9 +178,12 @@ test('«Ваш результат в тетради»: тема с пьедес�
 });
 
 test('финал эксперта: медаль с лучами и конфетти, «Поздравляю, {имя}!», результат из тетради; колледж — как был', () => {
-  assert.match(learn, /if\(S\.game\)\{back\(true\);root\.innerHTML=header\(\)\+winHtml\(indepHtml\)\+nbHtml\(\);S\.view='end';/);
+  assert.match(learn, /if\(S\.game\)\{back\(true\);S\.view='end';root\.innerHTML=header\(\)\+winHtml\(indepHtml\)\+nbHtml\(\);/);
+  // «Ошибка в ФИО?» у эксперта — на финале рядом с поздравлением по имени (с карты урока убрана); форма открывается там же
+  assert.match(learn, /<p class="lv-hi">\$\{esc\(T\.lmHi\(nm\)\)\}<\/p>\$\{S\.me&&S\.me\.registered\?`<div class="lv-nameerr">\$\{nameErrBtn\(\)\}<\/div>\$\{S\.helpOpen==='__name'\?nameErrForm\(\):''\}`:''\}/);
+  assert.match(learn, /const onMap=S\.game&&S\.view==='map',nameHere=!\(S\.game&&\(S\.view==='map'\|\|S\.view==='end'\)\);/);
   assert.match(learn, /<section class="card lv-end lv-win">\$\{confetti\(\)\}<div class="lv-mdl" aria-hidden="true"><i class="rays"><\/i><i class="rib"><\/i><span class="coin">\$\{esc\(lm\.icon\)\}<\/span><\/div>/);
-  assert.match(learn, /<p class="lv-hi">\$\{esc\(T\.lmHi\(nm\)\)\}<\/p><h1>\$\{esc\(lm\.own\?T\.lmName\(lm\.title\):lm\.title\)\}<\/h1>/);
+  assert.match(learn, /:''\}<h1>\$\{esc\(lm\.own\?T\.lmName\(lm\.title\):lm\.title\)\}<\/h1>/);
   assert.match(learn, /nm=String\(u\.first_name\|\|''\)\.trim\(\)\.slice\(0,40\)/); // имя — из Telegram, не ФИО из анкеты
   assert.match(learn, /\$\{extra\}\$\{resultHtml\(\)\}\$\{collectionHtml\(true\)\}/);
   // колледж: прежний финал со своим значком, без медали эксперта
@@ -192,10 +195,9 @@ test('финал эксперта: медаль с лучами и конфет�
 });
 
 test('у эксперта нет золота, серебра и бронзы: карта, главная, коллекция, кабинет автора', () => {
-  // карта урока (только эксперт): медаль урока; до получения — бледная, со звёздами рядом
-  assert.match(learn, /const got=all\|\|!!\(p&&p\.medal\),lm=lMedal\(L\),named=lm\.own\|\|got;/);
-  assert.match(learn, /<div class="lv-medal\$\{got\?'':' off'\}" aria-hidden="true">\$\{esc\(lm\.icon\)\}<\/div><div><div class="eyebrow">\$\{T\.medalLesson\}<\/div><b>\$\{named\?esc\(lm\.title\):T\.starsCount\(total,3\*sN\)\}<\/b>/);
+  // карта урока (только эксперт), как в закрытой v2: карточки медали на экране нет, медаль — кольцом в верхней панели
   const map = fnSrc(learn, 'showMap');
+  assert.doesNotMatch(map, /lv-medal|T\.medalLesson/);
   assert.doesNotMatch(map, /T\.medal\[|medalWhy|medalNext/);
   // главная: значок медали урока у пройденного урока и один счётчик медалей вместо 🥇🥈🥉
   assert.match(learn, /\$\{S\.game\?esc\(lMedal\(l\)\.icon\):T\.medal\[md\]\.split\(' '\)\[0\]\}/);
