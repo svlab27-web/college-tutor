@@ -252,7 +252,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
 .lv-mdl .rib{position:absolute;left:50%;top:-22px;width:60px;height:40px;margin-left:-30px;background:linear-gradient(90deg,#14213d 50%,#b3261e 50%);clip-path:polygon(0 0,100% 0,80% 100%,20% 100%)}
 .lv-mdl .coin{position:absolute;inset:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f1e2b8,#c9a24a 55%,#a8843a);box-shadow:inset 0 0 0 6px #e3c77e,0 8px 0 #8a6c2c;display:grid;place-items:center;font-size:52px;line-height:1}
 @keyframes lvspin{to{transform:rotate(1turn)}}
-.lv-hi{margin:0;font-weight:700;font-size:14px;color:var(--green)}.lv-nameerr{margin:0 0 2px}.lv-win h1{font-size:22px;margin:4px 0 6px}.lv-win h1+p{margin:0}
+.lv-hi{margin:0;font-weight:700;font-size:14px;color:var(--green)}.lv-win h1{font-size:22px;margin:4px 0 6px}.lv-win h1+p{margin:0}
 .lv-res{margin:14px 0 4px;padding:12px 14px;border:2px dashed #c9a24a;border-radius:16px;background:var(--white);text-align:left}.lv-resi{margin-top:8px}.lv-resi b{display:block;font-size:13px}.lv-resi p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .lv-medal.off{filter:grayscale(1);opacity:.45}
 html[data-theme=dark] .lv-win{background:radial-gradient(90% 60% at 50% 18%,#3a3220,var(--white))}html[data-theme=dark] .lv-hi{color:#a9d6b8}
@@ -391,12 +391,11 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     let demo='';
     // consent.js меняет me.needs после согласия — баннер следует за ним, S.canSave обновится при следующем запросе
     if(!S.canSave){const needs=me.needs||[];demo=!me.registered?T.demoGuest:needs.includes('consent')?T.demoConsent:needs.includes('parental_consent')?T.demoParent:''}
-    // эксперт: на карте урока и на главной курса (острова) шапки нет, как в закрытой v2: сверху только панель hud();
-    // «Ошибка в ФИО?» — на финале рядом с поздравлением по имени
-    const onMap=S.game&&(S.view==='map'||S.view==='list'&&S.isl),nameHere=!(S.game&&(S.view==='map'||S.view==='end'||S.view==='list'&&S.isl));
-    const nameBtn=me.registered&&nameHere?nameErrBtn():'';
-    const nameForm=S.helpOpen==='__name'&&nameHere?nameErrForm():'';
-    return `${onMap?'':`<header class="lv-top"><span class="lv-logo" aria-hidden="true">↗</span><span class="lv-brand">${T.brand}</span><span class="lang-switch" role="group" aria-label="Язык · Тіл"><button type="button" data-lang="ru" class="${lang==='ru'?'active':''}">РУС</button><button type="button" data-lang="kk" class="${lang==='kk'?'active':''}">ҚАЗ</button></span><span class="lv-who"><span>${esc(name)}</span><span class="avatar" title="${esc(name)}" aria-label="${esc(name)}">${esc(ini||'·')}</span></span></header>`}${hud()}${nameBtn?`<div style="text-align:right">${nameBtn}</div>`:''}${nameForm}${demo?`<p class="lv-demo" role="status">${demo}</p>`:''}`;
+    // эксперт: шапки приложения нет ни на одном экране участника, как в закрытой v2: сверху только панель hud();
+    // «Ошибка в ФИО?» у эксперта не нужна совсем (Светлана 06.12). Колледж — как был: шапка и кнопка в ней
+    const nameBtn=me.registered&&!S.game?nameErrBtn():'';
+    const nameForm=S.helpOpen==='__name'&&!S.game?nameErrForm():'';
+    return `${S.game?'':`<header class="lv-top"><span class="lv-logo" aria-hidden="true">↗</span><span class="lv-brand">${T.brand}</span><span class="lang-switch" role="group" aria-label="Язык · Тіл"><button type="button" data-lang="ru" class="${lang==='ru'?'active':''}">РУС</button><button type="button" data-lang="kk" class="${lang==='kk'?'active':''}">ҚАЗ</button></span><span class="lv-who"><span>${esc(name)}</span><span class="avatar" title="${esc(name)}" aria-label="${esc(name)}">${esc(ini||'·')}</span></span></header>`}${hud()}${nameBtn?`<div style="text-align:right">${nameBtn}</div>`:''}${nameForm}${demo?`<p class="lv-demo" role="status">${demo}</p>`:''}`;
   }
 
   const nameErrBtn=()=>`<button type="button" class="btn plain lv-small" data-act="nameerr">${T.nameErr}</button>`;
@@ -425,7 +424,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 
   // ── Список уроков ─────────────────────────────────────────
   function list(){
-    stopMap();S.lesson=null;S.view='list';S.isl=false;back(false);
+    stopMap();S.lesson=null;S.view='list';back(false);
     const subs=[...new Set(S.list.map(l=>l.subject))];
     const tabs=subs.length>1?`<div class="lv-tabs" role="tablist">${subs.map(s=>`<button type="button" role="tab" data-sub="${esc(s)}" class="${s===S.subject?'on':''}" aria-selected="${s===S.subject}">${esc((S.list.find(l=>l.subject===s)||{}).subject_title||T.subjects[s]||s)}</button>`).join('')}</div>`:'';
     const ls=S.list.filter(l=>l.subject===S.subject);
@@ -474,7 +473,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Уже 352 px карта во всю ширину (как поле 320 px в закрытой), у левого острова Тьютор ближе (--tl): не задевает подпись соседнего острова
   function tutAt(i){const [x,y]=islXY(i),c=x+55,right=x>=150;return {left:`calc(${pct(c)} ${right?'- 118px':'+ var(--tl,54px)'})`,top:`${Math.max(0,y-59)}px`}}
   function courseMap(ls,tabs){
-    S.view='list';S.isl=true;
+    S.view='list';
     const {all,now,st}=islandsOf(ls),n=all.length,done=all.filter(l=>st(l)==='done').length,key=l=>l.id||l.slug;
     const pts=all.map((_,i)=>{const [x,y]=islXY(i);return [x+54,y+36]}),h=islXY(n-1)[1]+104;
     const dx=[-20,10,-12,6];
@@ -1273,7 +1272,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function winHtml(extra){
     const L=S.lesson,ls=levels(),ss=stations(ls),lm=lMedal(L),u=tg.initDataUnsafe&&tg.initDataUnsafe.user||{},nm=String(u.first_name||'').trim().slice(0,40);
     const total=ss.reduce((a,st)=>a+Math.min(...st.lv.map(j=>lvStars(ls[j]))),0);
-    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(nm))}</p>${S.me&&S.me.registered?`<div class="lv-nameerr">${nameErrBtn()}</div>${S.helpOpen==='__name'?nameErrForm():''}`:''}<h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p>${esc(L.title)}</p><p class="small">${T.starsCount(total,3*ss.length)} · ${T.endLevels(ss.filter(st=>st.lv.every(j=>lvPassed(ls[j]))).length,ss.length)} · ${S.canSave?T.saved:T.notSaved}</p>${extra}${resultHtml()}${collectionHtml(true)}<div class="actions" style="justify-content:center"><button type="button" class="btn secondary" data-act="map">${T.mapBack}</button><button type="button" class="btn primary" data-act="list">${useIslands(S.list.filter(l=>l.subject===S.lesson.subject))?T.crsBack:T.back}</button></div></section>`}
+    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(nm))}</p><h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p>${esc(L.title)}</p><p class="small">${T.starsCount(total,3*ss.length)} · ${T.endLevels(ss.filter(st=>st.lv.every(j=>lvPassed(ls[j]))).length,ss.length)} · ${S.canSave?T.saved:T.notSaved}</p>${extra}${resultHtml()}${collectionHtml(true)}<div class="actions" style="justify-content:center"><button type="button" class="btn secondary" data-act="map">${T.mapBack}</button><button type="button" class="btn primary" data-act="list">${useIslands(S.list.filter(l=>l.subject===S.lesson.subject))?T.crsBack:T.back}</button></div></section>`}
 
   function end(){
     const L=S.lesson,tot=L.steps.length,n=S.solved.size;const p=S.progress;

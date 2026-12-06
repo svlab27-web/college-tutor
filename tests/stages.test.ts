@@ -156,7 +156,7 @@ test('приложение участника: этап не закончен �
   assert.match(learn, /<button type="button" class="lv-start" data-act="end">\$\{T\.mapGet\}<\/button>/);
   // экран карты как в закрытой: без шапки приложения и урока, без карточки медали; сцена на всю ширину и высоту, карточка закреплена снизу
   assert.match(learn, /root\.innerHTML=header\(\)\+`<div class="lv-mapscr">\$\{scene\}\$\{card\}<\/div>`\+matsHtml\(\)\+nbHtml\(\);/);
-  assert.match(learn, /return `\$\{onMap\?'':`<header class="lv-top">/);
+  assert.match(learn, /return `\$\{S\.game\?'':`<header class="lv-top">/);
   assert.match(learn, /\.lv-mapscr\{margin:0 -16px\}/);
   assert.match(learn, /height:max\(var\(--h\),calc\(100dvh - var\(--mt,0px\) - var\(--mp,0px\)\)\)/);
   assert.match(learn, /\.lv-mcard\{position:sticky;bottom:10px;z-index:4;margin:6px 10px 10px;/);
