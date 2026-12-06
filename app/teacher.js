@@ -693,7 +693,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   if(b.dataset.act==='rretry'){delete REP.data[repKey()];render()}});
 
 const minorOf=s=>s.minor!==undefined&&s.minor!==null?s.minor:s.birth?ageOf(s.birth)<18:false;
-const birthText=s=>s.birth?`${T.age(ageOf(s.birth))} · ${fmtBirth(s.birth)}`:s.year?T.yearBorn(s.year):'';
+const birthText=s=>window.Ed&&window.Ed.expert?'':s.birth?`${T.age(ageOf(s.birth))} · ${fmtBirth(s.birth)}`:s.year?T.yearBorn(s.year):'';
 function roster(){if(LIVE&&!LIVE.gid)return `<h1>${T.rosterTitle}</h1><div class="card muted">${T.noGroups}</div>${newGroupCard(true)}`;
   const g=LIVE?null:(S.groups.find(x=>x.id===cur)||S.groups[0]);if(!LIVE&&!g)return '';const R=LIVE?(LIVE.st[LIVE.gid]||[]):rosterOf(g);
   const minor=minorOf,wait=R.filter(s=>minor(s)&&!s.consent),inn=R.filter(s=>s.used!==null),errs=R.filter(s=>s.err);
@@ -930,9 +930,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
     s.consent={ref,parent};save();closeModal();render();toast(T.cSaved)}
   if(a==='edit'){const s=findS(b.dataset.s);if(!s)return;modal(`<h2>${T.eTitle}</h2>${s.err?`<p class="muted">⚠ ${T.errMsg}</p>`:''}
     <label class="f" for="e-name">${T.eName}</label><input class="i" id="e-name" maxlength="120" value="${esc(s.name)}">
-    <label class="f" for="e-birth">${T.eBirth}</label><input class="i" type="date" id="e-birth" value="${s.birth||''}">
+    ${window.Ed&&window.Ed.expert?'':`<label class="f" for="e-birth">${T.eBirth}</label><input class="i" type="date" id="e-birth" value="${s.birth||''}">`}
     <div class="row" style="margin-top:14px"><button class="btn primary" data-act="editSave" data-s="${s.id}">${T.save}</button><button class="btn plain" data-close>${T.close}</button></div>`)}
-  if(a==='editSave'){const s=findS(b.dataset.s);const n=document.getElementById('e-name').value.trim(),bd=document.getElementById('e-birth').value;if(!s||!n)return;
+  if(a==='editSave'){const s=findS(b.dataset.s);const n=document.getElementById('e-name').value.trim(),eb=document.getElementById('e-birth'),bd=eb?eb.value:'';if(!s||!n)return;
     if(s.live){const body={full_name:n};if(bd)body.birth_date=bd;liveDo(api('PATCH','/curator/students/'+s.id,body),T.eSaved);return}
     if(!bd)return;s.name=n;s.birth=bd;s.err=false;save();closeModal();render();toast(T.eSaved)}
   if(a==='sadd'){const n=document.getElementById('s-name'),bd=document.getElementById('s-birth');if(!n.value.trim()){n.focus();return}if(!bd.value){bd.focus();return}

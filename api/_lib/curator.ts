@@ -59,6 +59,8 @@ export const birthRangeText = () => `с ${birthMinYear()} по 2020`;
 
 export function rosterFields(body: Record<string, unknown>, required: boolean): RosterFields {
   const out: RosterFields = {};
+  // Эксперт: дату рождения не спрашиваем и не храним (решение Светланы 06.12) — только ФИО
+  if (isExpert()) body = Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'birth_date' && k !== 'birth_year'));
   if ('full_name' in body || required) {
     const name = typeof body.full_name === 'string' ? body.full_name.trim().replace(/\s+/g, ' ') : '';
     if (!NAME.test(name) || !name.includes(' ')) {
@@ -82,7 +84,7 @@ export function rosterFields(body: Record<string, unknown>, required: boolean): 
     out.birth_year = y;
     out.birth_date = null;
   }
-  if (required && out.birth_year === undefined) {
+  if (required && out.birth_year === undefined && !isExpert()) {
     throw new HttpError(400, 'birth_required', 'Укажите дату рождения (или хотя бы год) — от неё зависит согласие родителя.');
   }
   return out;

@@ -88,8 +88,7 @@ async function newLink(group = streamId, extra: Record<string, unknown> = {}): P
 }
 
 const form = (o: Record<string, unknown> = {}) => ({
-  full_name: 'Сейткали Арман',
-  birth_year: 1995,
+  full_name: 'Сейткали Арман', // дату рождения у эксперта не спрашиваем (06.12)
   consent: true,
   doc_version: EXPERT_CONSENT_VERSION, // у эксперта свой текст согласия — своя версия
   ...o,
@@ -186,11 +185,8 @@ test('анкета: без ссылки в initData, без согласия, с
     [token, form({ consent: false }), 400, 'consent_required'],
     [token, form({ doc_version: 'old' }), 409, 'consent_outdated'],
     [token, form({ doc_version: CONSENT_DOC_VERSION }), 409, 'consent_outdated'], // текст колледжа — не тот
-    [token, form({ birth_date: '2000-02-31' }), 400, 'bad_birth_date'],
     [token, form({ full_name: 'Арман' }), 400, 'bad_name'],
     [token, form({ full_name: '<b>Х</b> Y' }), 400, 'bad_name'],
-    [token, form({ birth_year: 1900 }), 400, 'bad_birth_year'],
-    [token, form({ birth_year: undefined }), 400, 'bad_birth_year'],
   ];
   for (const [sp, body, status, error] of cases) {
     const r = await call('POST', '/api/join', tg, { startParam: sp, body });
@@ -200,32 +196,27 @@ test('анкета: без ссылки в initData, без согласия, с
   assert.equal(n, 0);
 });
 
-test('младше 18 по ссылке курса не записываем — курс для взрослых, ребёнок через родителя; ничего не пишем', opts, async () => {
+test('анкета эксперта без даты рождения: записывает, прогресс сохраняется, дату не храним, даже если её прислали', opts, async () => {
   const token = await newLink();
-  const y = new Date().getUTCFullYear();
-  const child = await register(token, { full_name: 'Омарова Дана', birth_year: y - 15 });
-  assert.deepEqual([child.status, child.body.error], [400, 'adults_only']);
-  const [{ n }] = await db()<{ n: number }[]>`select count(*)::int as n from users where telegram_user_id = ${child.tg}`;
-  assert.equal(n, 0);
-  // 18 в этом году: по одному году — отказ (весь год 18-летия — несовершеннолетний), с полной датой — взрослый
-  assert.equal((await register(token, { full_name: 'Ермекова Сабина', birth_year: y - 18 })).body.error, 'adults_only');
-  const adult = await register(token, { full_name: 'Ермеков Олжас', birth_date: `${y - 18}-01-01` });
-  assert.deepEqual([adult.status, adult.body.minor, adult.body.can_save_progress], [200, false, true]);
+  const r = await register(token, { full_name: 'Омарова Дана' });
+  assert.deepEqual([r.status, r.body.can_save_progress, r.body.needs], [200, true, []], JSON.stringify(r.body));
+  const old = await register(token, { full_name: 'Ермеков Олжас', birth_year: 2015, birth_date: '2015-01-01' }); // старая анкета
+  assert.equal(old.status, 200, JSON.stringify(old.body));
+  const rows = await db()<{ birth_year: number | null; birth_date: string | null }[]>`
+    select birth_year, birth_date::text from users where telegram_user_id in (${r.tg}, ${old.tg})`;
+  assert.deepEqual(rows.map((x) => [x.birth_year, x.birth_date]), [[null, null], [null, null]]);
 });
 
-test('кабинет эксперта: участнику младше 18 дату не поставить и такого не добавить (как в анкете)', opts, async () => {
+test('кабинет эксперта: дату рождения не правим и не храним, только ФИО', opts, async () => {
   const token = await newLink();
-  const y = new Date().getUTCFullYear();
-  const adult = await register(token, { full_name: 'Нуриева Алия', birth_year: 1990 });
+  const adult = await register(token, { full_name: 'Нуриева Алия' });
   assert.equal(adult.status, 200);
   const [{ id }] = await db()<{ id: string }[]>`select id from users where telegram_user_id = ${adult.tg}`;
-  const patch = await call('PATCH', `/api/curator/students/${id}`, authorTg, { body: { birth_date: `${y - 12}-03-01` } });
-  assert.deepEqual([patch.status, patch.body.error], [400, 'adults_only']);
-  const [{ birth_year }] = await db()<{ birth_year: number }[]>`select birth_year from users where id = ${id}`;
-  assert.equal(birth_year, 1990);
-  const add = await call('POST', '/api/curator/students', authorTg, { body: { group_id: streamId, full_name: 'Кравец Ия', birth_year: y - 10 } });
-  assert.deepEqual([add.status, add.body.error], [400, 'adults_only']);
-  assert.equal((await call('PATCH', `/api/curator/students/${id}`, authorTg, { body: { full_name: 'Нуриева Алия Маратовна' } })).status, 200); // только ФИО — можно
+  const patch = await call('PATCH', `/api/curator/students/${id}`, authorTg, { body: { birth_date: '2012-03-01' } });
+  assert.deepEqual([patch.status, patch.body.error], [400, 'nothing_to_update']); // дата рождения у эксперта не принимается
+  const [{ birth_year }] = await db()<{ birth_year: number | null }[]>`select birth_year from users where id = ${id}`;
+  assert.equal(birth_year, null);
+  assert.equal((await call('PATCH', `/api/curator/students/${id}`, authorTg, { body: { full_name: 'Нуриева Алия Маратовна' } })).status, 200);
 });
 
 test('ученик в базе открыл ссылку другого потока — сразу в поток, без анкеты; повторно — «уже ваш»', opts, async () => {
@@ -454,13 +445,9 @@ test('«доступ до» — на курс: истёк курс А — его
   assert.deepEqual([ans.status, ans.body.error], [403, 'access_ended']);
 });
 
-test('год рождения: у эксперта — с 1920, в колледже — с 1950', opts, async () => {
-  const token = await newLink(streamId);
-  const old = await register(token, { full_name: 'Ахметова Роза', birth_year: 1940 });
-  assert.equal(old.status, 200, JSON.stringify(old.body));
-  const tooOld = await register(token, { full_name: 'Ахметов Ерлан', birth_year: 1919 });
-  assert.deepEqual([tooOld.status, tooOld.body.error], [400, 'bad_birth_year']);
+test('год рождения в колледже — с 1950; у эксперта дату рождения не спрашиваем', opts, async () => {
   await withCollege(async () => assert.throws(() => rosterFields({ birth_year: 1940 }, false), /с 1950 по 2020/));
+  assert.deepEqual(rosterFields({ full_name: 'Ахметова Роза', birth_year: 1940 }, true), { full_name: 'Ахметова Роза' });
 });
 
 test('эксперт — только русский: анкета с казахским Telegram и ui_language kk — язык ru', opts, async () => {
