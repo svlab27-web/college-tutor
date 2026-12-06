@@ -96,7 +96,7 @@ test('карта: пройденный этап со звёздами, теку�
   const { html } = client({ solved: ['v1', 'l1'] });
   const p = plats(html);
   assert.match(p[0], /^<button type="button" class="lv-pl done" [^>]*data-lvl="0"[^>]*><span class="n" aria-hidden="true">✓<\/span><span class="st">⭐⭐⭐<\/span>/);
-  assert.match(p[1], /^<button type="button" class="lv-pl" [^>]*data-lvl="2" aria-label="Уровень 2 из 4\. Видео 2\. вы здесь">/);
+  assert.match(p[1], /^<button type="button" class="lv-pl hr l" [^>]*data-lvl="2" aria-label="Уровень 2 из 4\. Видео 2\. вы здесь">/);
   for (const [i, lv] of [[2, 4], [3, 6]] as const) {
     assert.match(p[i], new RegExp(`^<button type="button" class="lv-pl lock" [^>]*data-lvl="${lv}" aria-label="Уровень ${i + 1} из 4\\. [^"]*\\. Сначала пройдите уровень 2" aria-disabled="true">`));
   }
@@ -163,4 +163,16 @@ test('«‹ Предыдущий урок» — в нижней карточке
   const card = (h: string) => /<div class="lv-mcard">.*?<\/div><\/div>/s.exec(h)?.[0] ?? '';
   assert.match(card(client({ prev: true }).html), /data-lvl="0">Начать уровень<\/button><button class="lv-prevl">‹ Предыдущий урок<\/button><\/div>/);
   assert.doesNotMatch(client().html, /lv-prevl/);
+});
+
+test('кружок номера у платформы с Тьютором — сбоку, а не под ним (Светлана 06.12)', () => {
+  // начало: Тьютор на 1-й платформе (x=14, слева) — кружок справа от неё; остальные — как были, над серединой
+  const a = plats(client().html);
+  assert.match(a[0], /class="lv-pl hr r"/);
+  assert.ok(a.slice(1).every((p) => !/ hr /.test(p)));
+  // всё пройдено: Тьютор на последней (x=130) — кружок слева, флаг 🏁 справа не задевает
+  const b = plats(client({ solved: steps.map((x) => x.id) }).html);
+  assert.match(b[3], /class="lv-pl done hr l"/);
+  assert.equal(b.filter((p) => / hr /.test(p)).length, 1);
+  assert.match(learn, /\.lv-pl\.hr \.n\{top:-4px;transform:none\}\.lv-pl\.hr\.r \.n\{left:calc\(100% \+ 6px\)\}\.lv-pl\.hr\.l \.n\{left:auto;right:calc\(100% \+ 6px\)\}/);
 });
