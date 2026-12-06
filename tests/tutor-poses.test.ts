@@ -139,7 +139,7 @@ test('карта как в закрытой v2: Тьютор 80×120 (05.12 Св
   assert.match(js, /@keyframes lvjump\{40%\{transform:translateY\(-40px\) rotate\(-6deg\)\}100%\{transform:none\}\}/); // hop закрытой v2
   // прыжок только сразу после пройденного этапа и не по настройке «меньше движения»; потом шаги walk/walk-2 по 220 мс 1,1 с
   assert.match(js, /jump=!!h&&from>=0&&from!==sci&&!matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches/);
-  assert.match(js, /setInterval\(\(\)=>\{h\.src=k\+\+%2\?TI\('walk'\):TI\('walk-2'\)\},220\);setTimeout\(\(\)=>\{clearInterval\(t\);h\.src=TI\('walk'\);h\.classList\.remove\('hop'\)\},1100\)/);
+  assert.match(js, /setInterval\(\(\)=>\{h\.src=k\+\+%2\?TI\('walk'\):TI\('walk-2'\)\},220\);S\.mapT\.push\(t\);at\(\(\)=>\{clearInterval\(t\);h\.src=TI\('walk'\);h\.classList\.remove\('hop'\)\},1100\)/);
 });
 
 test('«Лук» как тир в закрытой v2: мишени покачиваются, кольцо вздрагивает, «+1 ⭐» всплывает, конфетти на итоге', () => {

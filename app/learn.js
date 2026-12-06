@@ -57,7 +57,7 @@
     podNo:'Спасибо за честный ответ, так и задумано. Если есть хотя бы одно «нет», пересмотрите оценку или проверьте другую тему: нужна тема, где на все четыре вопроса твёрдое «да».',podRescore:'Пересмотреть оценку',podOther:t=>`Проверить тему «${t}»`,podNoRows:'Сначала оцените темы на предыдущем уровне.',podChosen:t=>`Ваша тема: «${t}»`,nbLegend:(a,b,m)=>`Баллы от ${a} до ${b}, Σ: сумма из ${m}.`,nbTopic:'Тема',
     nbTitle:'📓 Моя тетрадь',nbCopy:'Скопировать тетрадь',nbCopied:'Тетрадь скопирована.',nbCopyFail:'Не удалось скопировать. Выделите текст и скопируйте вручную.',collection:'Коллекция медалей',
     medalLesson:'Медаль урока',mapAll:'Все уровни пройдены',locked:n=>`Сначала пройдите уровень ${n}`,here:'вы здесь',
-    prevLv:'‹ Предыдущий уровень',mapLeft:n=>`осталось ${n}`,mapVideo:n=>`Видео ${n}`,mapShots:n=>`${n} ${plural(n,['выстрел','выстрела','выстрелов'])}`,mapMedal:'Медаль получена',mapGet:'Открыть медаль',
+    prevLv:'‹ Предыдущий уровень',mapList:'‹ Все уроки',mapLeft:n=>`осталось ${n}`,mapVideo:n=>`Видео ${n}`,mapShots:n=>`${n} ${plural(n,['выстрел','выстрела','выстрелов'])}`,mapMedal:'Медаль получена',mapGet:'Открыть медаль',
     starsHow:'Звёзды: ★★★ с первой попытки без подсказок, ★★ с первой попытки с подсказкой, ★ не с первой попытки.',starsCount:(a,b)=>`⭐ ${a} из ${b}`,endLevels:(a,b)=>`Уровней пройдено: ${a} из ${b}`,starsAria:n=>`Звёзд: ${n} из 3`,
     // A14 «Лук»: серия вопросов-мишеней, звёзды уровня по попаданиям с первого выстрела
     lukName:n=>`🎯 Тир: ${n} ${plural(n,['вопрос','вопроса','вопросов'])}`,lukShot:(a,b)=>`Выстрел ${a} из ${b}`,
@@ -121,7 +121,7 @@
     podNo:'Адал жауап, солай болуы керек. Бір «жоқ» болса да, бағалауды қайта қараңыз немесе басқа тақырыпты тексеріңіз, барлық сұраққа нақты «иә» деп жауап бергенше.',podRescore:'Бағалауды қайта қарау',podOther:t=>`«${t}» тақырыбын тексеру`,podNoRows:'Алдымен жоғарыдағы деңгейде тақырыптарды бағалаңыз.',podChosen:t=>`Сіздің тақырыбыңыз: «${t}»`,nbLegend:(a,b,m)=>`Балдар ${a}-ден ${b}-ге дейін, Σ: ${m} ішінен қосынды.`,nbTopic:'Тақырып',
     nbTitle:'📓 Менің дәптерім',nbCopy:'Дәптерді көшіру',nbCopied:'Дәптер көшірілді.',nbCopyFail:'Көшіру мүмкін болмады. Мәтінді белгілеп, қолмен көшіріңіз.',collection:'Медальдар жинағы',
     medalLesson:'Сабақ медалі',mapAll:'Барлық деңгей өтілді',locked:n=>`Алдымен ${n}-деңгейді өтіңіз`,here:'сіз осындасыз',
-    prevLv:'‹ Алдыңғы деңгей',mapLeft:n=>`${n} қалды`,mapVideo:n=>`${n}-бейне`,mapShots:n=>`${n} атыс`,mapMedal:'Медаль алынды',mapGet:'Медальді ашу',
+    prevLv:'‹ Алдыңғы деңгей',mapList:'‹ Барлық сабақтар',mapLeft:n=>`${n} қалды`,mapVideo:n=>`${n}-бейне`,mapShots:n=>`${n} атыс`,mapMedal:'Медаль алынды',mapGet:'Медальді ашу',
     starsHow:'Жұлдыздар: ★★★ бірінші әрекеттен кеңессіз, ★★ бірінші әрекеттен кеңеспен, ★ бірінші әрекеттен емес.',starsCount:(a,b)=>`⭐ ${a}/${b}`,endLevels:(a,b)=>`Өтілген деңгейлер: ${a}/${b}`,starsAria:n=>`Жұлдыз: ${n}/3`,
     lukName:n=>`🏹 Садақ: ${n} сұрақ`,lukShot:(a,b)=>`Атыс ${a}/${b}`,
     lukHow:'Дұрыс жауабы бар нысананы басыңыз. Деңгей жұлдыздары бірінші атыстан дәл тигендер бойынша есептеледі. Тимесе, кеңес шығады, қайта атыңыз.',
@@ -155,7 +155,11 @@
   wait.textContent='html.lv-wait .app{visibility:hidden}';document.head.appendChild(wait);html.classList.add('lv-wait');
   const showProto=()=>html.classList.remove('lv-wait');setTimeout(()=>(window.EdReady||Promise.resolve()).then(()=>{if(!(window.Ed&&window.Ed.expert))showProto()}),5000); // в expert прототипа колледжа нет — ждём режим
 
-  const S={marked:{},tutor:{},busy:false,code:{},out:{},labX:{},first:{},stats:null,helpOpen:null,me:null,canSave:false,list:[],subject:null,lesson:null,progress:null,idx:0,hints:{},showSimple:{},sel:{},result:{},reveal:{},solved:new Set(),firstTry:null,trOpen:{},autoMark:{},game:false,view:'list',justDone:null,neutral:new Set(),entered:null,miss:{},lukSum:false,lukAnim:null};
+  const S={marked:{},tutor:{},busy:false,code:{},out:{},labX:{},first:{},stats:null,helpOpen:null,me:null,canSave:false,list:[],subject:null,lesson:null,progress:null,idx:0,hints:{},showSimple:{},sel:{},result:{},reveal:{},solved:new Set(),firstTry:null,trOpen:{},autoMark:{},game:false,view:'list',justDone:null,neutral:new Set(),entered:null,miss:{},lukSum:false,lukAnim:null,mapT:[]};
+  // Таймеры прыжка Тьютора на карте: уходим с карты (уровень, список, новая карта) — снимаем, чтобы старый прыжок не дорисовался
+  const stopMap=()=>{for(const t of S.mapT){clearTimeout(t);clearInterval(t)}S.mapT=[]};
+  // Кнопка «Назад» Telegram работает в Telegram 6.1+; без неё (браузер, стенд, старый клиент) над картой своя «‹ Все уроки»
+  const tgBack=()=>!!(tg.initData&&tg.BackButton&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'));
   let root;
 
   window.MeReady.then(async me=>{
@@ -223,7 +227,7 @@ html[data-theme=dark] .lv-win{background:radial-gradient(90% 60% at 50% 18%,#3a3
 .lv-mhead{display:flex;gap:12px;align-items:center}.lv-mhead .lv-medal{margin:0;font-size:38px}.lv-mhead p{margin:2px 0 0}
 /* «Проходка» как в закрытой v2: экран карты — сцена на всю ширину и высоту (небо, облака, холмы, платформы снизу вверх, флаг у последней), внизу закреплённая карточка.
    Зелёного в фирменном виде нет: платформы и холмы песочные, как земля в тире. Координаты по ширине закрытой (390 px) в процентах: на узком экране сжимаются, не обрезаются */
-.lv-mapscr{margin:0 -16px}
+.lv-mapscr{margin:0 -16px}.lv-maptop{padding-top:2px}
 .lv-scene{position:relative;overflow:hidden;line-height:normal;height:var(--h);height:max(var(--h),calc(100vh - var(--mt,0px) - var(--mp,0px)));height:max(var(--h),calc(100dvh - var(--mt,0px) - var(--mp,0px)));background:linear-gradient(180deg,#cdd6e8 0%,#eef0f5 55%,var(--bg) 100%)}
 .lv-world{position:absolute;left:0;right:0;bottom:0;height:var(--h);max-width:390px;margin:0 auto}
 .lv-cloud{position:absolute;background:#fff;border-radius:40px;opacity:.9}.lv-hill{position:absolute;border-radius:50%;background:#e8dcc0}.lv-hill+.lv-hill{background:#dccba3}.lv-flag{position:absolute;font-size:30px}
@@ -334,7 +338,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 
   // ── Список уроков ─────────────────────────────────────────
   function list(){
-    S.lesson=null;S.view='list';back(false);
+    stopMap();S.lesson=null;S.view='list';back(false);
     const subs=[...new Set(S.list.map(l=>l.subject))];
     const tabs=subs.length>1?`<div class="lv-tabs" role="tablist">${subs.map(s=>`<button type="button" role="tab" data-sub="${esc(s)}" class="${s===S.subject?'on':''}" aria-selected="${s===S.subject}">${esc((S.list.find(l=>l.subject===s)||{}).subject_title||T.subjects[s]||s)}</button>`).join('')}</div>`:'';
     const ls=S.list.filter(l=>l.subject===S.subject);
@@ -411,6 +415,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const MAPX=[14,120,230,130,20,130,240,120],MAPW=390; // x платформ закрытой v2 (PL), снизу вверх; ширина её экрана
   const mx=x=>`${(x/MAPW*100).toFixed(2)}%`; // x закрытой → доля ширины сцены: на 390 px как там, уже — сжимается
   function showMap(toTop){
+    stopMap();
     const L=S.lesson,steps=L.steps,ls=levels(),n=ls.length,ci=curLv(ls),all=ci>=n;
     S.view='map';S.lukSum=false;S.lukAnim=null;if(S.helpOpen==='__name')S.helpOpen=null;
     const ss=stations(ls),sn=ss.length,sci=all?sn:stOfLv(ss,ci),from=S.justDone!==null?stOfLv(ss,S.justDone):-1;
@@ -433,8 +438,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const title=all?T.mapMedal:`${cs.g?esc(cs.g):clv.luk?T.lukName(clv.idx.length):esc(cx.title)}${cx.video&&shots?` + ${T.mapShots(shots)}`:''}`;
     const card=`<div class="lv-mcard"><div class="k">${all?T.mapAll:`${T.levelOf(sci+1,sn)} · ${T.mapLeft(sn-sci)}`}</div><div class="tt">${title}</div>${all?`<button type="button" class="lv-start" data-act="end">${T.mapGet}</button>`:`<button type="button" class="lv-start" data-lvl="${ci}">${T.go}</button>`}</div>`;
     // Экран карты как в закрытой: шапки урока и карточки медали нет (медаль и «‹ Назад» — в верхней панели, она встанет над сценой;
-    // пока её нет — кнопка «Назад» Telegram). header() на карте отдаёт только плашку демо-режима (и верхнюю панель, когда её добавят)
-    root.innerHTML=header()+`<div class="lv-mapscr">${scene}${card}</div>`+matsHtml()+nbHtml();
+    // пока её нет — кнопка «Назад» Telegram, а где её нет — маленькая «‹ Все уроки» над сценой). header() на карте отдаёт только плашку демо-режима
+    const out=tgBack()?'':`<div class="lv-maptop"><button type="button" class="btn plain lv-small" data-act="list">${T.mapList}</button></div>`;
+    root.innerHTML=header()+out+`<div class="lv-mapscr">${scene}${card}</div>`+matsHtml()+nbHtml();
     S.justDone=null;
     back(true);
     // Сцена на всю высоту экрана: до неё (верхняя панель, плашка) — --mt, под ней закреплённая карточка — --mp; платформы стоят снизу сцены, над карточкой
@@ -448,9 +454,11 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       const end=mt+sc.offsetHeight,top=end-H,a=Math.max(mt,top+Math.min(hy,py)-125),b=Math.min(end,top+Math.max(hy,py)+105),bt=bar?bar.offsetHeight:0,bb=innerHeight-mp;
       if(b>bb)window.scrollTo(0,Math.max(0,Math.min(a-bt,(a+b)/2-(bt+bb)/2)))}
     if(jump){
+      for(const p of['jump','walk-2'])new Image().src=TI(p); // кадры прыжка и шага — заранее, чтобы Тьютор не мигал при смене
+      const at=(f,ms)=>S.mapT.push(setTimeout(f,ms));
       h.style.transition='none';h.style.left=hl(px);h.style.top=`${py-109}px`;void h.offsetWidth;h.style.transition='';
-      setTimeout(()=>{h.src=TI('jump');h.classList.add('hop');h.style.left=hl(hx);h.style.top=`${hy-109}px`;
-        setTimeout(()=>{let k=0;const t=setInterval(()=>{h.src=k++%2?TI('walk'):TI('walk-2')},220);setTimeout(()=>{clearInterval(t);h.src=TI('walk');h.classList.remove('hop')},1100)},700)},350)}
+      at(()=>{h.src=TI('jump');h.classList.add('hop');h.style.left=hl(hx);h.style.top=`${hy-109}px`;
+        at(()=>{let k=0;const t=setInterval(()=>{h.src=k++%2?TI('walk'):TI('walk-2')},220);S.mapT.push(t);at(()=>{clearInterval(t);h.src=TI('walk');h.classList.remove('hop')},1100)},700)},350)}
   }
   // A14 «Лук»: выстрел = шаг-выбор; верный ответ знает только сервер (/api/answer). Промах честный: мишень «мимо»,
   // подсказка до следующего выстрела. A12: Тьютор с луком целится, радуется попаданию, при промахе даёт подсказку.
@@ -511,7 +519,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const prevSt=()=>{const ls=levels(),ss=stations(ls),k=stOfLv(ss,lvOf(ls,S.idx));return k>0?ss[k-1]:null};
   const prevBtn=()=>prevSt()?`<button type="button" class="btn plain" data-act="prevlv">${T.prevLv}</button>`:'';
   function enterLvl(i,play){const ls=levels(),lv=ls[i];if(!lv)return;
-    S.helpOpen=null;S.entered={lvl:i,was:lvPassed(lv)};S.lukSum=false;S.flow=!!play||!lvPassed(lv);
+    stopMap();S.helpOpen=null;S.entered={lvl:i,was:lvPassed(lv)};S.lukSum=false;S.flow=!!play||!lvPassed(lv);
     if(lv.luk){const j=lv.idx.find(k=>!passed(S.lesson.steps[k]));S.idx=j===undefined?lv.idx[0]:j;showLuk(true);return} // продолжаем с первого непройденного выстрела
     S.idx=lv.idx[0];S.partDone=null;lesson(true);
     if(play){const v=root.querySelector('video[data-to]');if(v)v.play().catch(()=>{})}}
@@ -1084,7 +1092,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const L=S.lesson,tot=L.steps.length,n=S.solved.size;const p=S.progress;
     const ft=p&&p.independent?p.independent.first_try:S.firstTry;
     const indepSolved=L.steps.some(s=>s.independent&&S.solved.has(s.id)),indepHtml=indepSolved?`<p>${ft?T.firstTry:T.notFirst}</p>`:'';
-    if(S.game){back(true);S.view='end';root.innerHTML=header()+winHtml(indepHtml)+nbHtml();window.scrollTo(0,0);return} // эксперт: одна медаль урока
+    if(S.game){back(true);S.view='end';S.justDone=null;root.innerHTML=header()+winHtml(indepHtml)+nbHtml();window.scrollTo(0,0);return} // эксперт: одна медаль урока
     // Значок колледжа: сохранено — считает сервер; демо — по этой сессии, той же формулой
     let md=p&&p.medal!==undefined?p.medal:null;
     if(!S.canSave&&n===tot){const hints=Object.values(S.hints).reduce((a,b)=>a+b,0),all=L.steps.every(s=>S.first[s.id]===true);

@@ -178,7 +178,7 @@ test('«Ваш результат в тетради»: тема с пьедес�
 });
 
 test('финал эксперта: медаль с лучами и конфетти, «Поздравляю, {имя}!», результат из тетради; колледж — как был', () => {
-  assert.match(learn, /if\(S\.game\)\{back\(true\);S\.view='end';root\.innerHTML=header\(\)\+winHtml\(indepHtml\)\+nbHtml\(\);/);
+  assert.match(learn, /if\(S\.game\)\{back\(true\);S\.view='end';S\.justDone=null;root\.innerHTML=header\(\)\+winHtml\(indepHtml\)\+nbHtml\(\);/);
   // «Ошибка в ФИО?» у эксперта — на финале рядом с поздравлением по имени (с карты урока убрана); форма открывается там же
   assert.match(learn, /<p class="lv-hi">\$\{esc\(T\.lmHi\(nm\)\)\}<\/p>\$\{S\.me&&S\.me\.registered\?`<div class="lv-nameerr">\$\{nameErrBtn\(\)\}<\/div>\$\{S\.helpOpen==='__name'\?nameErrForm\(\):''\}`:''\}/);
   assert.match(learn, /const onMap=S\.game&&S\.view==='map',nameHere=!\(S\.game&&\(S\.view==='map'\|\|S\.view==='end'\)\);/);
