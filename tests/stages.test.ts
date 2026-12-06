@@ -152,7 +152,7 @@ test('приложение участника: этап не закончен �
   assert.match(learn, /`\$\{T\.levelOf\(sci\+1,sn\)\} · \$\{T\.mapLeft\(sn-sci\)\}`/);
   assert.match(learn, /<button type="button" class="lv-start" data-lvl="\$\{ci\}">\$\{T\.go\}<\/button>/);
   // всё пройдено: «Медаль получена» (медаль урока дают за пройденный урок), кнопка — на финал
-  assert.match(learn, /mapMedal:'Медаль получена'/);
+  assert.match(learn, /mapMedal:'Медаль получена',mapGet:'Открыть медаль',/);
   assert.match(learn, /<button type="button" class="lv-start" data-act="end">\$\{T\.mapGet\}<\/button>/);
   // экран карты как в закрытой: без шапки приложения и урока, без карточки медали; сцена на всю ширину и высоту, карточка закреплена снизу
   assert.match(learn, /root\.innerHTML=header\(\)\+`<div class="lv-mapscr">\$\{scene\}\$\{card\}<\/div>`\+matsHtml\(\)\+nbHtml\(\);/);
