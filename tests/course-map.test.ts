@@ -40,10 +40,10 @@ test('перевод: значок острова тот же', () => {
   assert.deepEqual(structureDiff(structureOf(ru), structureOf({ ...ru, icon: '🗺' })), ['icon']);
 });
 
-// ── Экран курса в песочнице: list() и всё до prevBtn из learn.js; вокруг — заглушки приложения ──
+// ── Экран курса в песочнице: list() и всё до prevLessonBtn из learn.js; вокруг — заглушки приложения ──
 const from = learn.indexOf('  function list(){');
-const to = learn.indexOf('\n', learn.indexOf('  const prevBtn=L=>'));
-const code = learn.slice(from, to) + '\n;globalThis.api={list,useIslands,prevLessonOf,prevBtn};';
+const to = learn.indexOf('\n', learn.indexOf('  const prevLessonBtn=L=>'));
+const code = learn.slice(from, to) + '\n;globalThis.api={list,useIslands,prevLessonOf,prevLessonBtn};';
 // T: любой ключ — и строка (имя ключа), и функция (имя ключа с аргументами)
 const T = new Proxy({}, {
   get: (_, k) => {
@@ -69,13 +69,14 @@ function screen(list: L[], opts: { subject?: string; soon?: Rec[]; crsAt?: Rec }
     header: () => '<header></header>',
     statsBar: () => '',
     back: () => {},
+    stopMap: () => {},
     window: { scrollTo: () => {} },
     matchMedia: () => ({ matches: false }),
     requestAnimationFrame: () => 0,
     setTimeout: () => 0,
   };
   vm.runInNewContext(code, ctx);
-  const api = ctx.api as unknown as { list: () => void; useIslands: (ls: L[]) => boolean; prevLessonOf: (l: L) => L | null; prevBtn: (l: L) => string };
+  const api = ctx.api as unknown as { list: () => void; useIslands: (ls: L[]) => boolean; prevLessonOf: (l: L) => L | null; prevLessonBtn: (l: L) => string };
   api.list();
   const html = root.innerHTML;
   // острова по порядку: состояние, подпись, что откроет нажатие
@@ -151,19 +152,22 @@ test('«‹ Предыдущий урок»: со 2-го опубликован�
   const sorted = screen([pub1, hidden, pub3]).api; // список с сервера уже по порядку (order)
   assert.equal(sorted.prevLessonOf(pub3)?.id, 'id-01');
   assert.equal(sorted.prevLessonOf(pub1), null);
-  assert.equal(sorted.prevBtn(pub1), '');
-  assert.equal(sorted.prevBtn(pub3), '<button type="button" class="btn plain lv-prevl" data-open="id-01">prevLesson</button>');
+  assert.equal(sorted.prevLessonBtn(pub1), '');
+  assert.equal(sorted.prevLessonBtn(pub3), '<button type="button" class="btn plain lv-small lv-prevl" data-open="id-01">prevLesson</button>');
   assert.equal(sorted.useIslands([pub1, hidden]), false);
   assert.equal(sorted.useIslands([pub1, hidden, pub3]), true);
   const one = screen([pub1, hidden]); // опубликован один урок: список, как сейчас
   assert.equal(one.islands.length, 0);
   assert.doesNotMatch(one.html, /lv-week/); // у эксперта без «Неделя N» и «Дополнительно»
   assert.match(one.html, /class="lv-card" data-open="id-01"/);
-  assert.equal(one.api.prevBtn(pub1), '');
+  assert.equal(one.api.prevLessonBtn(pub1), '');
 });
 
-test('приложение: «‹ Предыдущий урок» в шапке карты урока, Тьютор в прыжке на пьедестале, «Можно голосом»', () => {
-  assert.match(learn, /\$\{T\.all\}<\/button>\$\{prevBtn\(L\)\}/); // место согласуем после слияния карты урока
+test('приложение: «‹ Предыдущий урок» в нижней карточке карты урока, Тьютор в прыжке на пьедестале, «Можно голосом»', () => {
+  // карта урока как в закрытой (#147): шапки нет, кнопка — в карточке под «Начать уровень»
+  assert.match(learn, /data-lvl="\$\{ci\}">\$\{T\.go\}<\/button>`\}\$\{prevLessonBtn\(L\)\}<\/div>`;/);
+  // карта курса: верхняя панель только из header(), своей строки серии и медалей нет
+  assert.match(learn, /root\.innerHTML=header\(\)\+\(tabs\|\|''\)\+`<section class="lv-course"/);
   assert.match(learn, /no===1&&S\.game\?`<img class="lv-podhero" src="\$\{TI\('jump'\)\}"/);
   // на пьедестале Тьютор один, в прыжке на 1-м месте: у вопроса и проверки темы реплика без позы, как в закрытой
   assert.match(learn, /s\.answer_type==='podium'\?null:'listen'/);

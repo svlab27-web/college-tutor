@@ -301,6 +301,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
     errors.push(...askStepErrors(s, at, (steps as unknown[]).slice(0, i).filter(isObj))); // личный вопрос open (A10, docs/ai-ask.md); ask, intro, followup, scores — только у него
     errors.push(...personalErrors(s, at, (steps as unknown[]).slice(0, i).filter(isObj))); // A15б: темы, оценка, пьедестал
     errors.push(...stageErrors(steps as unknown[], i, at));
+    errors.push(...stageShortErrors(steps as unknown[], i, at));
     errors.push(...resultLabelErrors(s, at));
     if (type === 'video') checkVideo(s, at, errors, srcs[i] >= 0);
     else if ('video' in s) errors.push(`${at}.video: только у шага с answer_type video`);
@@ -488,6 +489,20 @@ function stageErrors(steps: unknown[], i: number, at: string): string[] {
   // подряд идущие выстрелы «Лука» — один уровень: этап не делит серию
   if (s.game === 'luk' && prev?.game === 'luk' && prev.stage !== s.stage) e.push(`${at}.stage: выстрелы одного «Лука» — в одном этапе`);
   return e;
+}
+
+// Короткая подпись этапа под платформой карты урока (stage_short, только эксперт): как в закрытой v2 — одно-два слова,
+// полное название (stage или заголовок шага) — в карточке под картой. Ставится на первый шаг этапа; переводится, как title.
+// Без неё под платформой часть видео с «Луком» — «Видео N», иначе название этапа.
+export const STAGE_SHORT_MAX = 20;
+function stageShortErrors(steps: unknown[], i: number, at: string): string[] {
+  const s = steps[i] as Obj, prev = i > 0 && isObj(steps[i - 1]) ? (steps[i - 1] as Obj) : null;
+  if (!('stage_short' in s)) return [];
+  if (!isExpert()) return [`${at}.stage_short: подпись на карте урока — только в режиме «эксперт»`];
+  if (!isStr(s.stage_short) || Array.from(s.stage_short as string).length > STAGE_SHORT_MAX) return [`${at}.stage_short: непустая строка до ${STAGE_SHORT_MAX} знаков`];
+  const inside = isStr(s.stage) ? prev?.stage === s.stage : s.game === 'luk' && prev?.game === 'luk' && !isStr(prev.stage);
+  if (inside) return [`${at}.stage_short: только у первого шага этапа (на карте подпись берётся с него)`];
+  return [];
 }
 
 // Подпись ответа в «Ваш результат в тетради» на финале урока (result_label, только эксперт, только open):

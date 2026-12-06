@@ -177,9 +177,9 @@ async function solvedSteps(sql: Sql, userId: string, lessonId: string): Promise<
   return new Set(rows.map((r) => r.step_id));
 }
 
-// Звёзды уровня — по подсказкам до первого верного ответа на шаг (hints_solve): повтор пройденного уровня (вернулся
-// в прошлый урок, промахнулся, открыл подсказку) звёзды и медаль урока не снижает (решение Светланы 06.12).
-// Один SQL на урок участника (lessonProgress) и на кабинет (progress.ts), чтобы звёзды совпадали.
+// Подсказки шага считаем до первого верного ответа: повтор пройденного уровня (вернулся в прошлый урок, промахнулся,
+// открыл подсказку) звёзды и медаль урока не снижает (#147; решение Светланы 06.12). Один SQL на урок участника
+// (lessonProgress), список уроков (getLessons) и кабинет (progress.ts), чтобы звёзды и медали совпадали.
 // stepAttempts — попытки с моментом первого верного ответа по шагу (solved_at), alias x; hintsSolve — в group by шага.
 export const stepAttempts = (sql: Sql, where: postgres.Fragment) =>
   sql`(select a.*, min(a.created_at) filter (where a.is_correct) over (partition by a.user_id, a.lesson_id, a.step_id) as solved_at
@@ -189,10 +189,9 @@ export const hintsSolve = (sql: Sql) =>
 
 export async function lessonProgress(sql: Sql, userId: string, lessonId: string, content: Obj): Promise<LessonProgress | null> {
   const steps = stepsOf(content);
-  const rows = await sql<{ step_id: string; solved: boolean; first_correct: boolean | null; hints: number; hints_solve: number }[]>`
+  const rows = await sql<{ step_id: string; solved: boolean; first_correct: boolean | null; hints: number }[]>`
     select x.step_id, bool_or(x.is_correct) as solved,
-           (array_agg(x.is_correct order by x.created_at))[1] as first_correct,
-           max(x.hints_used)::int as hints, ${hintsSolve(sql)} as hints_solve
+           (array_agg(x.is_correct order by x.created_at))[1] as first_correct, ${hintsSolve(sql)} as hints
       from ${stepAttempts(sql, sql`a.user_id = ${userId} and a.lesson_id = ${lessonId}`)}
      group by x.step_id`;
   if (!rows.length) return null;
@@ -220,7 +219,7 @@ export async function lessonProgress(sql: Sql, userId: string, lessonId: string,
     stars: Object.fromEntries(
       steps.map((s) => {
         const r = rows.find((x) => x.step_id === s.id);
-        return [s.id, r ? starsOf({ solved: Boolean(r.solved), firstCorrect: r.first_correct, hints: r.hints_solve || 0 }) : 0];
+        return [s.id, r ? starsOf({ solved: Boolean(r.solved), firstCorrect: r.first_correct, hints: r.hints || 0 }) : 0];
       }),
     ),
   };
@@ -242,10 +241,10 @@ export async function getLessons(req: Request): Promise<Response> {
       select lesson_id, completed_steps, current_step, completed_at from progress where user_id = ${v.user.id}`;
     // По шагу: первая попытка верна? сколько подсказок? — для значка урока
     stepRows = await sql<StepRow[]>`
-      select lesson_id, step_id, (array_agg(is_correct order by created_at))[1] as first_correct,
-             max(hints_used)::int as hints, bool_or(is_independent) as independent
-        from attempts where user_id = ${v.user.id}
-       group by lesson_id, step_id`;
+      select x.lesson_id, x.step_id, (array_agg(x.is_correct order by x.created_at))[1] as first_correct,
+             ${hintsSolve(sql)} as hints, bool_or(x.is_independent) as independent
+        from ${stepAttempts(sql, sql`a.user_id = ${v.user.id}`)}
+       group by x.lesson_id, x.step_id`;
     // Дни занятий по дате Казахстана (UTC+5) — для серии; 120 дней хватает с запасом
     days = (await sql<{ d: string }[]>`
       select distinct to_char((created_at at time zone 'UTC') + interval '5 hours', 'YYYY-MM-DD') as d

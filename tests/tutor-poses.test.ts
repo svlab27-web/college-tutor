@@ -88,7 +88,8 @@ test('картинки поз: каждая, на которую ссылает�
   for (const m of js.matchAll(/TI\('([a-z0-9-]+)'\)/g)) used.add(m[1]);
   for (const m of js.matchAll(/'(happy|hint|jump|walk|bow|listen|clarify|encourage|calm)'/g)) used.add(m[1]);
   const files = readdirSync(resolve(APP, 'img', 'tutor')).map((f) => f.replace(/\.webp$/, ''));
-  assert.deepEqual([...used].sort(), files.sort());
+  const ahead = ['welcome']; // новое лицо 06.12: приветствие закрытой v2 лежит заранее, для главной курса
+  assert.deepEqual([...used, ...ahead].sort(), files.sort());
   for (const n of used) {
     const f = resolve(APP, 'img', 'tutor', `${n}.webp`);
     assert.ok(existsSync(f) && statSync(f).size < 40_000, n);
@@ -99,14 +100,14 @@ test('картинки поз: каждая, на которую ссылает�
 test('«Лук», карта, финал, тёмная тема Telegram, без движения по настройке', () => {
   // Тьютор с луком стоит в сцене тира (tests/luk-range.test.ts), в пузыре над ней только его слова; на итоге серии всегда прыжок
   assert.match(js, /const aim=!res&&!done\?`<div class="lv-msgs"><div class="lv-msg ai"><b>\$\{T\.tutor\}<\/b>\$\{k===0\?T\.lukHow:T\.lukAim\}<\/div><\/div>`:'';/);
-  assert.match(js, /<img class="lv-archer" src="\$\{TI\('bow'\)\}" alt="" aria-hidden="true"/);
+  assert.match(js, /<span class="lv-archerbox" style="grid-row:\$\{Math\.ceil\(\(s\.options\|\|\[\]\)\.length\/2\)\+1\}"><img class="lv-archer" src="\$\{TI\('bow'\)\}" alt="" aria-hidden="true"><i class="lv-ashadow"><\/i><\/span>/);
   assert.match(js, /<img class="lv-endpose" src="\$\{TI\('jump'\)\}" alt="" aria-hidden="true"><h2>\$\{T\.lukDone\}/);
-  assert.match(js, /<img class="lv-hero\$\{S\.justDone!==null\?' jump':''\}"/); // прыжок — только сразу после пройденного уровня
+  assert.match(js, /<img class="lv-hero" src="\$\{TI\('walk'\)\}" style="left:\$\{hl\(hx\)\};top:\$\{hy-109\}px" alt="" aria-hidden="true">/); // стоит на текущей платформе
   // финал урока у эксперта — медаль урока с лучами, как в закрытой v2 (tests/lesson-medal.test.ts); Тьютор — на карте и в «Луке»
   assert.match(js, /<section class="card lv-end lv-win">\$\{confetti\(\)\}<div class="lv-mdl" aria-hidden="true">/);
   assert.match(js, /html\[data-theme=dark\] \.lv-tsay\.miss \.lv-msg\.ai\{/); // тема приложения — data-theme (Telegram), не системная
   assert.doesNotMatch(js, /prefers-color-scheme:dark\)\{\.lv-tsay/);
-  assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-tsay\.jump \.lv-pose,\.lv-hero\.jump\{animation:none\}\}/);
+  assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-tsay\.jump \.lv-pose,\.lv-hero\.hop\{animation:none\}\.lv-hero\{transition:none\}\}/);
 });
 
 test('личный вопрос: последняя реплика Тьютора с позой по вердикту', () => {
@@ -127,18 +128,39 @@ test('финал колледжа: «До серебра» только если
 });
 
 // Замечания Эльвиры 05.12 (прошла урок участником): Тьютор на карте мелкий, «Лук» без тира, в чате непонятная голова
-test('карта: Тьютор у уровня крупнее (80×120; 05.12 Света: «мелкая фигурка теряется») и не наезжает на соседние уровни', () => {
-  assert.match(js, /\.lv-hero\{position:absolute;top:calc\(50% - 60px\);width:80px;height:120px;/);
-  assert.match(js, /\.lv-map li:nth-child\(odd\) \.lv-hero\{right:-84px\}\.lv-map li:nth-child\(even\) \.lv-hero\{left:-84px\}/);
-  assert.match(js, /\.lv-map li\{position:relative;width:62%;margin:16px 0\}/); // фигура выше уровня: запас по вертикали
+test('карта как в закрытой v2: Тьютор 80×120 (05.12 Света: «мелкая фигурка теряется») стоит на платформе, после уровня прыгает и шагает', () => {
+  assert.match(js, /\.lv-hero\{position:absolute;z-index:3;width:80px;height:120px;/);
+  assert.match(js, /const MAPX=\[14,120,230,130,20,130,240,120\],MAPW=390;/); // x платформ закрытой v2 (PL), шаг по высоте 60
+  // x — доля ширины закрытой (390 px): на 390 как там, на 360 и 320 сжимается и не обрезается; Тьютор 80 px на платформе 74 px
+  assert.match(js, /const mx=x=>`\$\{\(x\/MAPW\*100\)\.toFixed\(2\)\}%`;/);
+  assert.match(js, /const hl=x=>`calc\(\$\{mx\(x\)\} - 2px\)`;/);
+  assert.match(js, /\.lv-world\{position:absolute;left:0;right:0;bottom:0;height:var\(--h\);max-width:390px;margin:0 auto\}/);
+  assert.match(js, /const H=220\+60\*\(sn-1\),pos=i=>\[MAPX\[i%MAPX\.length\],H-80-60\*i\]/);
+  assert.match(js, /@keyframes lvjump\{40%\{transform:translateY\(-40px\) rotate\(-6deg\)\}100%\{transform:none\}\}/); // hop закрытой v2
+  // прыжок только сразу после пройденного этапа и не по настройке «меньше движения»; потом шаги walk/walk-2 по 220 мс 1,1 с
+  assert.match(js, /jump=!!h&&from>=0&&from!==sci&&!matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches/);
+  assert.match(js, /setInterval\(\(\)=>\{h\.src=k\+\+%2\?TI\('walk'\):TI\('walk-2'\)\},220\);S\.mapT\.push\(t\);at\(\(\)=>\{clearInterval\(t\);h\.src=TI\('walk'\);h\.classList\.remove\('hop'\)\},1100\)/);
 });
 
 test('«Лук» как тир в закрытой v2: мишени покачиваются, кольцо вздрагивает, «+1 ⭐» всплывает, конфетти на итоге', () => {
-  assert.match(js, /\.lv-targets\{[^}]*background:linear-gradient\(/); // сцена: небо и земля
+  // сцена: небо и земля; земля — полоса 24px внизу, чуть выше тени под ногами Тьютора (решение Светланы 06.12)
+  assert.match(js, /\.lv-targets\{[^}]*padding:18px 12px 0;[^}]*background:linear-gradient\(180deg,#a9c1e8,#e7edf7 calc\(100% - 24px\),#e2cf9f calc\(100% - 24px\),#cdb27a\)\}/);
+  // нечётная последняя мишень (3 из 3) — по центру под двумя верхними, треугольником; подписи не наезжают — ряды сетки.
+  // Мишени — единственные <button> сцены: надпись «мимо» (span), появляясь в сцене, не сдвигает мишень
+  assert.match(js, /\.lv-target:nth-of-type\(odd\):last-of-type\{grid-column:1\/span 2;justify-self:center;width:calc\(50% - 6px\)\}/);
+  assert.match(js, /<button type="button" class="lv-target\$\{/);
+  assert.doesNotMatch(js, /\.lv-target(\.hit)? \.tag|lvlate2/); // подписей под карточками нет (макет 06.12)
+  assert.match(js, /\.lv-target\.miss \.t\{background:#f6e3dc\}/); assert.match(js, /\.lv-target\.hit \.t\{background:var\(--green\);color:#fff;box-shadow:none\}/); // итог виден цветом карточки
+  assert.doesNotMatch(js, /margin-top:26px/);
   assert.match(js, /\.lv-target\{[^}]*animation:lvsway 4s ease-in-out infinite\}/);
   assert.match(js, /@keyframes lvsway\{50%\{transform:translateY\(-8px\)\}\}/);
-  assert.match(js, /\.lv-target\.hit\.fly \.ring\{animation:lvhitr \.5s \.4s\}/);
-  assert.match(js, /@keyframes lvhitr\{40%\{transform:scale\(1\.18\)\}\}/);
+  // попадание (макет 06.12): кольцо вздрагивает, вспышка, искры; стрела SVG остаётся в мишени; промах — надпись «мимо»
+  assert.match(js, /\.lv-target \.ring\.lv-wob\{animation:lvwob \.5s ease-out\}/);
+  assert.match(js, /@keyframes lvspark\{/);
+  assert.match(js, /@keyframes lvflash\{/);
+  assert.match(js, /@keyframes lvmimo\{/);
+  assert.match(js, /\.lv-arw\{background:url\("data:image\/svg\+xml,/);
+  assert.doesNotMatch(js, /content:'➶'/); // стрела-значок прежнего тира
   assert.match(js, /@keyframes lvrise\{/);
   assert.match(js, /@keyframes lvfall\{to\{transform:translateY\(720px\) rotate\(540deg\)\}\}/);
   // «+1 ⭐» только у свежего попадания с первого выстрела (звезда засчитана), не при пересмотре
@@ -146,7 +168,7 @@ test('«Лук» как тир в закрытой v2: мишени покачи
   assert.match(js, /<section class="card lv-luksum">\$\{confetti\(\)\}\$\{k3\?`<span class="lv-plus" aria-hidden="true">\+\$\{k3\} ⭐<\/span>`:''\}/);
   assert.match(js, /const confetti=\(\)=>`<div class="lv-confw" aria-hidden="true">/);
   // без движения по настройке системы: мишени стоят, Тьютор на итоге не подпрыгивает, конфетти и летящей стрелы нет
-  assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-target,\.lv-target\.hit\.fly \.ring,\.lv-plus,\.lv-luksum \.lv-endpose\{animation:none\}\.lv-confw,\.lv-arrow\{display:none\}\}/);
+  assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-target,\.lv-plus,\.lv-luksum \.lv-endpose,\.lv-mimo\{animation:none\}\.lv-confw,\.lv-arrow,\.lv-spark,\.lv-flash\{display:none\}\}/);
   assert.match(js, /html\[data-theme=dark\] \.lv-targets\{/);
 });
 

@@ -77,6 +77,25 @@ test('lessons:check: stage — непустая строка до 60 знако�
   assert.match(stageErrs([video('v1', undefined, [0, 10]), luk('l1'), luk('l2', 'B')]).join('\n'), /выстрелы одного «Лука»/);
 }));
 
+// Подпись под платформой, как в закрытой v2 («Мои темы», «Оценка»): stage_short на первом шаге этапа, полное название — в карточке
+test('lessons:check: stage_short — только эксперт, до 20 знаков, на первом шаге этапа; уходит участнику, переводится', () => {
+  const shortErrs = (st: Obj[]) => validateLesson({ ...base, steps: st }).filter((e) => /stage_short/.test(e));
+  asEdition('college', () => assert.match(shortErrs([{ ...open('a'), stage_short: 'Темы' }]).join('\n'), /steps\[0\]\.stage_short: .*только в режиме «эксперт»/));
+  asEdition('expert', () => {
+    assert.deepEqual(shortErrs([{ ...open('tp', 'Полное название этапа'), stage_short: 'Мои темы' }, { ...open('sc'), stage_short: 'Оценка' }]), []);
+    assert.deepEqual(shortErrs([{ ...video('v1', 'A', [0, 10]), stage_short: 'Видео 1' }, luk('l1', 'A')]), []);
+    assert.match(shortErrs([video('v1', 'A', [0, 10]), { ...luk('l1', 'A'), stage_short: 'Вопрос' }]).join('\n'), /steps\[1\]\.stage_short: только у первого шага этапа/);
+    assert.match(shortErrs([video('v1', undefined, [0, 10]), luk('l1'), { ...luk('l2'), stage_short: 'Лук' }]).join('\n'), /steps\[2\]\.stage_short: только у первого шага этапа/);
+    assert.match(shortErrs([{ ...open('a'), stage_short: '' }]).join('\n'), /непустая строка до 20 знаков/);
+    assert.match(shortErrs([{ ...open('a'), stage_short: 'x'.repeat(21) }]).join('\n'), /до 20 знаков/);
+    assert.match(shortErrs([{ ...open('a'), stage_short: 5 }]).join('\n'), /steps\[0\]\.stage_short/);
+  });
+  assert.equal(publicStep({ ...open('tp', 'Темы'), stage_short: 'Мои темы' } as unknown as Step, 0).stage_short, 'Мои темы');
+  assert.equal('stage_short' in publicStep(open('t1') as unknown as Step, 0), false);
+  const ru = { ...lesson, steps: [{ ...open('tp', 'Темы'), stage_short: 'Мои темы' }] };
+  assert.deepEqual(structureDiff(structureOf(ru), structureOf({ ...ru, steps: [{ ...open('tp', 'Тақырыптар'), stage_short: 'Тақырыптарым' }] })), []);
+});
+
 test('сервер: stage уходит участнику; уровни кабинета — с этапом, сами уровни прежние', () => {
   assert.equal(publicStep(steps[0] as Step, 0).stage, 'Часть 1');
   assert.equal(publicStep(steps[5] as Step, 0).stage, undefined);
@@ -119,12 +138,31 @@ test('приложение участника: этап не закончен �
   assert.match(learn, /if\(!was\)S\.justDone=li\}/);
   assert.match(learn, /data-act="lend" data-map="1">\$\{T\.toMap\}/);
   assert.match(learn, /if\(a==='lend'&&S\.lesson\)\{leaveLevel\(b\.dataset\.map==='1'\);return\}/);
-  // устаревший личный шаг этапа открывается с карты сразу; «Продолжить» — если начат любой уровень текущего этапа
+  // устаревший личный шаг этапа открывается с карты сразу; пройденная платформа — свой уровень (повтор)
   assert.match(learn, /stale=st\.lv\.find\(j=>ls\[j\]\.idx\.some\(q=>isStale\(steps\[q\]\)\)\),go=stale!==undefined\?stale:cur\?ci:st\.lv\[0\]/);
-  assert.match(learn, /const started=!all&&ss\[sci\]\.lv\.flatMap\(j=>lvSteps\(ls\[j\]\)\)\.some\(/);
-  assert.match(learn, /const items=ss\.map\(\(st,i\)=>\{/);
+  assert.match(learn, /const plats=ss\.map\(\(st,i\)=>\{/);
   assert.match(learn, /const k=Math\.min\(\.\.\.lvs\.map\(lvStars\)\)/); // ★★★ у этапа — только если весь этап с первой попытки
-  assert.match(learn, /<b>\$\{st\.g\?esc\(st\.g\):lv\.luk\?T\.lukName\(lv\.idx\.length\):esc\(x\.title\)\}<\/b>/); // название этапа — из файла урока, экранировано
+  // под платформой, как в закрытой v2: stage_short из файла урока; без неё часть видео с тиром — «Видео N» (номер считается и при
+  // своей подписи), иначе название этапа (шага); экранировано
+  assert.match(learn, /vn=x\.video&&st\.lv\.some\(j=>ls\[j\]\.luk\)\?\+\+vk:0,sh=typeof x\.stage_short==='string'&&x\.stage_short\.trim\(\);/);
+  assert.match(learn, /return sh\|\|\(vn\?T\.mapVideo\(vn\):st\.g\|\|\(lv\.luk\?T\.lukName\(lv\.idx\.length\):x\.title\)\)/);
+  assert.match(learn, /<span class="nm">\$\{esc\(names\[i\]\)\}<\/span>/);
+  // нижняя карточка: «Уровень N из M · осталось K», полное название этапа (+ выстрелы у части видео), «Начать уровень»
+  assert.match(learn, /const title=all\?T\.mapMedal:`\$\{cs\.g\?esc\(cs\.g\):clv\.luk\?T\.lukName\(clv\.idx\.length\):esc\(cx\.title\)\}\$\{cx\.video&&shots\?` \+ \$\{T\.mapShots\(shots\)\}`:''\}`;/);
+  assert.match(learn, /`\$\{T\.levelOf\(sci\+1,sn\)\} · \$\{T\.mapLeft\(sn-sci\)\}`/);
+  assert.match(learn, /<button type="button" class="lv-start" data-lvl="\$\{ci\}">\$\{T\.go\}<\/button>/);
+  // всё пройдено: «Медаль получена» (медаль урока дают за пройденный урок), кнопка — на финал
+  assert.match(learn, /mapMedal:'Медаль получена',mapGet:'Открыть медаль',/);
+  assert.match(learn, /<button type="button" class="lv-start" data-act="end">\$\{T\.mapGet\}<\/button>/);
+  // экран карты как в закрытой: без шапки приложения и урока, без карточки медали; сцена на всю ширину и высоту, карточка закреплена снизу
+  assert.match(learn, /root\.innerHTML=header\(\)\+`<div class="lv-mapscr">\$\{scene\}\$\{card\}<\/div>`\+matsHtml\(\)\+nbHtml\(\);/);
+  assert.match(learn, /return `\$\{onMap\?'':`<header class="lv-top">/);
+  assert.match(learn, /\.lv-mapscr\{margin:0 -16px\}/);
+  assert.match(learn, /height:max\(var\(--h\),calc\(100dvh - var\(--mt,0px\) - var\(--mp,0px\)\)\)/);
+  assert.match(learn, /\.lv-mcard\{position:sticky;bottom:10px;z-index:4;margin:6px 10px 10px;/);
+  // экран ниже сцены — сразу к Тьютору с соседними платформами, между верхней панелью и карточкой
+  assert.match(learn, /const end=mt\+sc\.offsetHeight,top=end-H,a=Math\.max\(mt,top\+Math\.min\(hy,py\)-125\),b=Math\.min\(end,top\+Math\.max\(hy,py\)\+105\),bt=bar\?bar\.offsetHeight:0,bb=innerHeight-mp;/);
+  assert.match(learn, /if\(b>bb\)window\.scrollTo\(0,Math\.max\(0,Math\.min\(a-bt,\(a\+b\)\/2-\(bt\+bb\)\/2\)\)\)/);
   assert.match(learn, /T\.endLevels\(ss\.filter\(st=>st\.lv\.every\(j=>lvPassed\(ls\[j\]\)\)\)\.length,ss\.length\)/);
   assert.match(learn, /say\(T\.locked\(stOfLv\(ss,ci\)\+1\)\)/);
 });

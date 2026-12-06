@@ -80,12 +80,10 @@ export async function getCuratorProgress(req: Request): Promise<Response> {
 
   // A16: по шагу — решён ли, первая попытка, подсказки → звёзды и медаль (карта урока в кабинете).
   // Только факты прохождения, ответов участников здесь нет.
-  // Звёзды — по подсказкам до первого верного ответа (hints_solve), тем же SQL, что у участника (lessons.ts);
-  // медаль, как и там, — по всем подсказкам (hints).
-  const stepStats = await sql<{ user_id: string; lesson_id: string; step_id: string; solved: boolean; first_correct: boolean | null; hints: number; hints_solve: number }[]>`
+  // Подсказки — до первого верного ответа (повтор пройденного уровня звёзды и медаль не снижает), тем же SQL, что у участника
+  const stepStats = await sql<{ user_id: string; lesson_id: string; step_id: string; solved: boolean; first_correct: boolean | null; hints: number }[]>`
     select x.user_id, x.lesson_id, x.step_id, coalesce(bool_or(x.is_correct), false) as solved,
-           (array_agg(x.is_correct order by x.created_at))[1] as first_correct, max(x.hints_used)::int as hints,
-           ${hintsSolve(sql)} as hints_solve
+           (array_agg(x.is_correct order by x.created_at))[1] as first_correct, ${hintsSolve(sql)} as hints
       from ${stepAttempts(sql, sql`exists (select 1 from group_members m where m.user_id = a.user_id and m.group_id = ${groupId} and m.role = 'student')`)}
      group by x.user_id, x.lesson_id, x.step_id`;
   // Один проход: попытки по «участник|урок» → шаг; шаги урока — один раз на урок
@@ -105,7 +103,7 @@ export async function getCuratorProgress(req: Request): Promise<Response> {
     const indep = steps.find((s) => s.independent);
     const hints = rs.reduce((n, r) => n + (r.hints || 0), 0);
     return {
-      stars: Object.fromEntries(steps.map((s) => { const r = at(s.id); return [s.id, r ? starsOf({ solved: r.solved, firstCorrect: r.first_correct, hints: r.hints_solve || 0 }) : 0]; })),
+      stars: Object.fromEntries(steps.map((s) => { const r = at(s.id); return [s.id, r ? starsOf({ solved: r.solved, firstCorrect: r.first_correct, hints: r.hints || 0 }) : 0]; })),
       medal: medalOf({
         completed: Boolean(completedAt),
         allFirstTry: steps.every((s) => at(s.id)?.first_correct === true),
