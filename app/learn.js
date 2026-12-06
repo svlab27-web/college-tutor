@@ -775,7 +775,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       const L=(S.labX[s.id]=S.labX[s.id]||[]);if(!L.includes(x)){L.push(x);if(L.length>5)L.shift()}keepInputs();lesson();return}
     if(a==='hint'){S.hints[s.id]=Math.min((S.hints[s.id]||0)+1,(s.hints||[]).length);keepInputs();lesson();return}
     if(a==='simple'){S.showSimple[s.id]=!S.showSimple[s.id];keepInputs();lesson();return}
-    if(S.lesson&&S.view==='step'&&['tpadd','tpdel','psave','pedit','sc','scprev','scnext','pyes','pno','prescore','pother'].includes(a)){persClick(a,b);return}
+    if(S.lesson&&S.view==='step'&&['tpadd','tpdel','psave','pedit','sc','scprev','scnext','pyes','pno','prescore','pother','pagain','pback'].includes(a)){persClick(a,b);return}
     if(a==='osend'&&S.lesson&&S.view==='step'){const s=S.lesson.steps[S.idx];if(s&&s.answer_type==='open')askSend(s);return}
     if(a==='oedit'&&S.lesson&&S.view==='step'){const s=S.lesson.steps[S.idx],x=askOf(s),v=S.notebook[s.id]||'',k=fuOf(s)?v.indexOf('\n'):-1;x.edit=true;x.draft=k<0?v:v.slice(0,k);x.fuDraft=k<0?'':v.slice(k+1);lesson();return}
     if(a==='fuhint'&&S.lesson&&S.view==='step'){const s=S.lesson.steps[S.idx];if(s)fuHint(s);return}

@@ -110,6 +110,7 @@ test('приложение участника: три экрана, сохран
   for (const line of js.split('\n').filter((l) => /tpAdd:|scOf:|podTitle:|podNo:/.test(l))) assert.ok(!line.includes('—'), line.slice(0, 50));
   // самооценка и самопроверка без тем: «да» на все — запись { done: true }; «нет» — назад к шагу back
   assert.match(js, /if\(!s\.podium\.from\)\{persSave\(s,\{done:true\}\);return\}/);
+  assert.match(js, /'pother','pagain','pback'\]\.includes\(a\)\)\{persClick\(a,b\);return\}/); // новые кнопки самопроверки доходят до обработчика
   assert.match(js, /if\(a==='pback'\)\{const j=S\.lesson\.steps\.findIndex\(z=>z\.id===s\.podium\.back\);if\(j<0\)return;/);
   assert.match(js, /persSave\(s,ts\.map\(t=>s\.score\.from\?\{topic:t,values:x\.vals\[kOf\(t\)\]\}:\{values:x\.vals\[kOf\(t\)\]\}\)\)/);
   assert.match(js, /\(sumOn\?`<div class="lv-sum">/); // сумму можно выключить в уроке (show_sum: false)
