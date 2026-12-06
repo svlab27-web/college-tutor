@@ -52,9 +52,9 @@
     askSend:'Ответить',askPh:'Ответьте своими словами. Без имён, телефонов и других личных данных',askWait:'Ответ пока готовится. Нажмите «Ответить» ещё раз через минуту.',askSaved:'📓 Записано в тетрадь',askEdit:'Изменить ответ',
     askScores:'Ваши баллы',askTyping:'Тьютор печатает…',
     tpAdd:'Добавить тему',tpPh:'Впишите тему',tpNeed:n=>`Нужно ещё ${n}`,tpDone:n=>`Готово: ${n} ${plural(n,['тема','темы','тем'])}`,tpDel:'Убрать тему',tpDup:'Такая тема уже есть.',tpFull:n=>`Не больше ${n} ${plural(n,['темы','тем','тем'])}.`,psEdit:'Изменить',psStaleSc:'Темы изменились. Оцените их заново, чтобы таблица в тетради совпадала с темами.',psStalePod:'Оценка изменилась. Проверьте тему на пьедестале заново.',psStaleMap:'нужно обновить',
-    scOf:(k,n)=>`Оценка · тема ${k} из ${n}`,scHow:(a,b)=>`Оцените от ${a} до ${b} по каждому критерию. Сумму посчитаю сам.`,scSum:'Сумма баллов',scPrev:'‹ Прошлая тема',scNext:'Следующая тема',scDone:'Готово',scNoTopics:'Сначала запишите свои темы на предыдущем уровне.',
+    scOf:(k,n)=>`Оценка · тема ${k} из ${n}`,scHow:(a,b)=>`Оцените от ${a} до ${b} по каждому критерию. Сумму посчитаю сам.`,scSum:'Сумма баллов',scPrev:'‹ Прошлая тема',scNext:'Следующая тема',scDone:'Готово',scNoTopics:'Сначала запишите свои темы на предыдущем уровне.',scSelf:'Самооценка',scHow1:(a,b)=>`Оцените от ${a} до ${b} по каждому критерию.`,
     podTitle:'Ваш пьедестал тем',podPts:(n,m)=>`${n} из ${m}`,podCheck:t=>`Проверим тему «${t}». Отвечайте честно, как чувствуете.`,podQ:(k,n)=>`Самопроверка · вопрос ${k} из ${n}`,psYes:'Да',psNo:'Нет',
-    podNo:'Спасибо за честный ответ, так и задумано. Если есть хотя бы одно «нет», пересмотрите оценку или проверьте другую тему: нужна тема, где на все четыре вопроса твёрдое «да».',podRescore:'Пересмотреть оценку',podOther:t=>`Проверить тему «${t}»`,podNoRows:'Сначала оцените темы на предыдущем уровне.',podChosen:t=>`Ваша тема: «${t}»`,nbLegend:(a,b,m)=>`Баллы от ${a} до ${b}, Σ: сумма из ${m}.`,nbTopic:'Тема',
+    podNo:'Спасибо за честный ответ, так и задумано. Если есть хотя бы одно «нет», пересмотрите оценку или проверьте другую тему: нужна тема, где на все четыре вопроса твёрдое «да».',podRescore:'Пересмотреть оценку',podOther:t=>`Проверить тему «${t}»`,podNoRows:'Сначала оцените темы на предыдущем уровне.',podChosen:t=>`Ваша тема: «${t}»`,nbLegend:(a,b,m)=>`Баллы от ${a} до ${b}, Σ: сумма из ${m}.`,nbLegend1:(a,b)=>`Баллы от ${a} до ${b}.`,selfQ:(k,n)=>`Вопрос ${k} из ${n}`,selfNo:'Спасибо за честный ответ. Доработайте то, где ответили «нет», и проверьте себя ещё раз.',selfAgain:'Проверить себя ещё раз',selfBack:t=>`‹ Вернуться к шагу «${t}»`,selfDone:'На все вопросы самопроверки вы ответили «да».',nbTopic:'Тема',
     nbTitle:'📓 Моя тетрадь',nbCopy:'Скопировать тетрадь',nbCopied:'Тетрадь скопирована.',nbCopyFail:'Не удалось скопировать. Выделите текст и скопируйте вручную.',collection:'Коллекция медалей',
     medalLesson:'Медаль урока',mapAll:'Все уровни пройдены',locked:n=>`Сначала пройдите уровень ${n}`,here:'вы здесь',
     prevLv:'‹ Предыдущий уровень',mapLeft:n=>`осталось ${n}`,mapVideo:n=>`Видео ${n}`,mapShots:n=>`${n} ${plural(n,['выстрел','выстрела','выстрелов'])}`,mapMedal:'Медаль получена',mapGet:'Открыть медаль',
@@ -117,9 +117,9 @@
     askSend:'Жауап беру',askPh:'Өз сөзіңізбен жауап беріңіз. Есімсіз, телефонсыз және басқа жеке мәліметсіз',askWait:'Жауап әлі дайындалуда. Бір минуттан кейін «Жауап беру» батырмасын қайта басыңыз.',askSaved:'📓 Дәптерге жазылды',askEdit:'Жауапты өзгерту',
     askScores:'Сіздің ұпайларыңыз',askTyping:'Тьютор жазып жатыр…',
     tpAdd:'Тақырып қосу',tpPh:'Тақырыпты жазыңыз',tpNeed:n=>`Тағы ${n} керек`,tpDone:n=>`Дайын: ${n} тақырып`,tpDel:'Тақырыпты алып тастау',tpDup:'Мұндай тақырып бар.',tpFull:n=>`${n} тақырыптан артық емес.`,psEdit:'Өзгерту',psStaleSc:'Тақырыптар өзгерді. Дәптердегі кесте сәйкес болуы үшін оларды қайта бағалаңыз.',psStalePod:'Бағалау өзгерді. Тұғырдағы тақырыпты қайта тексеріңіз.',psStaleMap:'жаңарту керек',
-    scOf:(k,n)=>`Бағалау · ${n} тақырыптың ${k}-сі`,scHow:(a,b)=>`Әр критерий бойынша ${a}-ден ${b}-ге дейін бағалаңыз. Қосындыны өзім есептеймін.`,scSum:'Балдар қосындысы',scPrev:'‹ Алдыңғы тақырып',scNext:'Келесі тақырып',scDone:'Дайын',scNoTopics:'Алдымен жоғарыдағы деңгейде тақырыптарыңызды жазыңыз.',
+    scOf:(k,n)=>`Бағалау · ${n} тақырыптың ${k}-сі`,scHow:(a,b)=>`Әр критерий бойынша ${a}-ден ${b}-ге дейін бағалаңыз. Қосындыны өзім есептеймін.`,scSum:'Балдар қосындысы',scPrev:'‹ Алдыңғы тақырып',scNext:'Келесі тақырып',scDone:'Дайын',scNoTopics:'Алдымен жоғарыдағы деңгейде тақырыптарыңызды жазыңыз.',scSelf:'Өзін-өзі бағалау',scHow1:(a,b)=>`Әр критерий бойынша ${a}-ден ${b}-ге дейін бағалаңыз.`,
     podTitle:'Тақырыптар тұғыры',podPts:(n,m)=>`${n} / ${m}`,podCheck:t=>`«${t}» тақырыбын тексерейік. Шын көңілмен жауап беріңіз.`,podQ:(k,n)=>`Өзін-өзі тексеру · ${n} сұрақтың ${k}-сі`,psYes:'Иә',psNo:'Жоқ',
-    podNo:'Адал жауап, солай болуы керек. Бір «жоқ» болса да, бағалауды қайта қараңыз немесе басқа тақырыпты тексеріңіз, барлық сұраққа нақты «иә» деп жауап бергенше.',podRescore:'Бағалауды қайта қарау',podOther:t=>`«${t}» тақырыбын тексеру`,podNoRows:'Алдымен жоғарыдағы деңгейде тақырыптарды бағалаңыз.',podChosen:t=>`Сіздің тақырыбыңыз: «${t}»`,nbLegend:(a,b,m)=>`Балдар ${a}-ден ${b}-ге дейін, Σ: ${m} ішінен қосынды.`,nbTopic:'Тақырып',
+    podNo:'Адал жауап, солай болуы керек. Бір «жоқ» болса да, бағалауды қайта қараңыз немесе басқа тақырыпты тексеріңіз, барлық сұраққа нақты «иә» деп жауап бергенше.',podRescore:'Бағалауды қайта қарау',podOther:t=>`«${t}» тақырыбын тексеру`,podNoRows:'Алдымен жоғарыдағы деңгейде тақырыптарды бағалаңыз.',podChosen:t=>`Сіздің тақырыбыңыз: «${t}»`,nbLegend:(a,b,m)=>`Балдар ${a}-ден ${b}-ге дейін, Σ: ${m} ішінен қосынды.`,nbLegend1:(a,b)=>`Балдар ${a}-ден ${b}-ге дейін.`,selfQ:(k,n)=>`${n} сұрақтың ${k}-сі`,selfNo:'Шын жауап бергеніңізге рахмет. «Жоқ» деген жерді пысықтап, өзіңізді қайта тексеріңіз.',selfAgain:'Қайта тексеру',selfBack:t=>`‹ «${t}» қадамына оралу`,selfDone:'Өзін-өзі тексерудің барлық сұрағына «иә» деп жауап бердіңіз.',nbTopic:'Тақырып',
     nbTitle:'📓 Менің дәптерім',nbCopy:'Дәптерді көшіру',nbCopied:'Дәптер көшірілді.',nbCopyFail:'Көшіру мүмкін болмады. Мәтінді белгілеп, қолмен көшіріңіз.',collection:'Медальдар жинағы',
     medalLesson:'Сабақ медалі',mapAll:'Барлық деңгей өтілді',locked:n=>`Алдымен ${n}-деңгейді өтіңіз`,here:'сіз осындасыз',
     prevLv:'‹ Алдыңғы деңгей',mapLeft:n=>`${n} қалды`,mapVideo:n=>`${n}-бейне`,mapShots:n=>`${n} атыс`,mapMedal:'Медаль алынды',mapGet:'Медальді ашу',
@@ -899,7 +899,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       const L=(S.labX[s.id]=S.labX[s.id]||[]);if(!L.includes(x)){L.push(x);if(L.length>5)L.shift()}keepInputs();lesson();return}
     if(a==='hint'){S.hints[s.id]=Math.min((S.hints[s.id]||0)+1,(s.hints||[]).length);keepInputs();lesson();return}
     if(a==='simple'){S.showSimple[s.id]=!S.showSimple[s.id];keepInputs();lesson();return}
-    if(S.lesson&&S.view==='step'&&['tpadd','tpdel','psave','pedit','sc','scprev','scnext','pyes','pno','prescore','pother'].includes(a)){persClick(a,b);return}
+    if(S.lesson&&S.view==='step'&&['tpadd','tpdel','psave','pedit','sc','scprev','scnext','pyes','pno','prescore','pother','pagain','pback'].includes(a)){persClick(a,b);return}
     if(a==='osend'&&S.lesson&&S.view==='step'){const s=S.lesson.steps[S.idx];if(s&&s.answer_type==='open')askSend(s);return}
     if(a==='oedit'&&S.lesson&&S.view==='step'){const s=S.lesson.steps[S.idx],x=askOf(s),v=S.notebook[s.id]||'',k=fuOf(s)?v.indexOf('\n'):-1;x.edit=true;x.draft=k<0?v:v.slice(0,k);x.fuDraft=k<0?'':v.slice(k+1);lesson();return}
     if(a==='fuhint'&&S.lesson&&S.view==='step'){const s=S.lesson.steps[S.idx];if(s)fuHint(s);return}
@@ -995,6 +995,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const askIntro=s=>typeof s.intro==='string'&&s.intro.trim()?`<div class="lv-msgs"><div class="lv-msg ai"><b>${tName()}</b>${esc(s.intro)}</div></div>`:'';
   // «Ваши баллы» под вопросом: темы шага score (scores.from) из тетради по сумме баллов
   function askScores(s){const src=s.scores&&S.lesson.steps.find(x=>x.id===s.scores.from),nb=src&&src.score?nbOf(src.id):null;if(!nb||!Array.isArray(nb.rows)||!nb.rows.length)return '';
+    if(!src.score.from){const c=src.score,v=nb.rows[0].values||[];return `\n\n<strong>${T.askScores}:</strong>${c.criteria.map((cr,i)=>`\n${esc((c.short||c.criteria)[i])}: ${v[i]==null?'—':T.podPts(v[i],c.max)}`).join('')}`} // самооценка: пункт и балл
     const rs=nb.rows.map(r=>({topic:r.topic,sum:r.values.reduce((x,y)=>x+y,0)})).sort((x,y)=>y.sum-x.sum);
     return `\n\n<strong>${T.askScores}:</strong>${rs.map(r=>`\n${esc(r.topic)}: ${T.podPts(r.sum,nb.max)}`).join('')}`}
   const typingHtml=()=>S.game?`<div class="lv-msg ai lv-typing" role="status" aria-label="${T.askTyping}"><b>${T.tutor}</b><span aria-hidden="true"><i></i><i></i><i></i></span></div>`:`<div class="lv-msg note">${T.thinking}</div>`;
@@ -1056,12 +1057,12 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const kOf=t=>t.replace(/\s+/g,' ').trim().toLowerCase();
   function selOf(s){const x=S.sel[s.id]=S.sel[s.id]||{};
     if(s.answer_type==='topics'&&!x.items)x.items=((nbOf(s.id)||{}).items||[]).slice();
-    if(s.answer_type==='score'&&!x.vals){x.vals={};x.i=0;const nb=nbOf(s.id);(nb&&nb.rows||[]).forEach(r=>{x.vals[kOf(r.topic)]=r.values.slice()})}
+    if(s.answer_type==='score'&&!x.vals){x.vals={};x.i=0;const nb=nbOf(s.id);(nb&&nb.rows||[]).forEach(r=>{x.vals[kOf(r.topic||'')]=r.values.slice()})}
     if(s.answer_type==='score'&&s.score)for(const k in x.vals){const v=x.vals[k],n=s.score.criteria.length;if(v.length!==n)x.vals[k]=s.score.criteria.map((_,i)=>v[i]>=s.score.min&&v[i]<=s.score.max?v[i]:0)} // автор поменял число критериев — лишнее отрезаем, новое «не оценено"
     if(s.answer_type==='podium'&&x.q===undefined){x.q=0;x.no=false;x.pick=0}
     return x}
-  const topicsFor=s=>{const src=s.score&&S.lesson.steps.find(x=>x.id===s.score.from);return src&&(nbOf(src.id)||{}).items||[]}; // только записанные темы: черновик при «Изменить» не в счёт
-  const rowsFor=s=>{const src=s.podium&&S.lesson.steps.find(x=>x.id===s.podium.from);if(!src||!src.score)return null;const nb=nbOf(src.id);if(!nb||!Array.isArray(nb.rows)||!nb.rows.length)return null;
+  const topicsFor=s=>{if(s.score&&!s.score.from)return [''];const src=s.score&&S.lesson.steps.find(x=>x.id===s.score.from);return src&&(nbOf(src.id)||{}).items||[]}; // только записанные темы: черновик при «Изменить» не в счёт
+  const rowsFor=s=>{const src=s.podium&&s.podium.from&&S.lesson.steps.find(x=>x.id===s.podium.from);if(!src||!src.score||!src.score.from)return null;const nb=nbOf(src.id);if(!nb||!Array.isArray(nb.rows)||!nb.rows.length)return null;
     return {max:nb.max,src,rows:nb.rows.map(r=>({topic:r.topic,values:r.values,sum:r.values.reduce((a,b)=>a+b,0)})).sort((a,b)=>b.sum-a.sum)}};
   function persHtml(s){const x=selOf(s);return (x.stale&&x.edit?`<p class="feedback neutral" role="status">${s.answer_type==='score'?T.psStaleSc:T.psStalePod}</p>`:'')+persBody(s)}
   function persBody(s){
@@ -1071,23 +1072,31 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       if(solved)return chips+`<button type="button" class="btn plain lv-small" data-act="pedit">${T.psEdit}</button>`;
       const add=n<c.max?`<div class="lv-ask"><div class="row"><input class="input" style="flex:1;min-width:0" data-tpin maxlength="80" autocomplete="off" placeholder="${esc(c.placeholder||T.tpPh)}" value="${esc(x.tpDraft||'')}"><button type="button" class="btn secondary" data-act="tpadd">＋ ${T.tpAdd}</button></div></div>`:`<p class="small">${T.tpFull(c.max)}</p>`;
       return chips+add+`<div class="actions"><button type="button" class="btn primary" data-act="psave" ${n<c.min||S.busy?'disabled':''}>${n<c.min?T.tpNeed(c.min-n):T.tpDone(n)}</button></div>`}
-    if(s.answer_type==='score'){const c=s.score,ts=topicsFor(s);
+    if(s.answer_type==='score'){const c=s.score,ts=topicsFor(s),self=!c.from,sumOn=c.show_sum!==false;
       if(!ts.length)return `<p class="small">${T.scNoTopics}</p>`;
       if(solved){const nb=nbOf(s.id);return (nb?scoreTable(s,nb,null):'')+`<button type="button" class="btn plain lv-small" data-act="pedit">${T.psEdit}</button>`}
       const i=Math.min(x.i||0,ts.length-1),t=ts[i],k=kOf(t),v=x.vals[k]=x.vals[k]||c.criteria.map(()=>0),sum=v.reduce((a,b)=>a+b,0),full=v.every(z=>z>0),allFull=ts.every(z=>(x.vals[kOf(z)]||[]).length===c.criteria.length&&x.vals[kOf(z)].every(q=>q>0));
       const nums=[];for(let j=c.min;j<=c.max;j++)nums.push(j);
-      return `<div class="eyebrow" style="margin-top:12px">${T.scOf(i+1,ts.length)}</div><h3 style="margin:2px 0 4px">${esc(t)}</h3><p class="small">${T.scHow(c.min,c.max)}</p>`+
+      // подпись над критериями — из урока (title), иначе «Оценка · тема k из n»; у самооценки без тем — без названия темы
+      const head=c.title?esc(c.title)+(ts.length>1?` · ${i+1}/${ts.length}`:''):self?T.scSelf:T.scOf(i+1,ts.length);
+      return `<div class="eyebrow" style="margin-top:12px">${head}</div>${self?'':`<h3 style="margin:2px 0 4px">${esc(t)}</h3>`}<p class="small">${sumOn?T.scHow(c.min,c.max):T.scHow1(c.min,c.max)}</p>`+
         c.criteria.map((cr,ci)=>`<div class="lv-crit"><div class="l"><span>${esc(cr)}</span><b>${v[ci]||''}</b></div><div class="lv-sc" role="group" aria-label="${esc(cr)}">${nums.map(j=>`<button type="button" data-act="sc" data-c="${ci}" data-v="${j}" class="${v[ci]&&j<=v[ci]?'on':''}" aria-pressed="${v[ci]===j}">${j}</button>`).join('')}</div></div>`).join('')+
-        `<div class="lv-sum"><span>${T.scSum}</span><b>${sum} / ${c.max*c.criteria.length}</b></div><div class="actions">${i>0?`<button type="button" class="btn plain" data-act="scprev">${T.scPrev}</button>`:''}${i<ts.length-1?`<button type="button" class="btn primary" data-act="scnext" ${full?'':'disabled'}>${T.scNext}</button>`:`<button type="button" class="btn primary" data-act="psave" ${allFull&&!S.busy?'':'disabled'}>${T.scDone}</button>`}</div>`}
-    if(s.answer_type==='podium'){const r=rowsFor(s);
+        (sumOn?`<div class="lv-sum"><span>${T.scSum}</span><b>${sum} / ${c.max*c.criteria.length}</b></div>`:'')+`<div class="actions">${i>0?`<button type="button" class="btn plain" data-act="scprev">${T.scPrev}</button>`:''}${i<ts.length-1?`<button type="button" class="btn primary" data-act="scnext" ${full?'':'disabled'}>${T.scNext}</button>`:`<button type="button" class="btn primary" data-act="psave" ${allFull&&!S.busy?'':'disabled'}>${T.scDone}</button>`}</div>`}
+    if(s.answer_type==='podium'){const c=s.podium,yes=esc(c.yes||T.psYes),no=esc(c.no||T.psNo),onNo=c.on_no?esc(c.on_no):null;
+      if(!c.from){const qs=c.questions,nb=nbOf(s.id),head=c.title?`<div class="eyebrow" style="margin-top:12px">${esc(c.title)}</div>`:'';
+        // самопроверка без тем: вопросы по одному; «нет» — текст автора и назад к шагу back; «да» на все — в тетрадь
+        if(solved&&nb&&nb.done)return head+`<div class="lv-nb"><b>${T.selfDone}</b></div><button type="button" class="btn plain lv-small" data-act="pedit">${T.selfAgain}</button>`;
+        if(x.no){const bk=c.back&&S.lesson.steps.find(z=>z.id===c.back);return head+tSay('encourage',onNo||T.selfNo)+`<div class="actions"><button type="button" class="btn primary" data-act="pagain">${T.selfAgain}</button>${bk?`<button type="button" class="btn secondary" data-act="pback">${esc(T.selfBack(bk.title))}</button>`:''}</div>`}
+        return head+tSay('clarify',`<span class="small muted">${T.selfQ(x.q+1,qs.length)}</span><br><strong style="display:block;margin-top:4px">${esc(qs[x.q])}</strong>`)+`<div class="actions"><button type="button" class="btn primary" data-act="pyes" ${busy}>${yes}</button><button type="button" class="btn secondary" data-act="pno" ${busy}>${no}</button></div>`}
+      const r=rowsFor(s);
       if(!r)return `<p class="small">${T.podNoRows}</p>`;
       const top=r.rows.slice(0,3),pod=(z,cls,no)=>z?`<div class="${cls}">${esc(z.topic)}<small>${T.podPts(z.sum,r.max)}</small><div class="col">${no}</div></div>`:'';
-      const stand=`<div class="eyebrow" style="margin-top:12px;text-align:center">${T.podTitle}</div><div class="lv-pod">${pod(top[1],'p2',2)}${pod(top[0],'p1',1)}${pod(top[2],'p3',3)}</div>`;
+      const stand=`<div class="eyebrow" style="margin-top:12px;text-align:center">${c.title?esc(c.title):T.podTitle}</div><div class="lv-pod">${pod(top[1],'p2',2)}${pod(top[0],'p1',1)}${pod(top[2],'p3',3)}</div>`;
       const nb=nbOf(s.id);
       if(solved&&nb)return stand+`<div class="lv-nb"><b>${esc(T.podChosen(nb.topic))}</b></div><button type="button" class="btn plain lv-small" data-act="pedit">${T.psEdit}</button>`;
       const ch=r.rows[Math.min(x.pick||0,r.rows.length-1)],qs=s.podium.questions,nx=r.rows.length>1?r.rows[((x.pick||0)+1)%r.rows.length]:null;
-      if(x.no)return stand+tSay('encourage',T.podNo)+`<div class="actions"><button type="button" class="btn primary" data-act="prescore">${T.podRescore}</button>${nx?`<button type="button" class="btn secondary" data-act="pother">${esc(T.podOther(nx.topic))}</button>`:''}</div>`;
-      return stand+tSay('clarify',`${esc(T.podCheck(ch.topic))}<br><br><span class="small muted">${T.podQ(x.q+1,qs.length)}</span><br><strong style="display:block;margin-top:4px">${esc(qs[x.q])}</strong>`)+`<div class="actions"><button type="button" class="btn primary" data-act="pyes" ${busy}>${T.psYes}</button><button type="button" class="btn secondary" data-act="pno" ${busy}>${T.psNo}</button></div>`}
+      if(x.no)return stand+tSay('encourage',onNo||T.podNo)+`<div class="actions"><button type="button" class="btn primary" data-act="prescore">${T.podRescore}</button>${nx?`<button type="button" class="btn secondary" data-act="pother">${esc(T.podOther(nx.topic))}</button>`:''}</div>`;
+      return stand+tSay('clarify',`${esc(T.podCheck(ch.topic))}<br><br><span class="small muted">${T.podQ(x.q+1,qs.length)}</span><br><strong style="display:block;margin-top:4px">${esc(qs[x.q])}</strong>`)+`<div class="actions"><button type="button" class="btn primary" data-act="pyes" ${busy}>${yes}</button><button type="button" class="btn secondary" data-act="pno" ${busy}>${no}</button></div>`}
     return ''}
   async function persClick(a,b){const s=S.lesson.steps[S.idx];if(!s||!isPers(s)||S.busy)return;const x=selOf(s); // идёт запись — ничего не меняем
     if(a==='tpadd'){const inp=root.querySelector('[data-tpin]'),v=(inp?inp.value:x.tpDraft||'').replace(/\s+/g,' ').trim();if(!v)return;
@@ -1099,13 +1108,16 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(a==='scprev'){x.i=Math.max(0,(x.i||0)-1);lesson(true);return}
     if(a==='scnext'){x.i=(x.i||0)+1;lesson(true);return}
     if(a==='pno'){x.q=0;x.no=true;lesson();return}
+    if(a==='pagain'){x.q=0;x.no=false;lesson();return}
+    if(a==='pback'){const j=S.lesson.steps.findIndex(z=>z.id===s.podium.back);if(j<0)return;x.q=0;x.no=false;S.idx=j;lesson(true);return}
     if(a==='pother'){const r=rowsFor(s);x.pick=r?((x.pick||0)+1)%r.rows.length:0;x.q=0;x.no=false;lesson();return}
     if(a==='prescore'){const r=rowsFor(s);if(!r)return;const j=S.lesson.steps.indexOf(r.src),sx=selOf(r.src);sx.edit=true;sx.i=0;x.no=false;x.q=0;x.pick=0;S.idx=j;lesson(true);return} // после новой оценки самопроверка снова с первой темы
     if(a==='pyes'){if(x.q<s.podium.questions.length-1){x.q++;lesson();return}
+      if(!s.podium.from){persSave(s,{done:true});return}
       const r=rowsFor(s);if(!r)return;persSave(s,{topic:r.rows[Math.min(x.pick||0,r.rows.length-1)].topic});return}
     if(a==='psave'){
       if(s.answer_type==='topics')persSave(s,x.items.slice());
-      if(s.answer_type==='score'){const ts=topicsFor(s);persSave(s,ts.map(t=>({topic:t,values:x.vals[kOf(t)]})))}}}
+      if(s.answer_type==='score'){const ts=topicsFor(s);persSave(s,ts.map(t=>s.score.from?{topic:t,values:x.vals[kOf(t)]}:{values:x.vals[kOf(t)]}))}}}
   async function persSave(s,answer){
     if(S.busy)return;S.busy=true;lesson();
     const L=S.lesson,rid=uuid(),send=()=>api('/api/answer',{method:'POST',body:JSON.stringify({lesson_id:L.id,step_id:s.id,request_id:rid,hints_used:S.hints[s.id]||0,lang,answer})});
@@ -1115,7 +1127,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     else if(!r.ok)say(r.j&&r.j.error==='pii_in_answer'&&r.j.message?r.j.message:srvMsg(r));
     else if(r.j.correct===true){const x=selOf(s);
       const before=JSON.stringify(nbOf(s.id));
-      S.notebook[s.id]=s.answer_type==='topics'?{items:answer}:s.answer_type==='score'?{rows:answer,max:s.score.max*s.score.criteria.length}:{topic:answer.topic};
+      S.notebook[s.id]=s.answer_type==='topics'?{items:answer}:s.answer_type==='score'?{rows:answer,max:s.score.max*s.score.criteria.length}:answer.done?{done:true}:{topic:answer.topic};
       x.edit=false;x.stale=false;S.solved.add(s.id);if(r.j.progress)S.progress=r.j.progress;if(!(s.id in S.first))S.first[s.id]=true;
       if(s.answer_type==='podium'){x.q=0;x.no=false}
       if(before!=='null'&&before!==JSON.stringify(S.notebook[s.id])&&staleAfter(s)){const j=S.lesson.steps.findIndex(d=>isPers(d)&&S.sel[d.id]&&S.sel[d.id].stale);
@@ -1127,19 +1139,26 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const y=selOf(d);y.edit=true;y.stale=true;any=true;if(d.answer_type==='score')y.i=0;if(d.answer_type==='podium'){y.q=0;y.no=false;y.pick=0}staleAfter(d)}return any}
   const isStale=x=>isPers(x)&&!!(S.sel[x.id]&&S.sel[x.id].stale);
   // Таблица оценки для тетради: темы × критерии (номера, легенда ниже), Σ; выбранная на пьедестале тема выделена
-  function scoreTable(s,nb,win){const c=s.score,n=c.criteria.length,heads=c.criteria.map((_,i)=>`<th title="${esc((c.short||c.criteria)[i])}">${i+1}</th>`).join('');
+  function scoreTable(s,nb,win){const c=s.score,n=c.criteria.length,sumOn=c.show_sum!==false,leg=sumOn?T.nbLegend(c.min,c.max,nb.max||c.max*n):T.nbLegend1(c.min,c.max);
+    // самооценка без тем: пункт и балл строками (короткое название, полное — в подсказке)
+    if(!c.from){const v=(nb.rows[0]||{}).values||[];
+      return `<table class="lv-stbl">${c.criteria.map((cr,i)=>`<tr><td title="${esc(cr)}">${esc((c.short||c.criteria)[i])}</td><td class="tot">${v[i]==null?'':v[i]}</td></tr>`).join('')}${sumOn?`<tr><td>Σ</td><td class="tot">${v.reduce((a,b)=>a+b,0)}</td></tr>`:''}</table><div class="small muted" style="margin-top:4px">${leg}</div>`}
+    const heads=c.criteria.map((_,i)=>`<th title="${esc((c.short||c.criteria)[i])}">${i+1}</th>`).join('');
     const rows=nb.rows.map(r=>({...r,sum:r.values.reduce((a,b)=>a+b,0)})).sort((a,b)=>b.sum-a.sum);
-    return `<table class="lv-stbl"><tr><th>${T.nbTopic}</th>${heads}<th>Σ</th></tr>${rows.map(r=>`<tr class="${win&&kOf(win)===kOf(r.topic)?'win':''}"><td>${esc(r.topic)}</td>${r.values.map(v=>`<td>${v}</td>`).join('')}<td class="tot">${r.sum}</td></tr>`).join('')}</table><div class="small muted" style="margin-top:4px">${c.criteria.map((cr,i)=>`${i+1}. ${esc(cr)}`).join('<br>')}<br>${T.nbLegend(c.min,c.max,nb.max||c.max*n)}</div>`}
+    return `<table class="lv-stbl"><tr><th>${T.nbTopic}</th>${heads}${sumOn?'<th>Σ</th>':''}</tr>${rows.map(r=>`<tr class="${win&&kOf(win)===kOf(r.topic)?'win':''}"><td>${esc(r.topic)}</td>${r.values.map(v=>`<td>${v}</td>`).join('')}${sumOn?`<td class="tot">${r.sum}</td>`:''}</tr>`).join('')}</table><div class="small muted" style="margin-top:4px">${c.criteria.map((cr,i)=>`${i+1}. ${esc(cr)}`).join('<br>')}<br>${leg}</div>`}
   // Тетрадь: ответы участника на личные вопросы урока, по порядку шагов
   // Пункт тетради: текст (для копирования) и разметка; оценка — таблицей
-  const winTopic=()=>{const p=S.lesson.steps.find(x=>x.answer_type==='podium'&&nbOf(x.id));return p?nbOf(p.id).topic:null};
+  const winTopic=()=>{const p=S.lesson.steps.find(x=>x.answer_type==='podium'&&typeof (nbOf(x.id)||{}).topic==='string');return p?nbOf(p.id).topic:null}; // самопроверка ({done}) темы не даёт
   function nbItems(){const out=[];
     for(const x of S.lesson.steps){const e=S.notebook[x.id];if(!e)continue;
       if(x.answer_type==='open'&&typeof e==='string')out.push({t:x.title,a:e,h:`<p>${esc(e)}</p>`});
       else if(x.answer_type==='topics'&&e.items)out.push({t:x.title,a:e.items.map(z=>'• '+z).join('\n'),h:`<p>${esc(e.items.map(z=>'• '+z).join('\n'))}</p>`});
-      else if(x.answer_type==='score'&&e.rows&&x.score){const rs=e.rows.map(r=>({topic:r.topic,sum:r.values.reduce((a,b)=>a+b,0)})).sort((a,b)=>b.sum-a.sum);
-        out.push({t:x.title,a:rs.map(r=>`${r.topic}: ${T.podPts(r.sum,e.max)}`).join('\n'),h:scoreTable(x,e,winTopic())})}
-      else if(x.answer_type==='podium'&&e.topic)out.push({t:x.title,a:T.podChosen(e.topic),h:`<p>${esc(T.podChosen(e.topic))}</p>`})}
+      else if(x.answer_type==='score'&&e.rows&&x.score&&!x.score.from){const c=x.score,v=(e.rows[0]||{}).values||[];
+        out.push({t:x.title,a:c.criteria.map((cr,i)=>`${(c.short||c.criteria)[i]}: ${v[i]==null?'—':T.podPts(v[i],c.max)}`).join('\n'),h:scoreTable(x,e,null)})}
+      else if(x.answer_type==='score'&&e.rows&&x.score){const sumOn=x.score.show_sum!==false,rs=e.rows.map(r=>({topic:r.topic,values:r.values,sum:r.values.reduce((a,b)=>a+b,0)})).sort((a,b)=>b.sum-a.sum);
+        out.push({t:x.title,a:rs.map(r=>`${r.topic}: ${sumOn?T.podPts(r.sum,e.max):r.values.join(', ')}`).join('\n'),h:scoreTable(x,e,winTopic())})}
+      else if(x.answer_type==='podium'&&e.topic)out.push({t:x.title,a:T.podChosen(e.topic),h:`<p>${esc(T.podChosen(e.topic))}</p>`})
+      else if(x.answer_type==='podium'&&e.done)out.push({t:x.title,a:T.selfDone,h:`<p>${esc(T.selfDone)}</p>`})}
     return out}
   function nbHtml(){const it=nbItems();if(!it.length)return '';
     return `<section class="card lv-nbook"><div class="eyebrow">${T.nbTitle}</div>${it.map(x=>`<div class="lv-nbi"><b>${esc(x.t)}</b>${x.h}</div>`).join('')}<button type="button" class="btn plain lv-small" data-act="nbcopy">${T.nbCopy}</button></section>`}
