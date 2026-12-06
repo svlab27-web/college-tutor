@@ -61,5 +61,7 @@ test('плашка «Вы вошли в поток» у эксперта в фи
 });
 
 test('Тьютор у эксперта с контуром и тенью по форме фигурки: на карте, в реплике, в тире и на итоге серии', () => {
-  assert.match(brandCss(), /html\.ed-expert :is\(\.lv-hero,\.lv-pose,\.lv-endpose,\.lv-archer\)\{filter:drop-shadow\(0 0 1px rgba\(20,33,61,\.9\)\) drop-shadow\(0 0 1px rgba\(20,33,61,\.5\)\) drop-shadow\(0 6px 10px rgba\(20,33,61,\.3\)\)\}/);
+  assert.match(brandCss(), /html\.ed-expert :is\(\.lv-hero,\.lv-pose,\.lv-endpose\)\{filter:drop-shadow\(0 0 1px rgba\(20,33,61,\.9\)\) drop-shadow\(0 0 1px rgba\(20,33,61,\.5\)\) drop-shadow\(0 6px 10px rgba\(20,33,61,\.3\)\)\}/);
+  // в тире — вариант A из макета 06.12: контур плотнее (тень под ногами — lv-ashadow в app/learn.js), без ореола
+  assert.match(brandCss(), /html\.ed-expert \.lv-archer\{filter:drop-shadow\(0 0 1px #14213D\) drop-shadow\(0 0 1px #14213D\) drop-shadow\(0 0 1\.5px #14213D\) drop-shadow\(0 4px 6px rgba\(20,33,61,\.4\)\)\}/);
 });

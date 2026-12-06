@@ -201,7 +201,7 @@ test('у эксперта нет золота, серебра и бронзы: �
   assert.doesNotMatch(map, /T\.medal\[|medalWhy|medalNext/);
   // главная: значок медали урока у пройденного урока и один счётчик медалей вместо 🥇🥈🥉
   assert.match(learn, /\$\{S\.game\?esc\(lMedal\(l\)\.icon\):T\.medal\[md\]\.split\(' '\)\[0\]\}/);
-  assert.match(learn, /if\(S\.game\)return `<div class="lv-stats"><span>\$\{streak\}<\/span><span>🏅 \$\{T\.lmCount\(done,ls\.length\)\}<\/span><\/div>`;/);
+  assert.match(learn, /if\(S\.game\)return ''; \/\/ эксперт: серия — в верхней панели \(hud\), медали уроков — на главной курса/); // строки lv-stats у эксперта нет (п. 4 списка 63614)
   assert.match(learn, /return m&&S\.game\?esc\(lMedal\(l\)\.icon\):m&&T\.medal\[m\]/); // коллекция медалей
   const win = fnSrc(learn, 'winHtml');
   assert.doesNotMatch(win, /T\.medal\[|medalWhy|medalNext|lv-endpose/);
