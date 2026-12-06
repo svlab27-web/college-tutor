@@ -85,7 +85,7 @@ test('сервер: why выдаёт ответ — участник получ�
 });
 
 const T: Any = {
-  tutor: 'Тьютор', mapBack: '‹ К карте', story: 'Ситуация', theory: 'Теория', levelOf: (a: number, b: number) => `Уровень ${a} из ${b}`, starsAria: (n: number) => `Звёзд: ${n}`,
+  tutor: 'Тьютор', mapBack: '‹ К карте', prevLv: '‹ Предыдущий уровень', story: 'Ситуация', theory: 'Теория', levelOf: (a: number, b: number) => `Уровень ${a} из ${b}`, starsAria: (n: number) => `Звёзд: ${n}`,
   lukShot: (a: number, b: number) => `Выстрел ${a} из ${b}`, lukHow: 'Нажмите на мишень.', lukAim: 'Целимся!', lukHitTag: 'в цель', lukMissTag: 'мимо',
   lukHit: '🎯 В цель!', lukMiss: 'Мимо.', lukNext: 'Следующий выстрел', lukToSum: 'Итог серии', lukDone: 'Серия пройдена', vRewatch: 'Пересмотреть', vWatchOn: 'Смотреть дальше', toMap: 'К карте', next: 'Дальше',
   lukSum: (a: number, b: number) => `В цель с первого выстрела: ${a} из ${b}`, lukRetry: (n: number) => `Не с первого: ${n}`,
@@ -100,7 +100,7 @@ function client(solved: string[], extra: Any = {}): Any {
     },
     T, esc, root: { innerHTML: '', querySelector: () => null }, header: () => '', back: () => {}, window: { scrollTo: () => {} }, matchMedia: () => ({ matches: false }),
   };
-  const consts = ['TI', 'passed', 'starsHtml', 'lvSteps', 'stageOf', 'stOfLv', 'lvNoOf', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'curLv', 'partOf', 'isPartLv', 'confetti'];
+  const consts = ['TI', 'passed', 'starsHtml', 'lvSteps', 'stageOf', 'stOfLv', 'lvNoOf', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'curLv', 'partOf', 'isPartLv', 'confetti', 'prevSt', 'prevBtn'];
   vm.runInNewContext(`${consts.map(constSrc).join('\n')}
     ${['starsFor', 'levels', 'stations', 'tSay', 'reactHtml', 'nextShot', 'lukShoot', 'showLuk'].map(fnSrc).join('\n')}
     this.render=()=>{showLuk();return root.innerHTML};`, ctx);
@@ -217,4 +217,14 @@ test('тексты «Лука» — на двух языках, без длин�
   for (const line of learn.split('\n').filter((l) => /lukBull:|lukLater:/.test(l))) assert.ok(!line.includes('—'), line.slice(0, 60));
   assert.match(learn, /lukBull:'В яблочко! \+1 ⭐'/);
   assert.match(learn, /lukToMedal:'До медали урока'/);
+});
+
+test('«‹ Предыдущий уровень» (решение Светланы 06.12): с уровня 2 — прошлый уровень в режиме повтора, на уровне 1 кнопки нет', () => {
+  const c = client(['v1', 'l11', 'l12', 'v2'], { idx: 4 }); // выстрел этапа «Часть 2» — уровень 2
+  assert.match(c.render(), /<button type="button" class="btn plain" data-act="prevlv">‹ Предыдущий уровень<\/button>/);
+  c.S.idx = 1; // этап «Часть 1» — уровень 1
+  assert.doesNotMatch(c.render(), /data-act="prevlv"/);
+  // и на экране шага, и в тире; открывает первый уровень прошлого этапа: он пройден, значит повтор (enterLvl: flow=false)
+  assert.equal(learn.split('${T.mapBack}</button>${prevBtn()}').length - 1, 2);
+  assert.match(learn, /if\(a==='prevlv'&&S\.lesson\)\{const st=prevSt\(\);if\(st\)\{S\.helpOpen=null;enterLvl\(st\.lv\[0\]\)\}return\}/);
 });
