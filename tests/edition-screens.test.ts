@@ -282,8 +282,37 @@ test('expert: надписи урока на русском без длинно�
   assert.doesNotMatch(app('terms.js'), /#21614c/i); // заглушка эксперта в фирменных цветах
 });
 
-test('финал: тему с пьедестала не повторяем, если участник уже написал её в задании (63712)', () => {
+test('финал как в закрытой (63712): «Моя тема» с пьедестала с баллами, ниже «Почему она» без повтора темы', () => {
   const js = app('learn.js');
-  assert.match(js, /const said=S\.lesson\.steps\.filter\(x=>x\.answer_type==='open'\)\.map\(x=>S\.notebook\[x\.id\]\)\.filter\(e=>typeof e==='string'\)\.map\(kOf\);/);
-  assert.match(js, /if\(e\.topic\.trim\(\)&&said\.some\(t=>t\.includes\(kOf\(e\.topic\)\)\)\)continue;/);
+  const at = js.indexOf('function resultHtml(){');
+  let i = js.indexOf('{', at), depth = 0;
+  for (; i < js.length; i++) { if (js[i] === '{') depth++; else if (js[i] === '}' && --depth === 0) break; }
+  const steps = [
+    { id: 'pod', answer_type: 'podium' },
+    { id: 'q1', answer_type: 'open', title: 'Вопрос 1', result_label: 'Моя тема и почему она' },
+    { id: 'q2', answer_type: 'open', title: 'Вопрос 2', result_label: 'Что показала оценка' },
+  ];
+  const run = (notebook: Obj) => {
+    const ctx: Obj = {
+      S: { lesson: { steps }, notebook },
+      T: { resTitle: 'Ваш результат в тетради', resTopic: 'Моя тема', resWhy: 'Почему она', resPts: (n: number, m: number) => `${n} из ${m} баллов` },
+      esc: (x: string) => String(x).replace(/</g, '&lt;'),
+      kOf: (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase(),
+      rowsFor: () => ({ max: 40, rows: [{ topic: 'Автоворонка продаж', sum: 36 }] }),
+    };
+    vm.runInNewContext(js.slice(at, i + 1) + ';out=resultHtml()', ctx);
+    return String(ctx.out).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+  };
+  // первая строка ответа — та же тема, дальше через перенос уточнение «почему»
+  assert.equal(
+    run({ pod: { topic: 'Автоворонка продаж' }, q1: 'Автоворонка продаж, 36 из 40\nС этим чаще всего приходят клиенты.', q2: 'Автоплатежи ниже.' }),
+    '|Ваш результат в тетради|Моя тема|Автоворонка продаж, 36 из 40 баллов|Почему она|С этим чаще всего приходят клиенты.|Что показала оценка|Автоплатежи ниже.|',
+  );
+  // уточнения ещё нет — тема одна строка, без повтора
+  assert.equal(run({ pod: { topic: 'Автоворонка продаж' }, q1: 'автоворонка продаж' }), '|Ваш результат в тетради|Моя тема|Автоворонка продаж, 36 из 40 баллов|');
+  // ответ не про тему — показываем как есть, со своей подписью
+  assert.equal(
+    run({ pod: { topic: 'Автоворонка продаж' }, q1: 'Ещё думаю\nПотому что сложно' }),
+    '|Ваш результат в тетради|Моя тема|Автоворонка продаж, 36 из 40 баллов|Моя тема и почему она|Ещё думаю\nПотому что сложно|',
+  );
 });

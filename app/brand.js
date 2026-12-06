@@ -43,7 +43,7 @@
     `${E} .lv-lab{border-color:var(--line);background:#FFFDF8}${E} .lv-term{color:#1E2F55}${E} .lv-terms button{border-color:var(--line)}`,
     `${E} .lv-streak i{color:#14213D}`,
     // Тьютор (серебристый) на кремовом фоне сливался с карточкой: тёмно-синий контур и мягкая тень по форме фигурки (замечание Эльвиры 06.12)
-    `${E} :is(.lv-hero,.lv-pose,.lv-endpose,.lv-archer){filter:drop-shadow(0 0 1px rgba(20,33,61,.9)) drop-shadow(0 0 1px rgba(20,33,61,.5)) drop-shadow(0 6px 10px rgba(20,33,61,.3))}`,
+    `${E} :is(.lv-hero,.lv-pose,.lv-endpose,.lv-archer,.lv-ctut,.lv-podhero){filter:drop-shadow(0 0 1px rgba(20,33,61,.9)) drop-shadow(0 0 1px rgba(20,33,61,.5)) drop-shadow(0 6px 10px rgba(20,33,61,.3))}`,
     // Плашка «Вы вошли в поток» (session.js): цвет и шрифт вписаны в style элемента, поэтому !important
     `${E} .join-notice{font-family:var(--brand-b)!important}${E} .join-notice.ok{background:#F6EFD9!important;color:#14213D!important}`,
     // Конфетти: четвёртый цвет (светло-зелёный) — светлое золото; цвет задан в style, поэтому !important

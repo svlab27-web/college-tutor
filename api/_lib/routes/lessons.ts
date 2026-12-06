@@ -141,6 +141,32 @@ async function loadLessons(sql: Sql, v: Viewer, lang: Lang, id?: string): Promis
   return [...rows].sort(byPlan);
 }
 
+// Эксперт, карта курса (ТЗ п. 6, 06.12): неопубликованный урок — остров «скоро» с замком. Участнику отдаём только
+// название, порядок и значок: без id и шагов, открыть такой урок нельзя (loadLessons его не вернёт). Автор курса
+// неопубликованные уроки и так видит в общем списке (is_published: false).
+const strOrNull = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
+export function islandOf(content: Obj): { icon: string | null; short: string | null; short_acc: string | null } {
+  return { icon: strOrNull(content.icon), short: strOrNull(content.short), short_acc: strOrNull(content.short_acc) };
+}
+async function soonLessons(sql: Sql, v: Viewer): Promise<Obj[]> {
+  if (!isExpert() || v.staff || !v.user) return [];
+  const only = await studentSubjects(sql, v.user.id, v.ended === true);
+  if (!only?.length) return [];
+  const rows = await sql<{ subject_id: string; slug: string; title: string; content: Obj }[]>`
+    select l.subject_id, l.slug, l.title, l.content
+      from (select distinct on (subject_id, slug) * from lessons order by subject_id, slug, version desc) l
+     where not l.is_published and l.subject_id = any(${only}::text[])
+     order by l.subject_id, l.slug`;
+  return rows.map((r) => ({
+    subject: r.subject_id,
+    slug: r.slug,
+    title: typeof r.content.title === 'string' ? r.content.title : r.title,
+    week: r.content.week ?? null,
+    order: r.content.order ?? null,
+    ...islandOf(r.content),
+  }));
+}
+
 export function contentOf(row: LessonRow): { content: Obj; language: Lang } {
   return row.translation ? { content: row.translation, language: 'kk' } : { content: row.content, language: 'ru' };
 }
@@ -153,11 +179,15 @@ async function solvedSteps(sql: Sql, userId: string, lessonId: string): Promise<
 
 export async function lessonProgress(sql: Sql, userId: string, lessonId: string, content: Obj): Promise<LessonProgress | null> {
   const steps = stepsOf(content);
-  const rows = await sql<{ step_id: string; solved: boolean; first_correct: boolean | null; hints: number }[]>`
+  // hints_solve — подсказки до первого верного ответа: звёзды уровня считаем по ним, поэтому повтор пройденного уровня
+  // (вернулся в прошлый урок, промахнулся, открыл подсказку) звёзды и медаль урока не снижает (решение Светланы 06.12)
+  const rows = await sql<{ step_id: string; solved: boolean; first_correct: boolean | null; hints: number; hints_solve: number }[]>`
     select step_id, bool_or(is_correct) as solved,
            (array_agg(is_correct order by created_at))[1] as first_correct,
-           max(hints_used)::int as hints
-      from attempts where user_id = ${userId} and lesson_id = ${lessonId}
+           max(hints_used)::int as hints,
+           coalesce(max(hints_used) filter (where solved_at is null or created_at <= solved_at), 0)::int as hints_solve
+      from (select a.*, min(a.created_at) filter (where a.is_correct) over (partition by a.step_id) as solved_at
+              from attempts a where a.user_id = ${userId} and a.lesson_id = ${lessonId}) x
      group by step_id`;
   if (!rows.length) return null;
   const [p] = await sql<{ completed_at: Date | null }[]>`
@@ -184,7 +214,7 @@ export async function lessonProgress(sql: Sql, userId: string, lessonId: string,
     stars: Object.fromEntries(
       steps.map((s) => {
         const r = rows.find((x) => x.step_id === s.id);
-        return [s.id, r ? starsOf({ solved: Boolean(r.solved), firstCorrect: r.first_correct, hints: r.hints || 0 }) : 0];
+        return [s.id, r ? starsOf({ solved: Boolean(r.solved), firstCorrect: r.first_correct, hints: r.hints_solve || 0 }) : 0];
       }),
     ),
   };
@@ -232,6 +262,7 @@ export async function getLessons(req: Request): Promise<Response> {
       minutes: content.minutes ?? null,
       week: content.week ?? null,
       order: content.order ?? null,
+      ...(isExpert() ? islandOf(content) : {}),
       language,
       is_published: row.is_published,
       steps_total: stepsOf(content).length,
@@ -254,7 +285,8 @@ export async function getLessons(req: Request): Promise<Response> {
     };
   });
   const stats = v.user ? streakOf(days, kzDate(new Date())) : null;
-  return json(200, { can_save_progress: v.canSave, stats, lessons });
+  const soon = await soonLessons(sql, v);
+  return json(200, { can_save_progress: v.canSave, stats, lessons, ...(isExpert() ? { soon } : {}) });
 }
 
 function lessonIdFrom(req: Request): string {

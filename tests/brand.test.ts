@@ -60,6 +60,6 @@ test('плашка «Вы вошли в поток» у эксперта в фи
   assert.match(css, /html\.ed-expert \.join-notice\{font-family:var\(--brand-b\)!important\}/);
 });
 
-test('Тьютор у эксперта с контуром и тенью по форме фигурки: на карте, в реплике, в тире и на итоге серии', () => {
-  assert.match(brandCss(), /html\.ed-expert :is\(\.lv-hero,\.lv-pose,\.lv-endpose,\.lv-archer\)\{filter:drop-shadow\(0 0 1px rgba\(20,33,61,\.9\)\) drop-shadow\(0 0 1px rgba\(20,33,61,\.5\)\) drop-shadow\(0 6px 10px rgba\(20,33,61,\.3\)\)\}/);
+test('Тьютор у эксперта с контуром и тенью по форме фигурки: на карте, в реплике, в тире, на итоге серии, на карте курса и на пьедестале', () => {
+  assert.match(brandCss(), /html\.ed-expert :is\(\.lv-hero,\.lv-pose,\.lv-endpose,\.lv-archer,\.lv-ctut,\.lv-podhero\)\{filter:drop-shadow\(0 0 1px rgba\(20,33,61,\.9\)\) drop-shadow\(0 0 1px rgba\(20,33,61,\.5\)\) drop-shadow\(0 6px 10px rgba\(20,33,61,\.3\)\)\}/);
 });
