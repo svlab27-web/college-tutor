@@ -156,10 +156,10 @@ test('стрела (макет 06.12): от лука в центр кольца 
   const shoot = (miss: boolean, reduce = false) => {
     const anims: Any[] = [], sounds: string[] = [], timers: (() => void)[] = [], added: Any[] = [];
     const a: Any = { style: {}, animate: (kf: Any[], o: Any) => { const an: Any = { kf, o, cancel: () => { an.cancelled = true; } }; anims.push(an); return an; } };
-    const node = (cls: string[] = []): Any => { const n: Any = { style: { setProperty: () => {} }, cls, offsetWidth: 0, remove: () => {} }; n.classList = { add: (x: string) => cls.push(x), remove: (x: string) => { const i = cls.indexOf(x); if (i >= 0) cls.splice(i, 1); } }; return n; };
+    const node = (cls: string[] = []): Any => { const n: Any = { style: { setProperty: () => {} }, cls, offsetWidth: 50, offsetHeight: 22, remove: () => {} }; n.classList = { add: (x: string) => cls.push(x), remove: (x: string) => { const i = cls.indexOf(x); if (i >= 0) cls.splice(i, 1); } }; return n; };
     const stuck = node();
     const ring: Any = { ...rect(160, 20, 60, 60), ...node(), querySelector: (q: string) => (q === '.lv-stuck' && !miss ? stuck : null), appendChild: (x: Any) => added.push(x) };
-    const t = { classList: { contains: (x: string) => x === 'miss' && miss }, querySelector: (q: string) => (q === '.ring' ? ring : null) };
+    const t = { ...rect(140, 20, 120, 150), classList: { contains: (x: string) => x === 'miss' && miss }, querySelector: (q: string) => (q === '.ring' ? ring : null) };
     const sc: Any = { ...rect(10, 10, 300, 400), isConnected: true, appendChild: (x: Any) => added.push(x), querySelector: (q: string) => (q === '.lv-target.fly' ? t : q === '.lv-arrow' ? a : q === '.lv-archer' ? rect(10, 210, 100, 150) : null) };
     const c = client([]);
     c.root.querySelector = () => sc;
@@ -168,7 +168,7 @@ test('стрела (макет 06.12): от лука в центр кольца 
     c.setTimeout = (f: () => void) => { timers.push(f); return 0; };
     c.document = { createElement: () => node() };
     c.lukShoot();
-    return { anims, sounds, timers, stuck, ring, added };
+    return { anims, sounds, timers, stuck, ring, added, sc };
   };
   const tr = (s: string) => { const m = /translate\(([-\d.e]+)px,([-\d.e]+)px\) rotate\(([-\d.e]+)rad\)/.exec(s)!; return m.slice(1).map(Number); };
   const [sx, sy] = [82, 263]; // лук: 82% ширины и 42% высоты фигуры (относительно сцены)
@@ -201,6 +201,14 @@ test('стрела (макет 06.12): от лука в центр кольца 
   m.timers[0]();
   assert.deepEqual(m.sounds, ['miss']);
   assert.equal(m.added.length, 1);
+  // «мимо» — в колонке своей мишени (130…250 в сцене), по центру кольца (x 180), не выше верха мишени и не шире колонки:
+  // на 320 px не закрывает соседние мишени, у третьей — подписи верхних
+  assert.deepEqual([m.added[0].style.left, m.added[0].style.top, m.added[0].style.maxWidth], ['155px', '10px', '120px']);
+  // ушли с экрана до конца полёта: ни звука, ни искр, ни «мимо» на чужом экране
+  const hl = shoot(false); hl.sc.isConnected = false; hl.anims[0].onfinish();
+  assert.deepEqual([hl.sounds, hl.added.length, hl.stuck.cls], [[], 0, []]);
+  const ml = shoot(true); ml.sc.isConnected = false; ml.timers[0]();
+  assert.deepEqual([ml.sounds, ml.added.length], [[], 0]);
   // без движения по настройке системы: стрела не летит, стрела в мишени видна сразу, звук есть
   const r = shoot(false, true);
   assert.equal(r.anims.length, 0);

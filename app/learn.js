@@ -145,12 +145,12 @@
     const ac=new AbortController();const t=setTimeout(()=>ac.abort(),ms);
     const r=await fetch(path,{...opts,headers:window.ApiHeaders(),signal:ac.signal}).finally(()=>clearTimeout(t));
     const j=await r.json().catch(()=>({}));
-    if(r.ok&&path==='/api/answer')dayDone();
+    if(r.ok&&j&&j.attempt_id&&(path==='/api/answer'||path==='/api/tutor'))dayDone(); // попытка записана (saved:false — нет attempt_id)
     return {ok:r.ok,status:r.status,j};
   }
-  // Серия дней в панели: первый сохранённый ответ за день продлевает её сразу, без перезагрузки списка (сервер считает так же:
+  // Серия дней в панели (эксперт): первая записанная попытка за день продлевает её сразу, без перезагрузки списка (сервер считает так же:
   // день занятий = день с попыткой, streakOf). Без сохранения прогресса попытка не пишется — серию не трогаем
-  function dayDone(){const st=S.stats;if(!S.canSave||!st||st.active_today)return;st.streak_days=(st.streak_days||0)+1;st.active_today=true}
+  function dayDone(){if(!S.game)return;const st=S.stats;if(!S.canSave||!st||st.active_today)return;st.streak_days=(st.streak_days||0)+1;st.active_today=true}
   // Эксперт: звук и лёгкая вибрация, как SND в закрытой v2 — короткие тоны Web Audio без файлов; вибрация есть на Android,
   // на iPhone её нет. Звук включается после первого касания (требование iPhone). 🔊/🔇 в панели выключает и звук, и вибрацию;
   // выбор хранится на устройстве, по умолчанию звук включён. В колледже звуков нет.
@@ -158,7 +158,7 @@
   let mute=(()=>{try{return localStorage.getItem(MUTE)==='1'}catch(e){return false}})();
   const SND=(()=>{
     let ac=null,armed=false;
-    const unlock=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}};
+    const unlock=()=>{if(mute)return;try{if(!ac){try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}ac=new (window.AudioContext||window.webkitAudioContext)()}if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}};
     const tone=(f,t,d,type='sine',g=.12)=>{const o=ac.createOscillator(),v=ac.createGain();o.type=type;o.frequency.value=f;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+.015);v.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d+.03)};
     const SEQ={
       hit:[[660,0,.1],[990,.08,.16]],
@@ -173,6 +173,7 @@
       try{if(ac&&ac.state==='running'){const n=ac.currentTime+.02;(SEQ[kind]||[]).forEach(([f,t,d,ty,g])=>tone(f,n+t,d,ty,g))}}catch(e){}
       try{if(navigator.vibrate&&(!navigator.userActivation||navigator.userActivation.hasBeenActive))navigator.vibrate(VIB[kind]||0)}catch(e){}
     };
+    play.mute=m=>{try{if(m){if(ac)ac.suspend().catch(()=>{})}else unlock()}catch(e){}}; // в том же нажатии на 🔊/🔇
     play.arm=()=>{if(armed)return;armed=true;['touchend','click'].forEach(e=>addEventListener(e,unlock,{capture:true}))};
     return play;
   })();
@@ -305,7 +306,7 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
 @keyframes lvspark{0%{opacity:1;transform:rotate(var(--r)) translateY(-10px) scaleY(.6)}100%{opacity:0;transform:rotate(var(--r)) translateY(-44px) scaleY(1)}}
 .lv-flash{position:absolute;left:50%;top:50%;width:90px;height:90px;margin:-45px;border-radius:50%;background:radial-gradient(circle,#fff8d6 0,#ffe08a99 35%,transparent 70%);opacity:0;pointer-events:none;z-index:2;animation:lvflash .45s ease-out}
 @keyframes lvflash{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:scale(1.3)}}
-.lv-mimo{position:absolute;z-index:6;font-family:var(--brand-h,inherit);font-weight:800;font-size:15px;color:#8a3b2e;background:#fff;border-radius:10px;padding:2px 10px;box-shadow:0 2px 0 #14213d26;pointer-events:none;animation:lvmimo 1.3s ease-out both}
+.lv-mimo{position:absolute;z-index:6;box-sizing:border-box;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-family:var(--brand-h,inherit);font-weight:800;font-size:15px;color:#8a3b2e;background:#fff;border-radius:10px;padding:2px 10px;box-shadow:0 2px 0 #14213d26;pointer-events:none;animation:lvmimo 1.3s ease-out both}
 @keyframes lvmimo{0%{opacity:0;transform:translateY(6px) scale(.9)}20%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
 @keyframes lvlate{from{background:var(--white);color:var(--ink);box-shadow:0 2px 0 var(--line)}}
 @media (prefers-reduced-motion:no-preference){.lv-target.fly .lv-stuck:not(.in){opacity:0}.lv-target.fly .t{animation:lvlate .5s step-end}}
@@ -384,8 +385,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(S.lesson&&st===undefined){const ls=levels(),ss=stations(ls);
       st=[ss.reduce((a,x)=>a+Math.min(...x.lv.map(j=>lvStars(ls[j]))),0),3*ss.length];
       ring=ss.filter(x=>x.lv.every(j=>lvPassed(ls[j]))).length/(ss.length||1)}
-    const days=S.stats&&S.stats.streak_days||0,off=Math.round(94*(1-Math.min(1,Math.max(0,ring||0))));
-    return `<div class="lv-hud">${bk?`<button type="button" class="lv-hback" data-act="${bk}">${T.hudBack}</button>`:''}${st?`<span class="lv-pill">⭐ ${st[0]}/${st[1]}</span>`:''}<span class="lv-pill">${T.hudDays(days)}</span><button type="button" class="lv-snd" data-act="snd" aria-label="${mute?T.sndOn:T.sndOff}">${mute?'🔇':'🔊'}</button>${ring!==undefined?`<span class="lv-mmini" title="${T.medalLesson}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#E6E0D2" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="#C9A24A" stroke-width="4" stroke-dasharray="94" stroke-dashoffset="${off}" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><span aria-hidden="true">🏅</span></span>`:''}</div>`;
+    const hasRing=ring!==undefined,days=Math.max(0,Number(S.stats&&S.stats.streak_days)|0);
+    if(st)st=st.map(n=>Math.max(0,Number(n)|0));ring=Number.isFinite(ring)?ring:0;const off=Math.round(94*(1-Math.min(1,Math.max(0,ring))));
+    return `<div class="lv-hud">${bk?`<button type="button" class="lv-hback" data-act="${bk}">${T.hudBack}</button>`:''}${st?`<span class="lv-pill">⭐ ${st[0]}/${st[1]}</span>`:''}${S.canSave&&S.stats?`<span class="lv-pill">${T.hudDays(days)}</span>`:''}<button type="button" class="lv-snd" data-act="snd" aria-label="${mute?T.sndOn:T.sndOff}">${mute?'🔇':'🔊'}</button>${hasRing?`<span class="lv-mmini" title="${T.medalLesson}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#E6E0D2" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="#C9A24A" stroke-width="4" stroke-dasharray="94" stroke-dashoffset="${off}" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><span aria-hidden="true">🏅</span></span>`:''}</div>`;
   }
 
   // ── Список уроков ─────────────────────────────────────────
@@ -498,7 +500,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       x=g.left-r.left+g.width/2,y=g.top-r.top+g.height/2,gw=g.width,at=(px,py,an)=>`translate(${px}px,${py}px) rotate(${an}rad)`;
     if(!miss){const an=Math.atan2(y-y0,x-x0),L=59;
       const f=a.animate([{transform:at(x0,y0,an),opacity:1},{transform:at(x-L*Math.cos(an),y-L*Math.sin(an),an),opacity:1}],{duration:480,easing:'cubic-bezier(.2,.6,.3,1)',fill:'forwards'});
-      f.onfinish=()=>{f.cancel();if(st){st.style.transform=`rotate(${an}rad)`;st.classList.add('in')}
+      f.onfinish=()=>{f.cancel();if(!sc.isConnected)return;if(st){st.style.transform=`rotate(${an}rad)`;st.classList.add('in')}
         ring.classList.remove('lv-wob');void ring.offsetWidth;ring.classList.add('lv-wob');
         const fl=document.createElement('i');fl.className='lv-flash';ring.appendChild(fl);setTimeout(()=>fl.remove(),500);
         for(let k=0;k<10;k++){const sp=document.createElement('i');sp.className='lv-spark';sp.style.setProperty('--r',(k*36+8)+'deg');ring.appendChild(sp);setTimeout(()=>sp.remove(),700)}
@@ -507,8 +509,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const tx=x+gw*.8,ty=y-gw*.45,an=Math.atan2(ty-y0,tx-x0),far=Math.hypot(r.width,r.height)*1.2;
     const f=a.animate([{transform:at(x0,y0,an),opacity:1,offset:0,easing:'cubic-bezier(.3,.5,.6,1)'},{transform:at(tx-25*Math.cos(an),ty-25*Math.sin(an),an),opacity:1,offset:.55,easing:'linear'},{transform:at(x0+far*Math.cos(an),y0+far*Math.sin(an),an),opacity:0,offset:1}],{duration:950,easing:'linear',fill:'forwards'});
     f.onfinish=()=>f.cancel();
-    setTimeout(()=>{SND('miss');if(!sc.isConnected)return;const m=document.createElement('span');m.className='lv-mimo';m.textContent=T.lukMissTag;
-      let mx=x-24,my=y-gw*.95;if(my<6){my=y-14;mx=x-gw/2-70;if(mx<6)mx=x+gw/2+6}m.style.left=mx+'px';m.style.top=my+'px';sc.appendChild(m);setTimeout(()=>m.remove(),1400)},500)}
+    setTimeout(()=>{if(!sc.isConnected)return;SND('miss');const m=document.createElement('span'),c=t.getBoundingClientRect(),cl=c.left-r.left,ct=c.top-r.top;
+      m.className='lv-mimo';m.textContent=T.lukMissTag;m.style.maxWidth=c.width+'px';sc.appendChild(m);const mw=m.offsetWidth,mh=m.offsetHeight;
+      m.style.left=Math.max(cl,Math.min(x-mw/2,cl+c.width-mw))+'px';m.style.top=Math.max(ct,g.top-r.top-mh-2)+'px';setTimeout(()=>m.remove(),1400)},500)}
   function showLuk(toTop){
     const L=S.lesson,ls=levels(),lv=ls[lvOf(ls,S.idx)],shots=lvSteps(lv),n=shots.length,k=lv.idx.indexOf(S.idx),s=L.steps[S.idx];
     S.view='luk';
@@ -836,7 +839,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(b.dataset.ch!==undefined&&s){if(S.solved.has(s.id)&&!s.lab)return;(S.sel[s.id]=S.sel[s.id]||{}).choice=+b.dataset.ch;keepInputs();lesson();return}
     if(b.dataset.lang){try{localStorage.setItem('my-college-lang',b.dataset.lang)}catch(err){}location.reload();return}
     const a=b.dataset.act;
-    if(a==='snd'){mute=!mute;try{localStorage.setItem(MUTE,mute?'1':'0')}catch(err){}b.textContent=mute?'🔇':'🔊';b.setAttribute('aria-label',mute?T.sndOn:T.sndOff);if(!mute)SND('step');return}
+    if(a==='snd'){mute=!mute;try{localStorage.setItem(MUTE,mute?'1':'0')}catch(err){}b.textContent=mute?'🔇':'🔊';b.setAttribute('aria-label',mute?T.sndOn:T.sndOff);SND.mute(mute);if(!mute)SND('step');return}
     if(a==='list'){S.helpOpen=null;reloadList();return}
     if(a==='map'&&S.lesson){S.helpOpen=null;showMap(true);return}
     if(a==='end'&&S.lesson){end();return}
