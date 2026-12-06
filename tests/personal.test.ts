@@ -98,14 +98,84 @@ test('приложение участника: три экрана, сохран
   assert.match(js, /x\.pick=0;S\.idx=j;lesson\(true\);return\}/); // пересмотр оценки — снова с первой темы
   assert.match(js, /h:scoreTable\(x,e,winTopic\(\)\)/);
   // ревью: оценка — только по записанным темам; изменили темы или оценку — зависимые шаги снова к правке; пока идёт запись — ничего не меняем
-  assert.match(js, /const topicsFor=s=>\{const src=s\.score&&S\.lesson\.steps\.find\(x=>x\.id===s\.score\.from\);return src&&\(nbOf\(src\.id\)\|\|\{\}\)\.items\|\|\[\]\}/);
+  assert.match(js, /const topicsFor=s=>\{if\(s\.score&&!s\.score\.from\)return \[''\];const src=s\.score&&S\.lesson\.steps\.find\(x=>x\.id===s\.score\.from\);return src&&\(nbOf\(src\.id\)\|\|\{\}\)\.items\|\|\[\]\}/);
   assert.match(js, /if\(before!=='null'&&before!==JSON\.stringify\(S\.notebook\[s\.id\]\)&&staleAfter\(s\)\)/);
   assert.match(js, /ix\.some\(j=>isStale\(steps\[j\]\)\)\?`↻ \$\{T\.psStaleMap\}`/); // на карте — «нужно обновить» (по всем шагам этапа)
   assert.match(js, /if\(!s\|\|!isPers\(s\)\|\|S\.busy\)return/);
   assert.match(js, /S\.busy=false;if\(S\.lesson!==L\)return;\n    if\(!r\)say\(T\.fail\)/);
   assert.match(js, /s\.answer_type!=='open'&&!isPers\(s\)\)btns\.push\(`<button type="button" class="btn secondary" data-act="task"/); // «Спросить тьютора» — нет, как у open
-  for (const k of ['tpAdd', 'tpPh', 'tpNeed', 'tpDone', 'tpDel', 'tpDup', 'tpFull', 'psEdit', 'scOf', 'scHow', 'scSum', 'scPrev', 'scNext', 'scDone', 'scNoTopics', 'podTitle', 'podPts', 'podCheck', 'podQ', 'psYes', 'psNo', 'podNo', 'podRescore', 'podOther', 'podNoRows', 'podChosen', 'nbLegend', 'nbTopic', 'psStaleSc', 'psStalePod', 'psStaleMap']) {
+  for (const k of ['tpAdd', 'tpPh', 'tpNeed', 'tpDone', 'tpDel', 'tpDup', 'tpFull', 'psEdit', 'scOf', 'scHow', 'scSum', 'scPrev', 'scNext', 'scDone', 'scNoTopics', 'podTitle', 'podPts', 'podCheck', 'podQ', 'psYes', 'psNo', 'podNo', 'podRescore', 'podOther', 'podNoRows', 'podChosen', 'nbLegend', 'nbTopic', 'psStaleSc', 'psStalePod', 'psStaleMap', 'scSelf', 'scHow1', 'nbLegend1', 'selfQ', 'selfNo', 'selfAgain', 'selfBack', 'selfDone']) {
     assert.equal((js.match(new RegExp(`[\\s,{]${k}:`, 'g')) ?? []).length, 2, k);
   }
   for (const line of js.split('\n').filter((l) => /tpAdd:|scOf:|podTitle:|podNo:/.test(l))) assert.ok(!line.includes('—'), line.slice(0, 50));
+  // самооценка и самопроверка без тем: «да» на все — запись { done: true }; «нет» — назад к шагу back
+  assert.match(js, /if\(!s\.podium\.from\)\{persSave\(s,\{done:true\}\);return\}/);
+  assert.match(js, /if\(a==='pback'\)\{const j=S\.lesson\.steps\.findIndex\(z=>z\.id===s\.podium\.back\);if\(j<0\)return;/);
+  assert.match(js, /persSave\(s,ts\.map\(t=>s\.score\.from\?\{topic:t,values:x\.vals\[kOf\(t\)\]\}:\{values:x\.vals\[kOf\(t\)\]\}\)\)/);
+  assert.match(js, /\(sumOn\?`<div class="lv-sum">/); // сумму можно выключить в уроке (show_sum: false)
+});
+
+// Самооценка без тем (score без from), подпись и сумма из урока; самопроверка без тем (podium без from) со своими словами
+const selfScore = {
+  id: 'ss', title: 'Оценка пути', prompt: 'Оцените.', answer_type: 'score', hints: [],
+  score: { criteria: ['Первый', 'Второй', 'Третий'], short: ['1-й', '2-й', '3-й'], min: 1, max: 10, title: 'Ваш путь', show_sum: false },
+} as Step;
+const selfCheck = {
+  id: 'chk', title: 'Самопроверка', prompt: 'Проверьте себя.', answer_type: 'podium', hints: [],
+  podium: { questions: ['Понятно?', 'Готово?', 'Получилось?'], title: 'Проверка', yes: 'Да, так', no: 'Пока нет', on_no: 'Вернитесь к шагу и доработайте.', back: 'ss' },
+} as Step;
+
+test('самооценка без тем: одна строка баллов, до 10 критериев; Тьютору — пункт и балл, без суммы при show_sum: false', () => {
+  const r = checkAnswer(selfScore, 0, [{ values: [7, 4, 9] }], 'ru');
+  assert.equal(r.correct, true);
+  assert.deepEqual(r.stored, { rows: [{ values: [7, 4, 9] }], max: 30, text: '1-й: 7 из 10; 2-й: 4 из 10; 3-й: 9 из 10' });
+  assert.equal(r.typed?.full, ''); // своих слов в ответе нет — фильтру личных данных проверять нечего
+  const withSum = { ...selfScore, score: { ...(selfScore.score as Obj), show_sum: true } } as Step;
+  assert.equal(checkAnswer(withSum, 0, [{ values: [7, 4, 9] }], 'ru').stored.text, '1-й: 7 из 10; 2-й: 4 из 10; 3-й: 9 из 10; Σ 20 из 30');
+  for (const bad of [
+    [{ topic: 'А', values: [7, 4, 9] }], // у самооценки темы нет
+    [{ values: [7, 4, 9] }, { values: [1, 1, 1] }],
+    [{ values: [7, 4] }],
+    [{ values: [0, 4, 9] }],
+    { values: [7, 4, 9] },
+    [],
+  ]) assert.throws(() => checkAnswer(selfScore, 0, bad, 'ru'), BadAnswer, JSON.stringify(bad));
+  const ten = { ...selfScore, score: { ...(selfScore.score as Obj), criteria: Array.from({ length: 10 }, (_, i) => `К${i + 1}`), short: undefined } } as Step;
+  assert.equal(checkAnswer(ten, 0, [{ values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }], 'ru').stored.max, 100);
+  assert.deepEqual(publicStep(selfScore, 0).score, { criteria: ['Первый', 'Второй', 'Третий'], short: ['1-й', '2-й', '3-й'], min: 1, max: 10, title: 'Ваш путь', show_sum: false });
+  assert.deepEqual(publicStep(score, 0).score, { from: 'tp', criteria: ['Приходят', 'Нравится', 'Объяснить', 'Платят'], min: 1, max: 10 }); // старые уроки — как были
+});
+
+test('самопроверка без тем: «да» на все — { done: true } в тетрадь; свои слова кнопок и «нет» уходят участнику', () => {
+  assert.deepEqual(checkAnswer(selfCheck, 0, { done: true }, 'ru').stored, { done: true, text: 'Самопроверка: на все вопросы ответ «да».' });
+  assert.match(String(checkAnswer(selfCheck, 0, { done: true }, 'kk').stored.text), /иә/);
+  for (const bad of [{}, { done: false }, { topic: 'А' }, { done: true, topic: 'А' }, 'да']) assert.throws(() => checkAnswer(selfCheck, 0, bad, 'ru'), BadAnswer, JSON.stringify(bad));
+  assert.deepEqual(publicStep(selfCheck, 0).podium, { questions: ['Понятно?', 'Готово?', 'Получилось?'], title: 'Проверка', yes: 'Да, так', no: 'Пока нет', on_no: 'Вернитесь к шагу и доработайте.', back: 'ss' });
+  assert.deepEqual(publicStep(podium, 0).podium, { from: 'sc', questions: ['Да?', 'Точно?'] }); // пьедестал тем — как был
+  assert.deepEqual(notebookEntry('podium', { done: true, text: '…' }), { done: true });
+  assert.deepEqual(notebookEntry('score', { rows: [{ values: [7, 4, 9] }], max: 30, text: '…' }), { rows: [{ values: [7, 4, 9] }], max: 30 });
+});
+
+test('lessons:check: самооценка и самопроверка без тем; back — шаг выше; пьедестал тем — только по оценке тем', () => {
+  const lesson = (steps: Obj[]) => ({ ...base, steps });
+  const errs = (steps: Obj[]) => validateLesson(lesson(steps)).join('\n');
+  assert.deepEqual(validateLesson(lesson([selfScore, selfCheck] as unknown as Obj[])), []);
+  assert.deepEqual(validateLesson(lesson([{ ...selfCheck, podium: { questions: ['?'] } }] as unknown as Obj[])), []); // только вопросы — общие тексты
+  const ten = Array.from({ length: 10 }, (_, i) => `К${i + 1}`);
+  assert.deepEqual(validateLesson(lesson([{ ...selfScore, score: { criteria: ten, min: 1, max: 10 } }] as unknown as Obj[])), []);
+  assert.match(errs([{ ...selfScore, score: { criteria: [...ten, 'К11'], min: 1, max: 10 } }] as unknown as Obj[]), /steps\[0\]\.score:/);
+  assert.match(errs([{ ...selfScore, score: { ...(selfScore.score as Obj), show_sum: 'нет' } }] as unknown as Obj[]), /steps\[0\]\.score:/);
+  assert.match(errs([{ ...selfScore, score: { ...(selfScore.score as Obj), title: 'х'.repeat(81) } }] as unknown as Obj[]), /steps\[0\]\.score:/);
+  assert.match(errs([{ ...selfScore, score: { ...(selfScore.score as Obj), from: '' } }] as unknown as Obj[]), /steps\[0\]\.score:/);
+  assert.match(errs([selfScore, { ...selfCheck, podium: { ...(selfCheck.podium as Obj), yes: 'х'.repeat(25) } }] as unknown as Obj[]), /steps\[1\]\.podium:/);
+  assert.match(errs([selfScore, { ...selfCheck, podium: { ...(selfCheck.podium as Obj), back: 'нет-такого' } }] as unknown as Obj[]), /podium\.back: id шага выше/);
+  assert.match(errs([{ ...selfCheck, podium: { ...(selfCheck.podium as Obj), back: 'chk' } }] as unknown as Obj[]), /podium\.back: id шага выше/); // не сам на себя
+  assert.match(errs([topics, score, { ...podium, podium: { from: 'sc', questions: ['?'], back: 'tp' } }] as unknown as Obj[]), /podium\.back: только у самопроверки без from/);
+  assert.match(errs([selfScore, { ...podium, podium: { from: 'ss', questions: ['?'] } }] as unknown as Obj[]), /podium\.from: «ss» — самооценка без тем/);
+  // скелет перевода: у старых уроков новых полей нет; show_sum и back — те же в переводе
+  const sk = structureOf(lesson([topics, score, podium] as unknown as Obj[])) as unknown as { steps: { personal: Obj }[] };
+  assert.deepEqual(Object.keys(sk.steps[1].personal).sort(), ['criteria', 'from', 'max', 'min', 'questions']);
+  const ru = lesson([selfScore, selfCheck] as unknown as Obj[]);
+  const kk = lesson([{ ...selfScore, score: { ...(selfScore.score as Obj), show_sum: true } }, selfCheck] as unknown as Obj[]);
+  assert.ok(structureDiff(structureOf(ru), structureOf(kk)).some((d) => /show_sum/.test(d)));
 });
