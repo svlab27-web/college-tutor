@@ -287,9 +287,8 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
 .lv-target:focus-visible{outline:2px solid var(--green);outline-offset:4px;border-radius:12px}
 .lv-target .ring{position:relative;width:72px;height:72px;border-radius:50%;background:radial-gradient(circle,#b3261e 0 18%,#fff 18% 34%,#b3261e 34% 50%,#fff 50% 66%,#b3261e 66% 82%,#fff 82%);box-shadow:0 4px 0 #0002}
 .lv-target .t{display:block;width:100%;background:var(--white);border-radius:10px;padding:6px 8px;font-size:13px;font-weight:700;line-height:1.3;border:1px solid #d9d1bf;box-shadow:0 2px 0 #14213d26;overflow-wrap:anywhere;white-space:pre-wrap;-webkit-hyphens:auto;hyphens:auto}
-.lv-target .tag{font-size:11px;font-weight:700;color:var(--muted)}
 .lv-target.miss{opacity:.9}.lv-target.miss .t{background:#f6e3dc}
-.lv-target.hit .t{background:var(--green);color:#fff;box-shadow:none}.lv-target.hit .tag{color:var(--green)}
+.lv-target.hit .t{background:var(--green);color:#fff;box-shadow:none}
 .lv-plus{position:absolute;top:-4px;right:6px;z-index:2;font-weight:900;font-size:18px;color:#c9a24a;text-shadow:0 2px 0 #fff;pointer-events:none;animation:lvrise 1.8s ease-out both}
 .lv-luksum .lv-plus{top:40px;right:18%;font-size:22px;animation-iteration-count:infinite}
 @keyframes lvsway{50%{transform:translateY(-8px)}}
@@ -308,8 +307,8 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
 @keyframes lvflash{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:scale(1.3)}}
 .lv-mimo{position:absolute;z-index:6;font-family:var(--brand-h,inherit);font-weight:800;font-size:15px;color:#8a3b2e;background:#fff;border-radius:10px;padding:2px 10px;box-shadow:0 2px 0 #14213d26;pointer-events:none;animation:lvmimo 1.3s ease-out both}
 @keyframes lvmimo{0%{opacity:0;transform:translateY(6px) scale(.9)}20%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
-@keyframes lvlate{from{background:var(--white);color:var(--ink);box-shadow:0 2px 0 var(--line)}}@keyframes lvlate2{from{opacity:0}}
-@media (prefers-reduced-motion:no-preference){.lv-target.fly .lv-stuck:not(.in){opacity:0}.lv-target.fly .t{animation:lvlate .5s step-end}.lv-target.fly .tag{animation:lvlate2 .5s step-end}}
+@keyframes lvlate{from{background:var(--white);color:var(--ink);box-shadow:0 2px 0 var(--line)}}
+@media (prefers-reduced-motion:no-preference){.lv-target.fly .lv-stuck:not(.in){opacity:0}.lv-target.fly .t{animation:lvlate .5s step-end}}
 @keyframes lvrise{0%{opacity:0;transform:translateY(10px)}30%{opacity:1}100%{opacity:0;transform:translateY(-40px)}}
 .lv-luksum{text-align:center;position:relative;overflow:hidden}.lv-luksum>:not(.lv-confw):not(.lv-plus){position:relative;z-index:1}.lv-luksum .lv-medal{margin:6px auto 8px}
 .lv-confw{position:absolute;inset:0;pointer-events:none}.lv-conf{position:absolute;top:-20px;width:8px;height:12px;border-radius:2px;animation:lvfall 2.6s linear infinite}
@@ -318,7 +317,7 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
 .lv-streak i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;background:#c9a24a;color:#182c29}
 .lv-luksum .lv-msg.ai{max-width:none;margin-top:10px;text-align:left;white-space:normal}
 .lv-meterh{margin:12px 0 6px;font-size:12px;font-weight:600;color:var(--muted);text-align:left}.lv-meter{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.lv-meter i{display:block;height:100%;background:linear-gradient(90deg,#c9a24a,#e3c77e)}
-html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a302e calc(100% - 24px),#24382a calc(100% - 24px),#1f3324)}html[data-theme=dark] .lv-target.miss .t{background:#3a2a24}html[data-theme=dark] .lv-plus{text-shadow:0 2px 0 #000}html[data-theme=dark] .lv-target.hit .tag{color:#8fc97f}
+html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a302e calc(100% - 24px),#24382a calc(100% - 24px),#1f3324)}html[data-theme=dark] .lv-target.miss .t{background:#3a2a24}html[data-theme=dark] .lv-plus{text-shadow:0 2px 0 #000}
 @media (prefers-reduced-motion:reduce){.lv-target,.lv-plus,.lv-luksum .lv-endpose,.lv-mimo{animation:none}.lv-confw,.lv-arrow,.lv-spark,.lv-flash{display:none}}`;
     // Эксперт: верхняя панель (hud), как в закрытой v2; остаётся сверху при прокрутке. Кнопки «назад» в шапке экрана у эксперта
     // не видны: «‹ Назад» в панели ведёт туда же (те же data-act)
@@ -531,7 +530,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       const dots=`<div class="lv-dots" aria-hidden="true">${shots.map((x,j)=>`<span class="${passed(x)?(starsFor(x)===3?'hit':'half'):''}${j===k?' now':''}"></span>`).join('')}</div>`;
       const targets=`<div class="lv-targets${done?' done':''}">${(s.options||[]).map((o,j)=>{
         const isHit=hit&&res&&res.answered===j,isMiss=miss.has(j)&&!isHit;
-        return `<button type="button" class="lv-target${isHit?' hit':''}${fly&&res.answered===j?' fly':''}${isMiss?' miss':''}" data-shot="${j}" ${done||isMiss||S.busy?'disabled':''}><span class="ring" aria-hidden="true">${isHit?'<i class="lv-stuck lv-arw"></i>':''}</span>${isHit&&fly&&starsFor(s)===3?'<span class="lv-plus" aria-hidden="true">+1 ⭐</span>':''}<span class="t">${esc(o)}</span>${isHit?`<span class="tag">${T.lukHitTag}</span>`:isMiss?`<span class="tag">${T.lukMissTag}</span>`:''}</button>`}).join('')}<span class="lv-archerbox" style="grid-row:${Math.ceil((s.options||[]).length/2)+1}"><img class="lv-archer" src="${TI('bow')}" alt="" aria-hidden="true"><i class="lv-ashadow"></i></span><i class="lv-arrow lv-arw" aria-hidden="true"></i></div>`; // Тьютор с луком стоит на земле под мишенями (решение Светланы 06.12)
+        return `<button type="button" class="lv-target${isHit?' hit':''}${fly&&res.answered===j?' fly':''}${isMiss?' miss':''}" data-shot="${j}"${isHit||isMiss?` aria-label="${esc(o)}, ${isHit?T.lukHitTag:T.lukMissTag}"`:''} ${done||isMiss||S.busy?'disabled':''}><span class="ring" aria-hidden="true">${isHit?'<i class="lv-stuck lv-arw"></i>':''}</span>${isHit&&fly&&starsFor(s)===3?'<span class="lv-plus" aria-hidden="true">+1 ⭐</span>':''}<span class="t">${esc(o)}</span></button>`}).join('')}<span class="lv-archerbox" style="grid-row:${Math.ceil((s.options||[]).length/2)+1}"><img class="lv-archer" src="${TI('bow')}" alt="" aria-hidden="true"><i class="lv-ashadow"></i></span><i class="lv-arrow lv-arw" aria-hidden="true"></i></div>`; // Тьютор с луком стоит на земле под мишенями (решение Светланы 06.12)
       const hs=s.hints||[],shown=S.hints[s.id]||0;
       const hl=hs.slice(0,shown).map(h=>`<p>💡 ${esc(h)}</p>`).join('');
       const hints=shown&&!(res&&res.correct===false)?`<div class="lv-hints">${hl}</div>`:''; // A12: промах — подсказка в реакции Тьютора; иначе списком (Тьютор уже на экране)

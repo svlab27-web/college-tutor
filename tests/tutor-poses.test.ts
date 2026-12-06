@@ -140,6 +140,8 @@ test('«Лук» как тир в закрытой v2: мишени покачи
   // Мишени — единственные <button> сцены: надпись «мимо» (span), появляясь в сцене, не сдвигает мишень
   assert.match(js, /\.lv-target:nth-of-type\(odd\):last-of-type\{grid-column:1\/span 2;justify-self:center;width:calc\(50% - 6px\)\}/);
   assert.match(js, /<button type="button" class="lv-target\$\{/);
+  assert.doesNotMatch(js, /\.lv-target(\.hit)? \.tag|lvlate2/); // подписей под карточками нет (макет 06.12)
+  assert.match(js, /\.lv-target\.miss \.t\{background:#f6e3dc\}/); assert.match(js, /\.lv-target\.hit \.t\{background:var\(--green\);color:#fff;box-shadow:none\}/); // итог виден цветом карточки
   assert.doesNotMatch(js, /margin-top:26px/);
   assert.match(js, /\.lv-target\{[^}]*animation:lvsway 4s ease-in-out infinite\}/);
   assert.match(js, /@keyframes lvsway\{50%\{transform:translateY\(-8px\)\}\}/);

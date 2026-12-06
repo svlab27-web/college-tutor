@@ -124,7 +124,9 @@ test('тир: Тьютор с луком стоит на земле под ми�
 test('выстрел: стрела летит к мишени (попадание и промах), «В яблочко! +1 ⭐» только с первого, пояснение экранировано', () => {
   const c = client(['v1', 'l11'], { idx: 1, lukAnim: 'l11', result: { l11: { correct: true, answered: 0, first: true } }, reveal: { l11: { why: 'Потому что <b>так</b>.' } } });
   let h = c.render();
-  assert.match(h, /<button type="button" class="lv-target hit fly" data-shot="0" disabled>/);
+  assert.match(h, /<button type="button" class="lv-target hit fly" data-shot="0" aria-label="[^"]+, в цель" disabled>/);
+  // как в макете 06.12: под карточкой мишени подписей «в цель» / «мимо» нет, итог видно по цвету карточки; словами — только для экранного диктора
+  assert.doesNotMatch(h, /class="tag"/);
   assert.match(h, /\+1 ⭐<\/span>/);
   assert.match(h, /<strong>В яблочко! \+1 ⭐<\/strong><p>Потому что &lt;b&gt;так&lt;\/b&gt;\.<\/p>/); // why из ответа сервера (reveal)
   assert.equal(c.S.lukAnim, null); // стрела — один раз, при пересмотре без полёта
@@ -140,7 +142,9 @@ test('выстрел: стрела летит к мишени (попадани�
   // промах: стрела летит мимо этой мишени
   const m = client(['v1'], { idx: 1, lukAnim: 'l11', result: { l11: { correct: false, answered: 2 } }, miss: { l11: new Set([2]) } });
   h = m.render();
-  assert.match(h, /<button type="button" class="lv-target fly miss" data-shot="2" disabled>/);
+  assert.match(h, /<button type="button" class="lv-target fly miss" data-shot="2" aria-label="[^"]+, мимо" disabled>/);
+  assert.doesNotMatch(h, /class="tag"/); // одно «мимо» — плашка у мишени, не ещё и строка под карточкой
+  assert.match(h, /data-shot="0" ><span class="ring"/); // мишень без выстрела: без подписи, по ней можно стрелять ещё
   assert.doesNotMatch(h, /В яблочко|Потому что/);
   // пройден раньше (другой сеанс): отметка и пояснение
   const p = client(['v1', 'l11'], { idx: 1 });
