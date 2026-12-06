@@ -31,7 +31,7 @@ const esc = (x: unknown) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) =
 const T: Any = {
   levelOf: (a: number, b: number) => `Уровень ${a} из ${b}`, starsAria: (n: number) => `Звёзд: ${n}`, here: 'вы здесь', locked: (n: number) => `Сначала пройдите уровень ${n}`,
   psStaleMap: 'обновить', mapVideo: (n: number) => `Видео ${n}`, mapShots: (n: number) => `${n} выстр.`, mapMedal: 'Медаль получена', mapGet: 'Открыть медаль',
-  mapAll: 'Все уровни пройдены', mapLeft: (n: number) => `осталось ${n}`, go: 'Начать уровень', lukName: (n: number) => `Тир: ${n}`, mapList: '‹ Все уроки',
+  mapAll: 'Все уровни пройдены', mapLeft: (n: number) => `осталось ${n}`, go: 'Начать уровень', lukName: (n: number) => `Тир: ${n}`,
 };
 
 const v = (id: string, stage?: string, extra: Any = {}): Any => ({ id, title: `Часть ${id}`, prompt: 'p', answer_type: 'video', hints: [], video: { part: [0, 10] }, ...(stage ? { stage } : {}), ...extra });
@@ -66,7 +66,7 @@ function client(o2: { solved?: string[]; justDone?: number | null; reduce?: bool
     setInterval: (f: () => void, ms: number) => { timers.set(++id, { f, ms, kind: 'interval' }); return id; },
     clearTimeout: (t: number) => { cleared.push(t); timers.delete(t); }, clearInterval: (t: number) => { cleared.push(t); timers.delete(t); },
   };
-  const consts = ['TI', 'passed', 'lvSteps', 'stageOf', 'stOfLv', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'curLv', 'MAPX', 'mx', 'stopMap', 'tgBack'];
+  const consts = ['TI', 'passed', 'lvSteps', 'stageOf', 'stOfLv', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'curLv', 'MAPX', 'mx', 'stopMap'];
   vm.runInNewContext(`${consts.map(constSrc).join('\n')}
     ${['starsFor', 'levels', 'stations', 'showMap'].map(fnSrc).join('\n')}
     this.map=()=>{showMap(true);return root.innerHTML};this.stopMap=stopMap;`, ctx);
@@ -108,12 +108,10 @@ test('карта: всё пройдено — «Медаль получена» 
   assert.equal(plats(html).filter((x) => x.includes('lv-pl done')).length, 4);
 });
 
-test('карта: «‹ Все уроки» над сценой только без кнопки «Назад» Telegram', () => {
-  const btn = '<div class="lv-maptop"><button type="button" class="btn plain lv-small" data-act="list">‹ Все уроки</button></div><div class="lv-mapscr">';
-  assert.ok(!client().html.includes('lv-maptop')); // Telegram 6.1+: кнопка «Назад» Telegram
-  assert.ok(client({ tg: { initData: '', BackButton: {}, isVersionAtLeast: () => true } }).html.includes(btn)); // браузер: initData пустой
-  assert.ok(client({ tg: { initData: 'подпись', BackButton: {}, isVersionAtLeast: () => false } }).html.includes(btn)); // старый клиент, стенд
-  assert.ok(client({ tg: { initData: 'подпись' } }).html.includes(btn)); // кнопки «Назад» нет совсем
+test('карта: «‹ Все уроки» над сценой больше нет — назад ведёт кнопка «‹ Назад» верхней панели', () => {
+  assert.ok(!client().html.includes('lv-maptop'));
+  assert.ok(!client({ tg: { initData: '' } }).html.includes('lv-maptop')); // браузер
+  assert.match(learn, /<\/header>`\}\$\{hud\(\)\}/); // панель — и на карте, где шапки нет
 });
 
 test('прыжок Тьютора: кадры заранее, все таймеры в S.mapT, уход с карты их снимает', () => {
