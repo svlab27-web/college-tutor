@@ -82,7 +82,7 @@ test('lessons:check: stage_short — только эксперт, до 20 зна
   const shortErrs = (st: Obj[]) => validateLesson({ ...base, steps: st }).filter((e) => /stage_short/.test(e));
   asEdition('college', () => assert.match(shortErrs([{ ...open('a'), stage_short: 'Темы' }]).join('\n'), /steps\[0\]\.stage_short: .*только в режиме «эксперт»/));
   asEdition('expert', () => {
-    assert.deepEqual(shortErrs([{ ...open('tp', 'Темы, с которыми к вам приходят'), stage_short: 'Мои темы' }, { ...open('sc'), stage_short: 'Оценка' }]), []);
+    assert.deepEqual(shortErrs([{ ...open('tp', 'Полное название этапа'), stage_short: 'Мои темы' }, { ...open('sc'), stage_short: 'Оценка' }]), []);
     assert.deepEqual(shortErrs([{ ...video('v1', 'A', [0, 10]), stage_short: 'Видео 1' }, luk('l1', 'A')]), []);
     assert.match(shortErrs([video('v1', 'A', [0, 10]), { ...luk('l1', 'A'), stage_short: 'Вопрос' }]).join('\n'), /steps\[1\]\.stage_short: только у первого шага этапа/);
     assert.match(shortErrs([video('v1', undefined, [0, 10]), luk('l1'), { ...luk('l2'), stage_short: 'Лук' }]).join('\n'), /steps\[2\]\.stage_short: только у первого шага этапа/);
