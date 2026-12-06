@@ -1,19 +1,19 @@
 // GET /api/me  — кто я, мои группы, что ещё нужно; по start_param — вход по личной ссылке
 // POST /api/me — язык интерфейса. ФИО и год рождения вносит куратор (решение 14.10.2026).
-// POST /api/join — режим «эксперт» (#108 ②): анкета участника по ссылке курса — ФИО, дата (год) рождения, согласие.
+// POST /api/join — режим «эксперт» (#108 ②): анкета участника по ссылке курса — ФИО и согласие (дату рождения не спрашиваем, 06.12).
 
 import type { TelegramIdentity } from '../auth';
 import { db } from '../db';
 import { HttpError, json } from '../http';
 import { bindInvite, isInviteToken, type JoinResult } from '../invites';
-import { consentVersion, cleanLanguage, isMinor, profileStatus, todayInKazakhstan } from '../profile';
+import { consentVersion, cleanLanguage, profileStatus, todayInKazakhstan } from '../profile';
 import { readJson, requireIdentity } from '../session';
 import { findStaff, staffGroups } from '../staff';
 import { consentFlags, findUser, requireUser, userGroups, type UserRow } from '../users';
 import { say } from '../terms';
 import { editionInfo, isExpert } from '../edition';
 import { accessEnded, isCourseToken, joinCourseAsUser, previewCourse, registerByCourse, requireExpert } from '../courseLinks';
-import { birthRangeText, rosterFields } from '../curator';
+import { rosterFields } from '../curator';
 
 async function profile(user: UserRow, identity: TelegramIdentity, join: JoinResult | null) {
   const sql = db();
@@ -68,9 +68,9 @@ export async function getMe(req: Request): Promise<Response> {
   const user = await findUser(db(), identity.telegramUserId);
   // Ссылка курса (expert): новый Telegram — только смотрим (анкета — POST /api/join); участник в базе — сразу в поток
   if (isCourseToken(identity.startParam)) {
-    // Автор своего курса без года рождения или согласия — сначала анкета участника (ready = false)
+    // Автор своего курса без согласия — сначала анкета участника (ready = false); дата рождения у эксперта не нужна
     const ready = user && user.role !== 'student'
-      ? user.birth_year !== null && (await consentFlags(db(), user.id, consentVersion())).hasConsent
+      ? (await consentFlags(db(), user.id, consentVersion())).hasConsent
       : true;
     join = user ? await joinCourseAsUser(db(), user, identity.startParam, ready) : await previewCourse(db(), identity.startParam);
   }
@@ -130,25 +130,14 @@ export async function postJoin(req: Request): Promise<Response> {
     throw new HttpError(409, 'consent_outdated', 'Текст согласия обновился. Прочитайте его ещё раз.');
   }
   if (body.consent !== true) throw new HttpError(400, 'consent_required', 'Без согласия на обработку данных записаться нельзя.');
-  // Полная дата — 18 лет наступает в день рождения; только год — весь год 18-летия считаем несовершеннолетним (profile.ts)
-  const fields: Record<string, unknown> = { full_name: body.full_name, birth_year: body.birth_year };
-  if (body.birth_date !== undefined) fields.birth_date = body.birth_date; // нет ключа — по году (rosterFields смотрит на ключ)
-  const f = rosterFields(fields, true);
-  if (f.birth_year === undefined) throw new HttpError(400, 'bad_birth_year', `Год рождения: ${birthRangeText()}.`);
-  // Курсы экспертов — для взрослых (решение Светланы 04.12): младше 18 занимается через родителя. Ничего не пишем.
-  if (isMinor({ date: f.birth_date ?? null, year: f.birth_year }, todayInKazakhstan()) !== false) {
-    throw new HttpError(
-      400,
-      'adults_only',
-      'Курс для взрослых (18+). Если вам меньше 18, заниматься можно через родителя: пусть он запишется по этой ссылке. Если 18 исполняется в этом году, укажите полную дату рождения.',
-    );
-  }
+  // Эксперт: дату рождения не спрашиваем (решение Светланы 06.12) — анкета: ФИО и согласие
+  const f = rosterFields({ full_name: body.full_name }, true);
   const sql = db();
   const r = await registerByCourse(sql, token, {
     telegramUserId: identity.telegramUserId,
     fullName: f.full_name!,
-    birthYear: f.birth_year,
-    birthDate: f.birth_date ?? null,
+    birthYear: null,
+    birthDate: null,
     language: 'ru', // эксперт — только русский (решение Светланы 04.12)
     consentVersion: consentVersion(),
   });

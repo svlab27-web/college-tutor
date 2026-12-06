@@ -96,12 +96,13 @@
     document.body?put():document.addEventListener('DOMContentLoaded',put);
   };
 
-  // Анкета по ссылке курса (②б): ФИО, дата рождения, согласие → POST /api/join → участник в потоке, страница заново.
+  // Анкета по ссылке курса (②б): ФИО и согласие → POST /api/join → участник в потоке, страница заново.
+  // Дату рождения у эксперта не спрашиваем (решение Светланы 06.12). ФИО подставляем из Telegram, участник может поправить.
   // Ссылку сервер берёт из подписанного initData, не из формы. Только русский (эксперт).
   const JF={lead:t=>`Курс «${t}». Чтобы начать, заполните короткую анкету: так автор курса увидит ваш прогресс и сможет ответить на вопросы.`,
-    name:'Фамилия и имя',namePh:'Например: Иванова Анна',birth:'Дата рождения',adult:'Курс для взрослых, 18+.',
+    name:'Фамилия и имя',namePh:'Например: Иванова Анна',adult:'Курс для взрослых, 18+.',
     read:'Согласие на обработку данных: прочитать',agree:'Принимаю согласие на обработку персональных данных',
-    go:'Начать курс',needName:'Напишите фамилию и имя.',needBirth:'Укажите дату рождения.',needAgree:'Отметьте согласие на обработку данных.',
+    go:'Начать курс',needName:'Напишите фамилию и имя.',needAgree:'Отметьте согласие на обработку данных.',
     fail:'Не получилось отправить. Проверьте интернет и попробуйте ещё раз.'};
   Ed.joinForm=function(me){
     if(document.getElementById('ed-gate'))return;
@@ -110,14 +111,14 @@
       const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       const title=(me.join&&me.join.group&&me.join.group.title)||'';
       const C=Ed.TERMS&&Ed.TERMS.consent?Ed.TERMS.consent(Ed.school).ru:null,paras=C&&Array.isArray(C.adultText)?C.adultText:[];
-      const max=new Date().toISOString().slice(0,10);
+      const tu=(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initDataUnsafe&&window.Telegram.WebApp.initDataUnsafe.user)||{};
+      const tgName=[tu.last_name,tu.first_name].filter(x=>typeof x==='string'&&x.trim()).join(' ').trim().slice(0,120);
       g.style.placeItems='start center';g.style.overflow='auto';g.style.textAlign='left';
       const fs='display:block;width:100%;box-sizing:border-box;border:1.5px solid #D9D1BF;border-radius:12px;padding:11px 12px;font-size:16px;font-family:inherit;background:#fff;color:inherit;margin-top:6px';
       g.innerHTML=`<form id="jf" novalidate style="max-width:420px;width:100%;margin:8px auto 24px">
         <h1 style="font-size:22px;margin:0 0 8px;text-align:center"></h1>
         <p style="margin:0 0 14px">${esc(JF.lead(title))}</p>
-        <label for="jf-name" style="font-weight:600">${JF.name}</label><input id="jf-name" autocomplete="name" maxlength="120" placeholder="${JF.namePh}" style="${fs}">
-        <label for="jf-birth" style="display:block;font-weight:600;margin-top:12px">${JF.birth}</label><input id="jf-birth" type="date" min="1920-01-01" max="${max}" style="${fs}">
+        <label for="jf-name" style="font-weight:600">${JF.name}</label><input id="jf-name" autocomplete="name" maxlength="120" placeholder="${JF.namePh}" value="${esc(tgName)}" style="${fs}">
         <div style="font-size:13px;opacity:.75;margin-top:4px">${JF.adult}</div>
         ${paras.length?`<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">${JF.read}</summary><div style="font-size:13px;line-height:1.5;margin-top:6px">${paras.map(p=>`<p style="margin:0 0 8px">${esc(p)}</p>`).join('')}</div></details>`:''}
         <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer"><input id="jf-ok" type="checkbox" style="width:20px;height:20px;margin:2px 0 0;flex:0 0 auto"><span>${JF.agree}</span></label>
@@ -126,12 +127,11 @@
       g.querySelector('h1').textContent=Ed.school||'';
       const f=g.querySelector('#jf'),err=g.querySelector('#jf-err'),go=g.querySelector('#jf-go');
       f.addEventListener('submit',e=>{e.preventDefault();err.textContent='';
-        const name=g.querySelector('#jf-name').value.trim().replace(/\s+/g,' '),birth=g.querySelector('#jf-birth').value,ok=g.querySelector('#jf-ok').checked;
+        const name=g.querySelector('#jf-name').value.trim().replace(/\s+/g,' '),ok=g.querySelector('#jf-ok').checked;
         if(!name){err.textContent=JF.needName;return}
-        if(!/^\d{4}-\d{2}-\d{2}$/.test(birth)){err.textContent=JF.needBirth;return}
         if(!ok){err.textContent=JF.needAgree;return}
         go.disabled=true;
-        fetch('/api/join',{method:'POST',headers:window.ApiHeaders(),body:JSON.stringify({full_name:name,birth_date:birth,birth_year:+birth.slice(0,4),consent:true,doc_version:me.consent_version})})
+        fetch('/api/join',{method:'POST',headers:window.ApiHeaders(),body:JSON.stringify({full_name:name,consent:true,doc_version:me.consent_version})})
           .then(r=>r.json().catch(()=>({})).then(j=>{
             // записан (или ответ потерялся и запись уже есть) — заново: сервер увидит участника в потоке
             if(r.ok||j.error==='already_registered'){try{sessionStorage.setItem('ed-joined',title)}catch(x){}location.reload();return}
@@ -224,7 +224,7 @@
         liveNote:'Согласие сохраняется в сервисе онлайн-школы. Отозвать — через автора курса.',
         adultText:[
           `Я, пользователь учебного сервиса онлайн-школы «${s}» (далее — Сервис), в соответствии с Законом Республики Казахстан от 21 мая 2013 года № 94-V «О персональных данных и их защите» даю согласие [ФИО или наименование автора курса] (далее — Оператор) на сбор и обработку моих персональных данных на следующих условиях.`,
-          '1. Какие данные: фамилия, имя, отчество; дата (или год) рождения; идентификатор Telegram; поток курса; язык обучения; результаты учебной работы в Сервисе (ответы, попытки, подсказки, прогресс); обращения к автору курса.',
+          '1. Какие данные: фамилия, имя, отчество; идентификатор Telegram; поток курса; язык обучения; результаты учебной работы в Сервисе (ответы, попытки, подсказки, прогресс); обращения к автору курса.',
           '2. Зачем: организация обучения, учёт учебного прогресса, обратная связь от автора курса, улучшение учебных материалов.',
           '3. Что с ними делают: сбор, запись, хранение, уточнение, использование, обезличивание и удаление. Доступ к данным есть у автора курса и администраторов Сервиса.',
           '4. AI-тьютор: в сервис подсказок передаются только текст вопроса и учебный материал — без ФИО, идентификатора Telegram и других персональных данных.',
@@ -243,7 +243,7 @@
         liveNote:'Келісім онлайн-мектептің сервисінде сақталады. Кері қайтару — курс авторы арқылы.',
         adultText:[
           `Мен, «${s}» онлайн-мектебінің оқу сервисінің (бұдан әрі — Сервис) пайдаланушысы, «Дербес деректер және оларды қорғау туралы» Қазақстан Республикасының 2013 жылғы 21 мамырдағы № 94-V Заңына сәйкес [курс авторының аты-жөні немесе атауы] (бұдан әрі — Оператор) менің дербес деректерімді мына шарттармен жинауына және өңдеуіне келісім беремін.`,
-          '1. Қандай деректер: тегі, аты, әкесінің аты; туған күні (немесе жылы); Telegram идентификаторы; курс ағыны; оқыту тілі; Сервистегі оқу жұмысының нәтижелері (жауаптар, талпыныстар, кеңестер, прогресс); курс авторына өтініштер.',
+          '1. Қандай деректер: тегі, аты, әкесінің аты; Telegram идентификаторы; курс ағыны; оқыту тілі; Сервистегі оқу жұмысының нәтижелері (жауаптар, талпыныстар, кеңестер, прогресс); курс авторына өтініштер.',
           '2. Не үшін: оқуды ұйымдастыру, оқу прогресін есепке алу, курс авторының кері байланысы, оқу материалдарын жақсарту.',
           '3. Олармен не істейді: жинау, жазу, сақтау, нақтылау, пайдалану, иесіздендіру және жою. Деректерге курс авторының және Сервис әкімшілерінің қолжетімділігі бар.',
           '4. AI-тьютор: кеңес беру сервисіне тек сұрақтың мәтіні мен оқу материалы жіберіледі — аты-жөнсіз, Telegram идентификаторынсыз және басқа дербес деректерсіз.',

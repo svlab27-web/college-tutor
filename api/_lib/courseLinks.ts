@@ -152,7 +152,7 @@ export async function joinCourseAsUser(sql: postgres.Sql, user: { id: string; ro
 export interface Registration {
   telegramUserId: number;
   fullName: string;
-  birthYear: number;
+  birthYear: number | null; // эксперт: null — дату рождения не спрашиваем (06.12)
   birthDate: string | null;
   language: 'ru' | 'kk' | null;
   consentVersion: string;
@@ -174,11 +174,11 @@ export async function registerByCourse(
       if (no) return { userId: null, join: no };
       const [taken] = await tx<{ id: string; role: string }[]>`select id, role from users where telegram_user_id = ${r.telegramUserId}`;
       if (taken) {
-        // Автор этого потока прислал анкету участника: год рождения и согласие — ему, ФИО из кабинета не меняем
+        // Автор этого потока прислал анкету участника: согласие — ему, ФИО из кабинета не меняем
         if (taken.role === 'student' || !(await isAuthorOf(tx, link!.group_id, taken.id))) {
           return { userId: null, join: { status: 'already_registered' } };
         }
-        await tx`update users set birth_year = ${r.birthYear}, birth_date = ${r.birthDate} where id = ${taken.id}`;
+        if (r.birthYear !== null) await tx`update users set birth_year = ${r.birthYear}, birth_date = ${r.birthDate} where id = ${taken.id}`;
         await tx`
           insert into consents (user_id, telegram_user_id, kind, doc_version, granted_via)
           values (${taken.id}, ${r.telegramUserId}, 'personal_data', ${r.consentVersion}, 'telegram')`;

@@ -65,7 +65,7 @@ export function isMinor(birth: Birth, today: string): boolean | null {
 export function profileStatus(f: ProfileFacts): ProfileStatus {
   const minor = isMinor(f.birth, f.today);
   const needs: Need[] = [];
-  if (!f.fullName || f.birth.year === null) needs.push('roster');
+  if (!f.fullName || (f.birth.year === null && !isExpert())) needs.push('roster'); // эксперт: дата рождения не нужна (06.12)
   if (!f.hasConsent) needs.push('consent');
   if (minor && !f.hasParentalConsent) needs.push('parental_consent');
   return { needs, minor, canSaveProgress: needs.length === 0 };
