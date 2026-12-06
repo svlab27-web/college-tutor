@@ -119,12 +119,17 @@ test('приложение участника: этап не закончен �
   assert.match(learn, /if\(!was\)S\.justDone=li\}/);
   assert.match(learn, /data-act="lend" data-map="1">\$\{T\.toMap\}/);
   assert.match(learn, /if\(a==='lend'&&S\.lesson\)\{leaveLevel\(b\.dataset\.map==='1'\);return\}/);
-  // устаревший личный шаг этапа открывается с карты сразу; «Продолжить» — если начат любой уровень текущего этапа
+  // устаревший личный шаг этапа открывается с карты сразу; пройденная платформа — свой уровень (повтор)
   assert.match(learn, /stale=st\.lv\.find\(j=>ls\[j\]\.idx\.some\(q=>isStale\(steps\[q\]\)\)\),go=stale!==undefined\?stale:cur\?ci:st\.lv\[0\]/);
-  assert.match(learn, /const started=!all&&ss\[sci\]\.lv\.flatMap\(j=>lvSteps\(ls\[j\]\)\)\.some\(/);
-  assert.match(learn, /const items=ss\.map\(\(st,i\)=>\{/);
+  assert.match(learn, /const plats=ss\.map\(\(st,i\)=>\{/);
   assert.match(learn, /const k=Math\.min\(\.\.\.lvs\.map\(lvStars\)\)/); // ★★★ у этапа — только если весь этап с первой попытки
-  assert.match(learn, /<b>\$\{st\.g\?esc\(st\.g\):lv\.luk\?T\.lukName\(lv\.idx\.length\):esc\(x\.title\)\}<\/b>/); // название этапа — из файла урока, экранировано
+  // под платформой, как в закрытой v2: часть видео с тиром — «Видео N», иначе название этапа (шага) из файла урока, экранировано
+  assert.match(learn, /return x\.video&&st\.lv\.some\(j=>ls\[j\]\.luk\)\?T\.mapVideo\(\+\+vk\):st\.g\|\|\(lv\.luk\?T\.lukName\(lv\.idx\.length\):x\.title\)/);
+  assert.match(learn, /<span class="nm">\$\{esc\(names\[i\]\)\}<\/span>/);
+  // нижняя карточка: «Уровень N из M · осталось K», полное название этапа (+ выстрелы у части видео), «Начать уровень»
+  assert.match(learn, /const title=all\?T\.mapMedal:`\$\{cs\.g\?esc\(cs\.g\):clv\.luk\?T\.lukName\(clv\.idx\.length\):esc\(cx\.title\)\}\$\{cx\.video&&shots\?` \+ \$\{T\.mapShots\(shots\)\}`:''\}`;/);
+  assert.match(learn, /`\$\{T\.levelOf\(sci\+1,sn\)\} · \$\{T\.mapLeft\(sn-sci\)\}`/);
+  assert.match(learn, /<button type="button" class="lv-start" data-lvl="\$\{ci\}">\$\{T\.go\}<\/button>/);
   assert.match(learn, /T\.endLevels\(ss\.filter\(st=>st\.lv\.every\(j=>lvPassed\(ls\[j\]\)\)\)\.length,ss\.length\)/);
   assert.match(learn, /say\(T\.locked\(stOfLv\(ss,ci\)\+1\)\)/);
 });
