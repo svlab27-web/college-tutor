@@ -81,9 +81,12 @@ export async function getCuratorProgress(req: Request): Promise<Response> {
   // Только факты прохождения, ответов участников здесь нет.
   const stepStats = await sql<{ user_id: string; lesson_id: string; step_id: string; solved: boolean; first_correct: boolean | null; hints: number }[]>`
     select a.user_id, a.lesson_id, a.step_id, coalesce(bool_or(a.is_correct), false) as solved,
-           (array_agg(a.is_correct order by a.created_at))[1] as first_correct, max(a.hints_used)::int as hints
-      from attempts a
-      join group_members m on m.user_id = a.user_id and m.group_id = ${groupId} and m.role = 'student'
+           (array_agg(a.is_correct order by a.created_at))[1] as first_correct,
+           coalesce(max(a.hints_used) filter (where not a.replay), 0)::int as hints -- повтор после верного ответа звёзды не снижает
+      from (select x.user_id, x.lesson_id, x.step_id, x.is_correct, x.hints_used, x.created_at,
+                   coalesce(bool_or(x.is_correct) over (partition by x.user_id, x.lesson_id, x.step_id order by x.created_at rows between unbounded preceding and 1 preceding), false) as replay
+              from attempts x
+              join group_members m on m.user_id = x.user_id and m.group_id = ${groupId} and m.role = 'student') a
      group by a.user_id, a.lesson_id, a.step_id`;
   // Один проход: попытки по «участник|урок» → шаг; шаги урока — один раз на урок
   const byId = new Map(lessons.map((l) => [l.id, { steps: stepsOf(l.content) }]));

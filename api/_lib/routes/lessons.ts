@@ -153,11 +153,14 @@ async function solvedSteps(sql: Sql, userId: string, lessonId: string): Promise<
 
 export async function lessonProgress(sql: Sql, userId: string, lessonId: string, content: Obj): Promise<LessonProgress | null> {
   const steps = stepsOf(content);
+  // Подсказки шага считаем до первого верного ответа: повтор пройденного уровня (с ошибкой или подсказкой) звёзды и медаль не снижает
   const rows = await sql<{ step_id: string; solved: boolean; first_correct: boolean | null; hints: number }[]>`
     select step_id, bool_or(is_correct) as solved,
            (array_agg(is_correct order by created_at))[1] as first_correct,
-           max(hints_used)::int as hints
-      from attempts where user_id = ${userId} and lesson_id = ${lessonId}
+           coalesce(max(hints_used) filter (where not replay), 0)::int as hints
+      from (select step_id, is_correct, hints_used, created_at,
+                   coalesce(bool_or(is_correct) over (partition by step_id order by created_at rows between unbounded preceding and 1 preceding), false) as replay
+              from attempts where user_id = ${userId} and lesson_id = ${lessonId}) a
      group by step_id`;
   if (!rows.length) return null;
   const [p] = await sql<{ completed_at: Date | null }[]>`
@@ -206,8 +209,10 @@ export async function getLessons(req: Request): Promise<Response> {
     // По шагу: первая попытка верна? сколько подсказок? — для значка урока
     stepRows = await sql<StepRow[]>`
       select lesson_id, step_id, (array_agg(is_correct order by created_at))[1] as first_correct,
-             max(hints_used)::int as hints, bool_or(is_independent) as independent
-        from attempts where user_id = ${v.user.id}
+             coalesce(max(hints_used) filter (where not replay), 0)::int as hints, bool_or(is_independent) as independent
+        from (select lesson_id, step_id, is_correct, hints_used, is_independent, created_at,
+                     coalesce(bool_or(is_correct) over (partition by lesson_id, step_id order by created_at rows between unbounded preceding and 1 preceding), false) as replay
+                from attempts where user_id = ${v.user.id}) a
        group by lesson_id, step_id`;
     // Дни занятий по дате Казахстана (UTC+5) — для серии; 120 дней хватает с запасом
     days = (await sql<{ d: string }[]>`

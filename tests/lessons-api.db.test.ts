@@ -218,6 +218,29 @@ test('весь урок: самостоятельная своего вариа�
   assert.equal(got.body.progress.completed_steps, 4);
 });
 
+// Повтор пройденного уровня (карта урока, «‹ Предыдущий уровень»): в зачёт идёт лучший результат — решение Светланы 06.12
+test('повтор пройденного шага: ошибка и подсказки после верного ответа не снижают звёзды и медаль', opts, async () => {
+  const s = await student();
+  const steps = stepsOf(math);
+  for (const st of steps) await answer(s.tg, mathId, st.id, rightAnswer(st, s.id, mathId));
+  const st = steps.find((x) => x.answer_type === 'choice' && !x.independent)!;
+  const again = await answer(s.tg, mathId, st.id, (Number(rightAnswer(st, s.id, mathId)) + 1) % 3, { hints_used: 3 });
+  assert.equal(again.body.correct, false);
+  assert.equal(again.body.progress.stars[st.id], 3);
+  const one = await call('GET', `/api/lessons/${mathId}`, s.tg);
+  assert.equal(one.body.progress.stars[st.id], 3);
+  assert.equal(one.body.progress.hints_used, 0);
+  assert.equal(one.body.progress.medal, 'gold');
+  const list = await call('GET', '/api/lessons', s.tg);
+  assert.equal(list.body.lessons.find((l: any) => l.id === mathId).progress.medal, 'gold');
+  // до верного ответа подсказки по-прежнему считаются: промах с подсказкой, потом верно — 1 звезда, подсказка в счёте
+  const t = await student();
+  await answer(t.tg, mathId, st.id, (Number(rightAnswer(st, t.id, mathId)) + 1) % 3, { hints_used: 1 });
+  const ok = await answer(t.tg, mathId, st.id, rightAnswer(st, t.id, mathId), { hints_used: 1 });
+  assert.equal(ok.body.progress.stars[st.id], 1);
+  assert.equal(ok.body.progress.hints_used, 1);
+});
+
 test('значок и серия: всё с первой попытки без подсказок — золото; с подсказкой — серебро; серия 1, сегодня', opts, async () => {
   const gold = await student();
   for (const st of stepsOf(math)) await answer(gold.tg, mathId, st.id, rightAnswer(st, gold.id, mathId));
@@ -397,6 +420,7 @@ test('A16: «Лук» в кабинете — один уровень, звёз�
   await answer(s.tg, lukId, 'l1', 1);
   await answer(s.tg, lukId, 'l2', 0); // промах
   await answer(s.tg, lukId, 'l2', 2, { hints_used: 1 });
+  await answer(s.tg, lukId, 'c1', 1, { hints_used: 2 }); // повтор пройденного: ошибка с подсказками — звёзды c1 в кабинете прежние
   const p = await call('GET', `/api/curator/progress?group_id=${groupId}`, curatorTg);
   assert.deepEqual(p.body.lessons.find((l: any) => l.id === lukId).levels, [
     { title: 'Шаг c1', kind: 'task', steps: ['c1'] },
