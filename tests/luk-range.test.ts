@@ -107,14 +107,15 @@ function client(solved: string[], extra: Any = {}): Any {
   return ctx;
 }
 
-test('тир: Тьютор с луком стоит в сцене (при 3 мишенях — под первой), его слова без второй фигуры', () => {
+test('тир: Тьютор с луком стоит на земле под мишенями, его слова без второй фигуры', () => {
   const c = client(['v1'], { idx: 1 });
   const h = c.render();
-  assert.match(h, /<img class="lv-archer" src="img\/tutor\/bow\.webp" alt="" aria-hidden="true" style="grid-row:2"><i class="lv-arrow" aria-hidden="true"><\/i><\/div>/);
+  // 3 мишени: две сверху, третья по центру, Тьютор с тенью под ногами — в нижнем ряду, на земле (решение Светланы 06.12)
+  assert.match(h, /<span class="lv-archerbox" style="grid-row:3"><img class="lv-archer" src="img\/tutor\/bow\.webp" alt="" aria-hidden="true"><i class="lv-ashadow"><\/i><\/span><i class="lv-arrow lv-arw" aria-hidden="true"><\/i><\/div>/);
   assert.match(h, /<div class="lv-msgs"><div class="lv-msg ai"><b>Тьютор<\/b>Нажмите на мишень\.<\/div><\/div>/);
   assert.doesNotMatch(h, /lv-pose/); // Тьютор один — в сцене
   assert.doesNotMatch(h, / fly/);
-  c.S.idx = 2; // 2 мишени — Тьютор во втором ряду, 4 — в третьем
+  c.S.idx = 2; // 2 мишени — Тьютор во втором ряду, 4 — в третьем: всегда под всеми мишенями
   assert.match(c.render(), /style="grid-row:2"/);
   c.S.idx = 4; c.S.solved = new Set(['v1', 'l11', 'l12', 'v2']);
   assert.match(c.render(), /style="grid-row:3"/);
@@ -146,35 +147,68 @@ test('выстрел: стрела летит к мишени (попадани�
   assert.match(p.render(), /<div class="feedback" role="status">🎯 В цель! Потому что &lt;b&gt;так&lt;\/b&gt; в видео\.<\/div>/);
 });
 
-test('стрела: от лука Тьютора в центр кольца; промах — мимо; без движения по настройке системы не летит', () => {
+test('стрела (макет 06.12): от лука в центр кольца и остаётся в мишени; промах — мимо кольца, за край, «мимо»; звук hit/miss', () => {
   const rect = (left: number, top: number, width: number, height: number) => ({ getBoundingClientRect: () => ({ left, top, width, height }) });
   const shoot = (miss: boolean, reduce = false) => {
-    const a: Any = { style: {}, cls: [] as string[], offsetWidth: 0 };
-    a.classList = { add: (x: string) => a.cls.push(x) };
-    const t = { ...rect(0, 0, 0, 0), classList: { contains: (x: string) => x === 'miss' && miss }, querySelector: () => rect(160, 20, 60, 60) };
-    const sc: Any = { ...rect(10, 10, 300, 400), querySelector: (q: string) => (q === '.lv-target.fly' ? t : q === '.lv-arrow' ? a : q === '.lv-archer' ? rect(10, 210, 100, 150) : null) };
+    const anims: Any[] = [], sounds: string[] = [], timers: (() => void)[] = [], added: Any[] = [];
+    const a: Any = { style: {}, animate: (kf: Any[], o: Any) => { const an: Any = { kf, o, cancel: () => { an.cancelled = true; } }; anims.push(an); return an; } };
+    const node = (cls: string[] = []): Any => { const n: Any = { style: { setProperty: () => {} }, cls, offsetWidth: 0, remove: () => {} }; n.classList = { add: (x: string) => cls.push(x), remove: (x: string) => { const i = cls.indexOf(x); if (i >= 0) cls.splice(i, 1); } }; return n; };
+    const stuck = node();
+    const ring: Any = { ...rect(160, 20, 60, 60), ...node(), querySelector: (q: string) => (q === '.lv-stuck' && !miss ? stuck : null), appendChild: (x: Any) => added.push(x) };
+    const t = { classList: { contains: (x: string) => x === 'miss' && miss }, querySelector: (q: string) => (q === '.ring' ? ring : null) };
+    const sc: Any = { ...rect(10, 10, 300, 400), isConnected: true, appendChild: (x: Any) => added.push(x), querySelector: (q: string) => (q === '.lv-target.fly' ? t : q === '.lv-arrow' ? a : q === '.lv-archer' ? rect(10, 210, 100, 150) : null) };
     const c = client([]);
     c.root.querySelector = () => sc;
     c.matchMedia = () => ({ matches: reduce });
+    c.SND = (k: string) => sounds.push(k);
+    c.setTimeout = (f: () => void) => { timers.push(f); return 0; };
+    c.document = { createElement: () => node() };
     c.lukShoot();
-    return a;
+    return { anims, sounds, timers, stuck, ring, added };
   };
   const tr = (s: string) => { const m = /translate\(([-\d.e]+)px,([-\d.e]+)px\) rotate\(([-\d.e]+)rad\)/.exec(s)!; return m.slice(1).map(Number); };
-  const a = shoot(false);
-  assert.deepEqual(a.cls, ['fly']);
-  const [x, y, an] = tr(a.style.transform);
-  assert.ok(Math.abs(x + 54 * Math.cos(an) - 180) < 0.01 && Math.abs(y + 54 * Math.sin(an) - 40) < 0.01, 'остриё — в центре кольца');
-  const [sx, sy] = [82, 267.5]; // лук: 82% ширины и 45% высоты фигуры
-  assert.ok(Math.abs(Math.atan2(40 - sy, 180 - sx) - an) < 1e-9, 'летит от лука');
-  const [mx, my, ma] = tr(shoot(true).style.transform);
-  assert.ok(Math.abs(mx + 54 * Math.cos(ma) - 237) < 0.01 && Math.abs(my + 54 * Math.sin(ma) - 4) < 0.01, 'промах — правее и выше кольца');
-  assert.deepEqual(shoot(false, true).cls, []);
-  // разметка: стрела после ответа сервера, у промаха тоже; без движения — без стрелы, отметка на мишени остаётся
+  const [sx, sy] = [82, 263]; // лук: 82% ширины и 42% высоты фигуры (относительно сцены)
+  // попадание: от лука, остриё — в центре кольца (стрела 64 px, остриё на 59 px от хвоста)
+  const h = shoot(false);
+  assert.equal(h.anims.length, 1);
+  const [x0, y0] = tr(h.anims[0].kf[0].transform), [x, y, an] = tr(h.anims[0].kf[1].transform);
+  assert.ok(Math.abs(x0 - sx) < 0.01 && Math.abs(y0 - sy) < 0.01, 'летит от лука');
+  assert.ok(Math.abs(x + 59 * Math.cos(an) - 180) < 0.01 && Math.abs(y + 59 * Math.sin(an) - 40) < 0.01, 'остриё — в центре кольца');
+  assert.equal(h.anims[0].o.duration, 480);
+  assert.deepEqual(h.sounds, []); // звук — в момент попадания
+  h.anims[0].onfinish();
+  assert.deepEqual(h.sounds, ['hit']);
+  assert.ok(h.anims[0].cancelled);
+  assert.deepEqual(h.stuck.cls, ['in']); // стрела осталась в мишени под тем же углом
+  assert.equal(h.stuck.style.transform, `rotate(${an}rad)`);
+  assert.ok(h.ring.cls.includes('lv-wob'));
+  assert.equal(h.added.length, 11); // вспышка и 10 искр
+  // промах: проходит правее и выше кольца, улетает за край и тает; «мимо» и звук — через полсекунды
+  const m = shoot(true);
+  const kf = m.anims[0].kf;
+  assert.equal(kf.length, 3);
+  const [px, py, pa] = tr(kf[1].transform);
+  assert.ok(Math.abs(px + 25 * Math.cos(pa) - 228) < 0.01 && Math.abs(py + 25 * Math.sin(pa) - 13) < 0.01, 'мимо кольца — правее и выше');
+  assert.equal(kf[2].opacity, 0);
+  const [ex, ey] = tr(kf[2].transform);
+  assert.ok(Math.hypot(ex - sx, ey - sy) > 500, 'за край сцены');
+  assert.equal(m.anims[0].o.duration, 950);
+  assert.deepEqual(m.sounds, []);
+  m.timers[0]();
+  assert.deepEqual(m.sounds, ['miss']);
+  assert.equal(m.added.length, 1);
+  // без движения по настройке системы: стрела не летит, стрела в мишени видна сразу, звук есть
+  const r = shoot(false, true);
+  assert.equal(r.anims.length, 0);
+  assert.deepEqual(r.sounds, ['hit']);
+  assert.deepEqual(r.stuck.cls, ['in']);
+  assert.deepEqual(shoot(true, true).sounds, ['miss']);
+  // разметка: стрела после ответа сервера, у промаха тоже; попадание — стрела в кольце (и при пересмотре)
   assert.match(learn, /if\(res\.correct!==null\)S\.lukAnim=s\.id\}/);
   assert.match(learn, /if\(shoot\)lukShoot\(\);\n {2}\}/);
-  assert.match(learn, /@media \(prefers-reduced-motion:no-preference\)\{\.lv-target\.fly \.ring:after\{content:none\}/);
-  assert.match(learn, /@media \(prefers-reduced-motion:reduce\)\{[^}]*\}\.lv-confw,\.lv-arrow\{display:none\}\}/);
-  assert.match(learn, /html\[data-theme=dark\] \.lv-arrow\{--a:#e3c77e\}/);
+  assert.match(learn, /<span class="ring" aria-hidden="true">\$\{isHit\?'<i class="lv-stuck lv-arw"><\/i>':''\}<\/span>/);
+  assert.match(learn, /@media \(prefers-reduced-motion:no-preference\)\{\.lv-target\.fly \.lv-stuck:not\(\.in\)\{opacity:0\}/);
+  assert.match(learn, /@media \(prefers-reduced-motion:reduce\)\{[^}]*\}\.lv-confw,\.lv-arrow,\.lv-spark,\.lv-flash\{display:none\}\}/);
 });
 
 test('итог серии: Тьютор в прыжке, ✓/💡 по выстрелам, реплика о части видео, «До медали урока» по этапам', () => {

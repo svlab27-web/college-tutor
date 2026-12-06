@@ -178,7 +178,7 @@ test('«Ваш результат в тетради»: тема с пьедес�
 });
 
 test('финал эксперта: медаль с лучами и конфетти, «Поздравляю, {имя}!», результат из тетради; колледж — как был', () => {
-  assert.match(learn, /if\(S\.game\)\{back\(true\);root\.innerHTML=header\(\)\+winHtml\(indepHtml\)\+nbHtml\(\);S\.view='end';/);
+  assert.match(learn, /if\(S\.game\)\{back\(true\);S\.view='end';root\.innerHTML=header\(\)\+winHtml\(indepHtml\)\+nbHtml\(\);/); // view до шапки: на финале панель без «Назад»
   assert.match(learn, /<section class="card lv-end lv-win">\$\{confetti\(\)\}<div class="lv-mdl" aria-hidden="true"><i class="rays"><\/i><i class="rib"><\/i><span class="coin">\$\{esc\(lm\.icon\)\}<\/span><\/div>/);
   assert.match(learn, /<p class="lv-hi">\$\{esc\(T\.lmHi\(nm\)\)\}<\/p><h1>\$\{esc\(lm\.own\?T\.lmName\(lm\.title\):lm\.title\)\}<\/h1>/);
   assert.match(learn, /nm=String\(u\.first_name\|\|''\)\.trim\(\)\.slice\(0,40\)/); // имя — из Telegram, не ФИО из анкеты
@@ -199,7 +199,7 @@ test('у эксперта нет золота, серебра и бронзы: �
   assert.doesNotMatch(map, /T\.medal\[|medalWhy|medalNext/);
   // главная: значок медали урока у пройденного урока и один счётчик медалей вместо 🥇🥈🥉
   assert.match(learn, /\$\{S\.game\?esc\(lMedal\(l\)\.icon\):T\.medal\[md\]\.split\(' '\)\[0\]\}/);
-  assert.match(learn, /if\(S\.game\)return `<div class="lv-stats"><span>\$\{streak\}<\/span><span>🏅 \$\{T\.lmCount\(done,ls\.length\)\}<\/span><\/div>`;/);
+  assert.match(learn, /if\(S\.game\)return ''; \/\/ эксперт: серия — в верхней панели \(hud\), медали уроков — на главной курса/); // строки lv-stats у эксперта нет (п. 4 списка 63614)
   assert.match(learn, /return m&&S\.game\?esc\(lMedal\(l\)\.icon\):m&&T\.medal\[m\]/); // коллекция медалей
   const win = fnSrc(learn, 'winHtml');
   assert.doesNotMatch(win, /T\.medal\[|medalWhy|medalNext|lv-endpose/);

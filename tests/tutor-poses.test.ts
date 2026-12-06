@@ -99,7 +99,7 @@ test('картинки поз: каждая, на которую ссылает�
 test('«Лук», карта, финал, тёмная тема Telegram, без движения по настройке', () => {
   // Тьютор с луком стоит в сцене тира (tests/luk-range.test.ts), в пузыре над ней только его слова; на итоге серии всегда прыжок
   assert.match(js, /const aim=!res&&!done\?`<div class="lv-msgs"><div class="lv-msg ai"><b>\$\{T\.tutor\}<\/b>\$\{k===0\?T\.lukHow:T\.lukAim\}<\/div><\/div>`:'';/);
-  assert.match(js, /<img class="lv-archer" src="\$\{TI\('bow'\)\}" alt="" aria-hidden="true"/);
+  assert.match(js, /<span class="lv-archerbox" style="grid-row:\$\{Math\.ceil\(\(s\.options\|\|\[\]\)\.length\/2\)\+1\}"><img class="lv-archer" src="\$\{TI\('bow'\)\}" alt="" aria-hidden="true"><i class="lv-ashadow"><\/i><\/span>/);
   assert.match(js, /<img class="lv-endpose" src="\$\{TI\('jump'\)\}" alt="" aria-hidden="true"><h2>\$\{T\.lukDone\}/);
   assert.match(js, /<img class="lv-hero\$\{S\.justDone!==null\?' jump':''\}"/); // прыжок — только сразу после пройденного уровня
   // финал урока у эксперта — медаль урока с лучами, как в закрытой v2 (tests/lesson-medal.test.ts); Тьютор — на карте и в «Луке»
@@ -134,11 +134,22 @@ test('карта: Тьютор у уровня крупнее (80×120; 05.12 С
 });
 
 test('«Лук» как тир в закрытой v2: мишени покачиваются, кольцо вздрагивает, «+1 ⭐» всплывает, конфетти на итоге', () => {
-  assert.match(js, /\.lv-targets\{[^}]*background:linear-gradient\(/); // сцена: небо и земля
+  // сцена: небо и земля; земля — полоса 24px внизу, чуть выше тени под ногами Тьютора (решение Светланы 06.12)
+  assert.match(js, /\.lv-targets\{[^}]*padding:18px 12px 0;[^}]*background:linear-gradient\(180deg,#a9c1e8,#e7edf7 calc\(100% - 24px\),#e2cf9f calc\(100% - 24px\),#cdb27a\)\}/);
+  // нечётная последняя мишень (3 из 3) — по центру под двумя верхними, треугольником; подписи не наезжают — ряды сетки.
+  // Мишени — единственные <button> сцены: надпись «мимо» (span), появляясь в сцене, не сдвигает мишень
+  assert.match(js, /\.lv-target:nth-of-type\(odd\):last-of-type\{grid-column:1\/span 2;justify-self:center;width:calc\(50% - 6px\)\}/);
+  assert.match(js, /<button type="button" class="lv-target\$\{/);
+  assert.doesNotMatch(js, /margin-top:26px/);
   assert.match(js, /\.lv-target\{[^}]*animation:lvsway 4s ease-in-out infinite\}/);
   assert.match(js, /@keyframes lvsway\{50%\{transform:translateY\(-8px\)\}\}/);
-  assert.match(js, /\.lv-target\.hit\.fly \.ring\{animation:lvhitr \.5s \.4s\}/);
-  assert.match(js, /@keyframes lvhitr\{40%\{transform:scale\(1\.18\)\}\}/);
+  // попадание (макет 06.12): кольцо вздрагивает, вспышка, искры; стрела SVG остаётся в мишени; промах — надпись «мимо»
+  assert.match(js, /\.lv-target \.ring\.lv-wob\{animation:lvwob \.5s ease-out\}/);
+  assert.match(js, /@keyframes lvspark\{/);
+  assert.match(js, /@keyframes lvflash\{/);
+  assert.match(js, /@keyframes lvmimo\{/);
+  assert.match(js, /\.lv-arw\{background:url\("data:image\/svg\+xml,/);
+  assert.doesNotMatch(js, /content:'➶'/); // стрела-значок прежнего тира
   assert.match(js, /@keyframes lvrise\{/);
   assert.match(js, /@keyframes lvfall\{to\{transform:translateY\(720px\) rotate\(540deg\)\}\}/);
   // «+1 ⭐» только у свежего попадания с первого выстрела (звезда засчитана), не при пересмотре
@@ -146,7 +157,7 @@ test('«Лук» как тир в закрытой v2: мишени покачи
   assert.match(js, /<section class="card lv-luksum">\$\{confetti\(\)\}\$\{k3\?`<span class="lv-plus" aria-hidden="true">\+\$\{k3\} ⭐<\/span>`:''\}/);
   assert.match(js, /const confetti=\(\)=>`<div class="lv-confw" aria-hidden="true">/);
   // без движения по настройке системы: мишени стоят, Тьютор на итоге не подпрыгивает, конфетти и летящей стрелы нет
-  assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-target,\.lv-target\.hit\.fly \.ring,\.lv-plus,\.lv-luksum \.lv-endpose\{animation:none\}\.lv-confw,\.lv-arrow\{display:none\}\}/);
+  assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-target,\.lv-plus,\.lv-luksum \.lv-endpose,\.lv-mimo\{animation:none\}\.lv-confw,\.lv-arrow,\.lv-spark,\.lv-flash\{display:none\}\}/);
   assert.match(js, /html\[data-theme=dark\] \.lv-targets\{/);
 });
 
