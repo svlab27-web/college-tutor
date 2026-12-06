@@ -251,6 +251,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
 
   if (Array.isArray(c.terms) && Array.isArray(c.steps)) errors.push(...termLeaks(c));
   if ('medal' in c) errors.push(...medalErrors(c.medal));
+  errors.push(...courseMapErrors(c)); // остров урока на карте курса (эксперт)
 
   const steps = c.steps;
   if ('steps' in c && (!Array.isArray(steps) || steps.length === 0)) errors.push('steps: хотя бы один шаг');
@@ -519,6 +520,10 @@ function resultLabelErrors(s: Obj, at: string): string[] {
 // Без поля участник видит общий запасной вариант («Урок пройден» 🏅). В колледже медали свои (золото, серебро, бронза).
 export const MEDAL_TITLE_MAX = 40;
 export const MEDAL_ICON_MAX = 8; // эмодзи с модификаторами — несколько знаков
+const emojiOk = (v: unknown): boolean => {
+  const icon = typeof v === 'string' ? v.trim() : '';
+  return !!icon && Array.from(icon).length <= MEDAL_ICON_MAX && !/[\p{L}\p{N}<>&"']/u.test(icon);
+};
 function medalErrors(m: unknown): string[] {
   if (!isExpert()) return ['medal: медаль урока — только в режиме «эксперт» (в колледже — золото, серебро, бронза)'];
   if (!isObj(m)) return ['medal: { "title": "Название медали", "icon": "🧭" }'];
@@ -526,9 +531,21 @@ function medalErrors(m: unknown): string[] {
   const extra = Object.keys(m).filter((k) => k !== 'title' && k !== 'icon');
   if (extra.length) e.push(`medal: лишние поля ${extra.join(', ')}`);
   if (!isStr(m.title) || Array.from(m.title as string).length > MEDAL_TITLE_MAX) e.push(`medal.title: непустая строка до ${MEDAL_TITLE_MAX} знаков`);
-  const icon = typeof m.icon === 'string' ? m.icon.trim() : '';
-  if (!icon || Array.from(icon).length > MEDAL_ICON_MAX || /[\p{L}\p{N}<>&"']/u.test(icon)) {
-    e.push(`medal.icon: значок-эмодзи, например «🧭» (без букв и цифр, до ${MEDAL_ICON_MAX} знаков)`);
+  if (!emojiOk(m.icon)) e.push(`medal.icon: значок-эмодзи, например «🧭» (без букв и цифр, до ${MEDAL_ICON_MAX} знаков)`);
+  return e;
+}
+
+// Карта курса у эксперта (ТЗ п. 6, 06.12): значок острова, короткое название под островом и оно же для кнопки
+// «Начать …» (кого? что?: «Практику 1»). Всё необязательно: без icon — значок медали, без short — название урока.
+export const SHORT_MAX = 30;
+function courseMapErrors(c: Obj): string[] {
+  const keys = ['icon', 'short', 'short_acc'].filter((k) => k in c);
+  if (!keys.length) return [];
+  if (!isExpert()) return keys.map((k) => `${k}: карта курса — только в режиме «эксперт»`);
+  const e: string[] = [];
+  if ('icon' in c && !emojiOk(c.icon)) e.push(`icon: значок-эмодзи острова, например «🧭» (без букв и цифр, до ${MEDAL_ICON_MAX} знаков)`);
+  for (const k of ['short', 'short_acc']) {
+    if (k in c && !(isStr(c[k]) && Array.from(c[k] as string).length <= SHORT_MAX)) e.push(`${k}: непустая строка до ${SHORT_MAX} знаков`);
   }
   return e;
 }
@@ -542,6 +559,7 @@ export function structureOf(c: Obj): Json {
     // термины перевода — те же по порядку: на них по номеру ссылаются topic_terms (переводятся только тексты)
     terms: Array.isArray(c.terms) ? c.terms.length : 0,
     medal: isObj(c.medal) ? (c.medal.icon ?? null) : null, // медаль урока та же, значок тот же; название переводится
+    icon: c.icon ?? null, // значок острова на карте курса тот же
     steps: steps.map((s, i) => ({
       id: s.id ?? null,
       stage: isStr(s.stage) ? (i > 0 && steps[i - 1].stage === s.stage ? 'join' : 'start') : null, // этапы карты — те же; название переводится
