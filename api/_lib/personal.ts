@@ -33,6 +33,8 @@ export const PLACEHOLDER_MAX = 120;
 export const TITLE_MAX = 80; // подпись над критериями, заголовок самопроверки
 export const BUTTON_MAX = 24; // свои слова на кнопках «да» / «нет»
 export const ON_NO_MAX = 400; // что делать, если хоть одно «нет»
+const SCORE_KEYS = ['from', 'criteria', 'short', 'min', 'max', 'title', 'show_sum'];
+const PODIUM_KEYS = ['from', 'questions', 'title', 'yes', 'no', 'on_no', 'back'];
 export const SCALE_SPAN = 10; // max − min: не больше 11 кнопок баллов на критерий (экран телефона)
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -216,6 +218,10 @@ export function personalErrors(s: Obj, at: string, earlier: Obj[]): string[] {
   if (type === 'score') {
     if (!scoreCfg(s)) e.push(`${at}.score: { from?, criteria (1–${CRITERIA_LIMIT} строк до ${CRITERION_MAX} знаков), min, max — целые, 1 ≤ min < max ≤ min + ${SCALE_SPAN}; title? до ${TITLE_MAX} знаков; show_sum? true/false }`);
     from('topics');
+    if (isObj(s.score)) {
+      for (const k of Object.keys(s.score)) if (!SCORE_KEYS.includes(k)) e.push(`${at}.score.${k}: неизвестное поле (есть ${SCORE_KEYS.join(', ')})`);
+      if (isStr(s.score.from) && 'show_sum' in s.score) e.push(`${at}.score.show_sum: show_sum только у самооценки без from`);
+    }
     const sh = isObj(s.score) ? s.score.short : undefined;
     const n = isObj(s.score) && Array.isArray(s.score.criteria) ? s.score.criteria.length : -1;
     if (sh !== undefined && (!Array.isArray(sh) || sh.length !== n || !sh.every((x) => isStr(x) && x.length <= SHORT_MAX))) {
@@ -226,6 +232,7 @@ export function personalErrors(s: Obj, at: string, earlier: Obj[]): string[] {
     if (!podiumCfg(s)) e.push(`${at}.podium: { from?, questions (1–${QUESTIONS_LIMIT} вопросов да/нет до ${QUESTION_MAX} знаков); title? до ${TITLE_MAX}, yes?/no? до ${BUTTON_MAX}, on_no? до ${ON_NO_MAX} знаков; back? id шага }`);
     from('score');
     const c = isObj(s.podium) ? s.podium : null;
+    if (c) for (const k of Object.keys(c)) if (!PODIUM_KEYS.includes(k)) e.push(`${at}.podium.${k}: неизвестное поле (есть ${PODIUM_KEYS.join(', ')})`);
     // пьедестал тем — только по оценке тем: у самооценки без from тем нет
     const src = c && isStr(c.from) ? earlier.find((x) => x.id === c.from) : null;
     if (src && src.answer_type === 'score' && isObj(src.score) && !isStr(src.score.from)) e.push(`${at}.podium.from: «${c!.from}» — самооценка без тем, пьедестал строится только по оценке тем`);

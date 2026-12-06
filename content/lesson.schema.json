@@ -138,25 +138,32 @@
           },
           "score": {
             "type": "object",
-            "description": "A15б «Оценка тем»: каждую тему шага from — по критериям автора, баллы min…max",
+            "description": "A15б «Оценка тем»: каждую тему шага from — по критериям автора, баллы min…max. Без from — самооценка: одна строка баллов по критериям",
             "additionalProperties": false,
-            "required": ["from", "criteria", "min", "max"],
+            "required": ["criteria", "min", "max"],
             "properties": {
-              "from": { "type": "string", "description": "id шага topics выше в уроке" },
-              "criteria": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 80 } },
-              "short": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 14 }, "description": "Короткие названия критериев для таблицы в тетради" },
+              "from": { "type": "string", "minLength": 1, "description": "id шага topics выше в уроке; нет поля — самооценка без тем" },
+              "criteria": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "type": "string", "minLength": 1, "maxLength": 80 } },
+              "short": { "type": "array", "maxItems": 10, "items": { "type": "string", "minLength": 1, "maxLength": 14 }, "description": "Короткие названия критериев для таблицы в тетради, столько же, сколько criteria" },
               "min": { "type": "integer", "minimum": 1, "description": "0 в приложении — «ещё не оценено»" },
-              "max": { "type": "integer", "maximum": 100, "description": "Больше min, max − min ≤ 10 (проверяет lessons:check)" }
+              "max": { "type": "integer", "maximum": 100, "description": "Больше min, max − min ≤ 10 (проверяет lessons:check)" },
+              "title": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Заголовок над критериями вместо общего «Оценка тем» / «Самооценка»" },
+              "show_sum": { "type": "boolean", "default": true, "description": "false — без суммы баллов (на экране, в тетради и у Тьютора); только у самооценки без from (проверяет lessons:check)" }
             }
           },
           "podium": {
             "type": "object",
-            "description": "A15б «Пьедестал»: темы шага from по сумме баллов и самопроверка вопросами да/нет",
+            "description": "A15б «Пьедестал»: темы шага from по сумме баллов и самопроверка вопросами да/нет. Без from — самопроверка: вопросы да/нет без тем, запись — когда на все «да»",
             "additionalProperties": false,
-            "required": ["from", "questions"],
+            "required": ["questions"],
             "properties": {
-              "from": { "type": "string", "description": "id шага score выше в уроке" },
-              "questions": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 300 } }
+              "from": { "type": "string", "minLength": 1, "description": "id шага score с from (оценка тем) выше в уроке; нет поля — самопроверка без тем" },
+              "questions": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 300 } },
+              "title": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Заголовок самопроверки" },
+              "yes": { "type": "string", "minLength": 1, "maxLength": 24, "description": "Своя надпись на кнопке «да»" },
+              "no": { "type": "string", "minLength": 1, "maxLength": 24, "description": "Своя надпись на кнопке «нет»" },
+              "on_no": { "type": "string", "minLength": 1, "maxLength": 400, "description": "Что сказать и что делать после «нет» вместо общего текста" },
+              "back": { "type": "string", "minLength": 1, "maxLength": 200, "description": "id шага выше в уроке: после «нет» кнопка «Вернуться к шагу»; только у самопроверки без from (проверяет lessons:check)" }
             }
           },
           "ask": {

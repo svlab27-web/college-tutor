@@ -114,6 +114,8 @@ test('приложение участника: три экрана, сохран
   assert.match(js, /if\(a==='pback'\)\{const j=S\.lesson\.steps\.findIndex\(z=>z\.id===s\.podium\.back\);if\(j<0\)return;/);
   assert.match(js, /persSave\(s,ts\.map\(t=>s\.score\.from\?\{topic:t,values:x\.vals\[kOf\(t\)\]\}:\{values:x\.vals\[kOf\(t\)\]\}\)\)/);
   assert.match(js, /\(sumOn\?`<div class="lv-sum">/); // сумму можно выключить в уроке (show_sum: false)
+  assert.equal((js.match(/v\[i\]==null\?'—':T\.podPts\(v\[i\],c\.max\)/g) ?? []).length, 2); // не оценённый пункт — прочерк, не «undefined из 10» (Тьютору и в тетради)
+  assert.match(js, /const winTopic=\(\)=>\{const p=S\.lesson\.steps\.find\(x=>x\.answer_type==='podium'&&typeof \(nbOf\(x\.id\)\|\|\{\}\)\.topic==='string'\)/); // самопроверка ({ done }) — не пьедестал тем
 });
 
 // Самооценка без тем (score без from), подпись и сумма из урока; самопроверка без тем (podium без from) со своими словами
@@ -173,6 +175,11 @@ test('lessons:check: самооценка и самопроверка без т�
   assert.match(errs([{ ...selfCheck, podium: { ...(selfCheck.podium as Obj), back: 'chk' } }] as unknown as Obj[]), /podium\.back: id шага выше/); // не сам на себя
   assert.match(errs([topics, score, { ...podium, podium: { from: 'sc', questions: ['?'], back: 'tp' } }] as unknown as Obj[]), /podium\.back: только у самопроверки без from/);
   assert.match(errs([selfScore, { ...podium, podium: { from: 'ss', questions: ['?'] } }] as unknown as Obj[]), /podium\.from: «ss» — самооценка без тем/);
+  assert.match(errs([topics, { ...score, score: { ...(score.score as Obj), show_sum: false } }] as unknown as Obj[]), /steps\[1\]\.score\.show_sum: show_sum только у самооценки без from/);
+  // опечатка в имени поля — не молчим: перечисляем допустимые
+  assert.match(errs([{ ...selfScore, score: { ...(selfScore.score as Obj), showSum: false } }] as unknown as Obj[]), /steps\[0\]\.score\.showSum: неизвестное поле \(есть from, criteria, short, min, max, title, show_sum\)/);
+  assert.match(errs([selfScore, { ...selfCheck, podium: { ...(selfCheck.podium as Obj), onNo: 'Вернитесь.' } }] as unknown as Obj[]), /steps\[1\]\.podium\.onNo: неизвестное поле \(есть from, questions, title, yes, no, on_no, back\)/);
+  assert.match(errs([selfScore, { ...selfCheck, podium: { questions: ['?'], bakc: 'ss' } }] as unknown as Obj[]), /steps\[1\]\.podium\.bakc: неизвестное поле/);
   // скелет перевода: у старых уроков новых полей нет; show_sum и back — те же в переводе
   const sk = structureOf(lesson([topics, score, podium] as unknown as Obj[])) as unknown as { steps: { personal: Obj }[] };
   assert.deepEqual(Object.keys(sk.steps[1].personal).sort(), ['criteria', 'from', 'max', 'min', 'questions']);

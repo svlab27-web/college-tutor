@@ -871,7 +871,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const askIntro=s=>typeof s.intro==='string'&&s.intro.trim()?`<div class="lv-msgs"><div class="lv-msg ai"><b>${tName()}</b>${esc(s.intro)}</div></div>`:'';
   // «Ваши баллы» под вопросом: темы шага score (scores.from) из тетради по сумме баллов
   function askScores(s){const src=s.scores&&S.lesson.steps.find(x=>x.id===s.scores.from),nb=src&&src.score?nbOf(src.id):null;if(!nb||!Array.isArray(nb.rows)||!nb.rows.length)return '';
-    if(!src.score.from){const c=src.score,v=nb.rows[0].values||[];return `\n\n<strong>${T.askScores}:</strong>${c.criteria.map((cr,i)=>`\n${esc((c.short||c.criteria)[i])}: ${T.podPts(v[i],c.max)}`).join('')}`} // самооценка: пункт и балл
+    if(!src.score.from){const c=src.score,v=nb.rows[0].values||[];return `\n\n<strong>${T.askScores}:</strong>${c.criteria.map((cr,i)=>`\n${esc((c.short||c.criteria)[i])}: ${v[i]==null?'—':T.podPts(v[i],c.max)}`).join('')}`} // самооценка: пункт и балл
     const rs=nb.rows.map(r=>({topic:r.topic,sum:r.values.reduce((x,y)=>x+y,0)})).sort((x,y)=>y.sum-x.sum);
     return `\n\n<strong>${T.askScores}:</strong>${rs.map(r=>`\n${esc(r.topic)}: ${T.podPts(r.sum,nb.max)}`).join('')}`}
   const typingHtml=()=>S.game?`<div class="lv-msg ai lv-typing" role="status" aria-label="${T.askTyping}"><b>${T.tutor}</b><span aria-hidden="true"><i></i><i></i><i></i></span></div>`:`<div class="lv-msg note">${T.thinking}</div>`;
@@ -1024,13 +1024,13 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     return `<table class="lv-stbl"><tr><th>${T.nbTopic}</th>${heads}${sumOn?'<th>Σ</th>':''}</tr>${rows.map(r=>`<tr class="${win&&kOf(win)===kOf(r.topic)?'win':''}"><td>${esc(r.topic)}</td>${r.values.map(v=>`<td>${v}</td>`).join('')}${sumOn?`<td class="tot">${r.sum}</td>`:''}</tr>`).join('')}</table><div class="small muted" style="margin-top:4px">${c.criteria.map((cr,i)=>`${i+1}. ${esc(cr)}`).join('<br>')}<br>${leg}</div>`}
   // Тетрадь: ответы участника на личные вопросы урока, по порядку шагов
   // Пункт тетради: текст (для копирования) и разметка; оценка — таблицей
-  const winTopic=()=>{const p=S.lesson.steps.find(x=>x.answer_type==='podium'&&nbOf(x.id));return p?nbOf(p.id).topic:null};
+  const winTopic=()=>{const p=S.lesson.steps.find(x=>x.answer_type==='podium'&&typeof (nbOf(x.id)||{}).topic==='string');return p?nbOf(p.id).topic:null}; // самопроверка ({done}) темы не даёт
   function nbItems(){const out=[];
     for(const x of S.lesson.steps){const e=S.notebook[x.id];if(!e)continue;
       if(x.answer_type==='open'&&typeof e==='string')out.push({t:x.title,a:e,h:`<p>${esc(e)}</p>`});
       else if(x.answer_type==='topics'&&e.items)out.push({t:x.title,a:e.items.map(z=>'• '+z).join('\n'),h:`<p>${esc(e.items.map(z=>'• '+z).join('\n'))}</p>`});
       else if(x.answer_type==='score'&&e.rows&&x.score&&!x.score.from){const c=x.score,v=(e.rows[0]||{}).values||[];
-        out.push({t:x.title,a:c.criteria.map((cr,i)=>`${(c.short||c.criteria)[i]}: ${T.podPts(v[i],c.max)}`).join('\n'),h:scoreTable(x,e,null)})}
+        out.push({t:x.title,a:c.criteria.map((cr,i)=>`${(c.short||c.criteria)[i]}: ${v[i]==null?'—':T.podPts(v[i],c.max)}`).join('\n'),h:scoreTable(x,e,null)})}
       else if(x.answer_type==='score'&&e.rows&&x.score){const sumOn=x.score.show_sum!==false,rs=e.rows.map(r=>({topic:r.topic,values:r.values,sum:r.values.reduce((a,b)=>a+b,0)})).sort((a,b)=>b.sum-a.sum);
         out.push({t:x.title,a:rs.map(r=>`${r.topic}: ${sumOn?T.podPts(r.sum,e.max):r.values.join(', ')}`).join('\n'),h:scoreTable(x,e,winTopic())})}
       else if(x.answer_type==='podium'&&e.topic)out.push({t:x.title,a:T.podChosen(e.topic),h:`<p>${esc(T.podChosen(e.topic))}</p>`})
