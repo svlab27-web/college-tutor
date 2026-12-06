@@ -349,7 +349,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const subs=[...new Set(S.list.map(l=>l.subject))];
     const tabs=subs.length>1?`<div class="lv-tabs" role="tablist">${subs.map(s=>`<button type="button" role="tab" data-sub="${esc(s)}" class="${s===S.subject?'on':''}" aria-selected="${s===S.subject}">${esc((S.list.find(l=>l.subject===s)||{}).subject_title||T.subjects[s]||s)}</button>`).join('')}</div>`:'';
     const ls=S.list.filter(l=>l.subject===S.subject);
-    if(useIslands(ls)){courseMap(ls);return}
+    if(useIslands(ls)){courseMap(ls,tabs);return} // вкладки курсов — и на карте островов (автор с курсом из своей ссылки и другими)
     const weeks=[];for(const l of ls){const w=Number.isInteger(l.week)?l.week:null;let g=weeks.find(x=>x.w===w);if(!g)weeks.push(g={w,items:[]});g.items.push(l)}
     const card=l=>{const p=l.progress,done=p&&p.completed_at,n=p?p.completed_steps:0,tot=l.steps_total||1,md=p&&p.medal;
       return `<button type="button" class="lv-card" data-open="${esc(l.id)}"><span style="flex:1"><h3>${esc(l.title)}</h3><p class="small">${esc(l.skill)} · ${Number(l.minutes)||''} ${T.min}${p?` · ${T.steps(n,tot)}`:''}</p><div class="lv-bar"><span style="width:${Math.round(100*n/tot)}%"></span></div></span><span class="lv-go">${done?(md?`${S.game?esc(lMedal(l).icon):T.medal[md].split(' ')[0]} `:'')+T.done:n?T.cont:T.start}</span></button>`};
@@ -391,7 +391,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Тьютор на тропе у острова: справа от острова — подходит слева, у левого острова — справа (как у Практики 1 в закрытой)
   // Уже 352 px карта во всю ширину (как поле 320 px в закрытой), у левого острова Тьютор ближе (--tl): не задевает подпись соседнего острова
   function tutAt(i){const [x,y]=islXY(i),c=x+55,right=x>=150;return {left:`calc(${pct(c)} ${right?'- 118px':'+ var(--tl,54px)'})`,top:`${Math.max(0,y-59)}px`}}
-  function courseMap(ls){
+  function courseMap(ls,tabs){
     S.view='list';
     const {all,now,st}=islandsOf(ls),n=all.length,done=all.filter(l=>st(l)==='done').length,key=l=>l.id||l.slug;
     const pts=all.map((_,i)=>{const [x,y]=islXY(i);return [x+54,y+36]}),h=islXY(n-1)[1]+104;
@@ -402,17 +402,18 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       const sub=c==='now'?`<small class="lv-isn">${T.crsNow}</small>`:c==='done'?`<small class="lv-isd">${T.crsDone}</small>`:soon?`<small class="lv-iss">${T.crsSoon}</small>`:'';
       return `<button type="button" class="lv-isl ${c}" style="left:${pct(x)};top:${y}px" ${act}><span class="disc" aria-hidden="true">${soon?'🔒':esc(ic)}</span>${esc(shortOf(l))}${sub}</button>`}).join('');
     const ld=all.reduce((m,l,i)=>st(l)==='done'?i:m,-1),ns=all.findIndex((l,i)=>i>ld&&st(l)==='soon'); // всё опубликованное пройдено — Тьютор на тропе к следующему «скоро», как в закрытой после медали
-    const ti=now?all.indexOf(now):ns>=0?ns:ld>=0?ld:n-1,tk=key(all[ti]),prev=S.crsAt,moved=prev&&prev.key!==tk&&done>prev.done&&all.some(l=>key(l)===prev.key);
+    const ti=now?all.indexOf(now):ns>=0?ns:ld>=0?ld:n-1,tk=key(all[ti]),at=S.crsAt||(S.crsAt={}),prev=at[S.subject],won=!!prev&&done>prev.done,moved=won&&prev.key!==tk&&all.some(l=>key(l)===prev.key);
     const from=moved?tutAt(all.findIndex(l=>key(l)===prev.key)):tutAt(ti),to=tutAt(ti);
-    S.crsAt={key:tk,done};
-    const tut=`<img class="lv-ctut" src="${TI(moved?'jump':'walk')}" style="left:${from.left};top:${from.top}" alt="" aria-hidden="true">`;
+    at[S.subject]={key:tk,done};
+    const tut=`<img class="lv-ctut" src="${TI(won?'jump':'walk')}" style="left:${from.left};top:${from.top}" alt="" aria-hidden="true">`;
     const title=(ls[0]&&ls[0].subject_title)||'';
     const btn=now?`<button type="button" class="btn primary" data-open="${esc(now.id)}">${esc((now.progress&&now.progress.completed_steps?T.crsCont:T.crsStart)(typeof now.short_acc==='string'&&now.short_acc.trim()?now.short_acc:shortOf(now)))}</button>`
       :`<button type="button" class="btn primary" data-act="crsend" data-id="${esc(key(pubOf(ls).filter(isDone).pop()||ls[0]))}">${T.crsAwards}</button>`;
-    root.innerHTML=header()+crsHud()+`<section class="lv-course" style="height:${h}px"><svg viewBox="0 0 320 ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" fill="none" stroke="#C9A879" stroke-width="6" stroke-dasharray="2 12" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>${isl}${tut}</section>`
+    root.innerHTML=header()+(tabs||'')+crsHud()+`<section class="lv-course" style="height:${h}px"><svg viewBox="0 0 320 ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" fill="none" stroke="#C9A879" stroke-width="6" stroke-dasharray="2 12" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>${isl}${tut}</section>`
       +`<div class="lv-ccard">${title?`<div class="k">${esc(title)}</div>`:''}<div class="tt">${T.crsLessons(n)} · ${T.crsMedals(done,n)}</div>${btn}</div>`;
     window.scrollTo(0,0);
-    if(moved){const im=root.querySelector('.lv-ctut');if(im&&!matchMedia('(prefers-reduced-motion: reduce)').matches){requestAnimationFrame(()=>requestAnimationFrame(()=>{im.classList.add('go');im.style.left=to.left;im.style.top=to.top}));setTimeout(()=>{im.src=TI('walk');im.classList.remove('go')},800)}
+    // новая медаль: прыжок (на месте или с переходом к следующему острову); «уменьшить движение» — сразу на месте, шагом
+    if(won){const im=root.querySelector('.lv-ctut');if(im&&!matchMedia('(prefers-reduced-motion: reduce)').matches){requestAnimationFrame(()=>requestAnimationFrame(()=>{im.classList.add('go');im.style.left=to.left;im.style.top=to.top}));setTimeout(()=>{im.src=TI('walk');im.classList.remove('go')},800)}
       else if(im){im.style.left=to.left;im.style.top=to.top;im.src=TI('walk')}}
   }
   // Верхняя панель (п. 4: звёзды, серия, звук) — своя ветка; после её слияния вызывается здесь, на карте курса без «Назад».
@@ -1108,14 +1109,17 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // «Ваш результат в тетради» на финале: по порядку шагов урока — тема с пьедестала и её баллы из оценки (сумма из максимума),
   // ответы на личные вопросы (open): подпись шага (result_label, иначе заголовок) и ответ как есть (уточнение Тьютора — с новой строки). Тексты — из урока и тетради
   function resultHtml(){const out=[];
-    // Как в закрытой v2 (63712): «Моя тема» с пьедестала одной строкой с баллами, ниже «Почему она». Ответ задания, первая
-    // строка которого — та же тема (дальше через перенос — уточнение «почему»), показываем только уточнением: без повтора темы.
+    // Как в закрытой v2 (63712): «Моя тема» с пьедестала одной строкой с баллами, ниже «Почему она». Только первый вопрос
+    // (open) после пьедестала и только если его первая строка — сама тема (можно с хвостом «, N из M»): тогда показываем
+    // одно уточнение «почему» (после переноса строки), без повтора темы. Остальные ответы — как есть.
     const pod=S.lesson.steps.find(x=>x.answer_type==='podium'&&S.notebook[x.id]&&typeof S.notebook[x.id].topic==='string'&&S.notebook[x.id].topic.trim()),pt=pod?kOf(S.notebook[pod.id].topic):null;
+    const whyStep=pod?S.lesson.steps.slice(S.lesson.steps.indexOf(pod)+1).find(x=>x.answer_type==='open'):null;
+    const isTopic=h=>kOf(h).replace(/,\s*\d+\s*из\s*\d+(\s+балл[а-яё]*)?\.?$/,'')===pt;
     for(const x of S.lesson.steps){const e=S.notebook[x.id];if(!e)continue;
       if(x===pod){const r=rowsFor(x),w=r&&r.rows.find(z=>kOf(z.topic)===pt),m=r&&(r.max||r.src.score.max*r.src.score.criteria.length);
         out.push(`<div class="lv-resi"><b>${T.resTopic}</b><p>${esc(e.topic)}${w&&m?`, ${T.resPts(w.sum,m)}`:''}</p></div>`)}
       else if(x.answer_type==='open'&&typeof e==='string'&&e.trim()){const nl=e.indexOf('\n'),head=nl<0?e:e.slice(0,nl);
-        if(pt&&kOf(head).includes(pt)){const why=nl<0?'':e.slice(nl+1).trim();if(why)out.push(`<div class="lv-resi"><b>${T.resWhy}</b><p>${esc(why)}</p></div>`);continue}
+        if(x===whyStep&&isTopic(head)){const why=nl<0?'':e.slice(nl+1).trim();if(why)out.push(`<div class="lv-resi"><b>${T.resWhy}</b><p>${esc(why)}</p></div>`);continue}
         out.push(`<div class="lv-resi"><b>${esc(typeof x.result_label==='string'&&x.result_label.trim()?x.result_label:x.title)}</b><p>${esc(e)}</p></div>`)}}
     return out.length?`<div class="lv-res"><div class="eyebrow">${T.resTitle}</div>${out.join('')}</div>`:''}
   // Эксперт: финал урока как в закрытой v2 — медаль урока с лучами и конфетти, «Поздравляю, {имя}!» (имя из Telegram),
@@ -1123,7 +1127,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function winHtml(extra){
     const L=S.lesson,ls=levels(),ss=stations(ls),lm=lMedal(L),u=tg.initDataUnsafe&&tg.initDataUnsafe.user||{},nm=String(u.first_name||'').trim().slice(0,40);
     const total=ss.reduce((a,st)=>a+Math.min(...st.lv.map(j=>lvStars(ls[j]))),0);
-    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(nm))}</p><h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p>${esc(L.title)}</p><p class="small">${T.starsCount(total,3*ss.length)} · ${T.endLevels(ss.filter(st=>st.lv.every(j=>lvPassed(ls[j]))).length,ss.length)} · ${S.canSave?T.saved:T.notSaved}</p>${extra}${resultHtml()}${collectionHtml(true)}<div class="actions" style="justify-content:center"><button type="button" class="btn secondary" data-act="map">${T.mapBack}</button><button type="button" class="btn primary" data-act="list">${useIslands(S.list)?T.crsBack:T.back}</button></div></section>`}
+    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(nm))}</p><h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p>${esc(L.title)}</p><p class="small">${T.starsCount(total,3*ss.length)} · ${T.endLevels(ss.filter(st=>st.lv.every(j=>lvPassed(ls[j]))).length,ss.length)} · ${S.canSave?T.saved:T.notSaved}</p>${extra}${resultHtml()}${collectionHtml(true)}<div class="actions" style="justify-content:center"><button type="button" class="btn secondary" data-act="map">${T.mapBack}</button><button type="button" class="btn primary" data-act="list">${useIslands(S.list.filter(l=>l.subject===S.lesson.subject))?T.crsBack:T.back}</button></div></section>`}
 
   function end(){
     const L=S.lesson,tot=L.steps.length,n=S.solved.size;const p=S.progress;

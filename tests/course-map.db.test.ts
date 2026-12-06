@@ -154,6 +154,12 @@ test('возврат в пройденный урок: промах и подс�
   const intro = list.body.lessons.find((l: any) => l.id === ids.intro);
   assert.equal(intro.progress.completed_at, doneAt); // медаль урока у эксперта — за пройденный урок: остаётся
   assert.ok(intro.progress.medal);
+  // в кабинете автора — те же звёзды (общий SQL с уроком участника)
+  const cab = await call('GET', `/api/curator/progress?group_id=${streamId}`, authorTg);
+  assert.equal(cab.status, 200, JSON.stringify(cab.body));
+  const mine = cab.body.students.find((r: any) => r.id === p.id).lessons[ids.intro];
+  assert.deepEqual(mine.stars, { s1: 3 });
+  assert.ok(mine.completed_at);
 });
 
 test('звёзды: подсказки до первого верного ответа по-прежнему учитываются', opts, async () => {
@@ -164,4 +170,7 @@ test('звёзды: подсказки до первого верного отв
   const q = await participant();
   const hinted = await answer(q.tg, ids.intro, 0, 2);
   assert.equal(hinted.body.progress.stars.s1, 2); // с первой попытки, с подсказкой — 2
+  const cab = await call('GET', `/api/curator/progress?group_id=${streamId}`, authorTg);
+  const stars = (u: string) => cab.body.students.find((r: any) => r.id === u).lessons[ids.intro].stars.s1;
+  assert.deepEqual([stars(p.id), stars(q.id)], [1, 2]); // в кабинете — так же
 });

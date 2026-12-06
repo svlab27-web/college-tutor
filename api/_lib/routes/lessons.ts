@@ -126,8 +126,10 @@ function byPlan(a: LessonRow, b: LessonRow): number {
 }
 
 // Последняя версия каждого урока; перевод — только утверждённый
-async function loadLessons(sql: Sql, v: Viewer, lang: Lang, id?: string): Promise<LessonRow[]> {
-  const only = !v.staff && v.user ? await studentSubjects(sql, v.user.id, v.ended === true) : null;
+// Предметы участника (сотрудник видит все — null); в списке уроков считаем один раз и отдаём в loadLessons и soonLessons
+const subjectsOf = (sql: Sql, v: Viewer) => (!v.staff && v.user ? studentSubjects(sql, v.user.id, v.ended === true) : Promise.resolve(null));
+async function loadLessons(sql: Sql, v: Viewer, lang: Lang, id?: string, subjects?: string[] | null): Promise<LessonRow[]> {
+  const only = subjects !== undefined ? subjects : await subjectsOf(sql, v);
   const rows = await sql<LessonRow[]>`
     select l.id, l.subject_id, s.title as subject_title, s.title_kk as subject_title_kk, s.position as subject_position,
            l.slug, l.title, l.is_published, l.content,
@@ -148,10 +150,8 @@ const strOrNull = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null)
 export function islandOf(content: Obj): { icon: string | null; short: string | null; short_acc: string | null } {
   return { icon: strOrNull(content.icon), short: strOrNull(content.short), short_acc: strOrNull(content.short_acc) };
 }
-async function soonLessons(sql: Sql, v: Viewer): Promise<Obj[]> {
-  if (!isExpert() || v.staff || !v.user) return [];
-  const only = await studentSubjects(sql, v.user.id, v.ended === true);
-  if (!only?.length) return [];
+async function soonLessons(sql: Sql, v: Viewer, only: string[] | null): Promise<Obj[]> {
+  if (!isExpert() || v.staff || !v.user || !only?.length) return [];
   const rows = await sql<{ subject_id: string; slug: string; title: string; content: Obj }[]>`
     select l.subject_id, l.slug, l.title, l.content
       from (select distinct on (subject_id, slug) * from lessons order by subject_id, slug, version desc) l
@@ -177,18 +177,24 @@ async function solvedSteps(sql: Sql, userId: string, lessonId: string): Promise<
   return new Set(rows.map((r) => r.step_id));
 }
 
+// Звёзды уровня — по подсказкам до первого верного ответа на шаг (hints_solve): повтор пройденного уровня (вернулся
+// в прошлый урок, промахнулся, открыл подсказку) звёзды и медаль урока не снижает (решение Светланы 06.12).
+// Один SQL на урок участника (lessonProgress) и на кабинет (progress.ts), чтобы звёзды совпадали.
+// stepAttempts — попытки с моментом первого верного ответа по шагу (solved_at), alias x; hintsSolve — в group by шага.
+export const stepAttempts = (sql: Sql, where: postgres.Fragment) =>
+  sql`(select a.*, min(a.created_at) filter (where a.is_correct) over (partition by a.user_id, a.lesson_id, a.step_id) as solved_at
+         from attempts a where ${where}) x`;
+export const hintsSolve = (sql: Sql) =>
+  sql`coalesce(max(x.hints_used) filter (where x.solved_at is null or x.created_at <= x.solved_at), 0)::int`;
+
 export async function lessonProgress(sql: Sql, userId: string, lessonId: string, content: Obj): Promise<LessonProgress | null> {
   const steps = stepsOf(content);
-  // hints_solve — подсказки до первого верного ответа: звёзды уровня считаем по ним, поэтому повтор пройденного уровня
-  // (вернулся в прошлый урок, промахнулся, открыл подсказку) звёзды и медаль урока не снижает (решение Светланы 06.12)
   const rows = await sql<{ step_id: string; solved: boolean; first_correct: boolean | null; hints: number; hints_solve: number }[]>`
-    select step_id, bool_or(is_correct) as solved,
-           (array_agg(is_correct order by created_at))[1] as first_correct,
-           max(hints_used)::int as hints,
-           coalesce(max(hints_used) filter (where solved_at is null or created_at <= solved_at), 0)::int as hints_solve
-      from (select a.*, min(a.created_at) filter (where a.is_correct) over (partition by a.step_id) as solved_at
-              from attempts a where a.user_id = ${userId} and a.lesson_id = ${lessonId}) x
-     group by step_id`;
+    select x.step_id, bool_or(x.is_correct) as solved,
+           (array_agg(x.is_correct order by x.created_at))[1] as first_correct,
+           max(x.hints_used)::int as hints, ${hintsSolve(sql)} as hints_solve
+      from ${stepAttempts(sql, sql`a.user_id = ${userId} and a.lesson_id = ${lessonId}`)}
+     group by x.step_id`;
   if (!rows.length) return null;
   const [p] = await sql<{ completed_at: Date | null }[]>`
     select completed_at from progress where user_id = ${userId} and lesson_id = ${lessonId}`;
@@ -224,7 +230,8 @@ export async function getLessons(req: Request): Promise<Response> {
   const sql = db();
   const v = await viewer(sql, req);
   const lang = langOf(req);
-  const rows = await loadLessons(sql, v, lang);
+  const only = await subjectsOf(sql, v);
+  const rows = await loadLessons(sql, v, lang, undefined, only);
   type ProgressRow = { lesson_id: string; completed_steps: number; current_step: string | null; completed_at: Date | null };
   type StepRow = { lesson_id: string; step_id: string; first_correct: boolean | null; hints: number; independent: boolean };
   let progress: ProgressRow[] = [];
@@ -285,7 +292,7 @@ export async function getLessons(req: Request): Promise<Response> {
     };
   });
   const stats = v.user ? streakOf(days, kzDate(new Date())) : null;
-  const soon = await soonLessons(sql, v);
+  const soon = await soonLessons(sql, v, only);
   return json(200, { can_save_progress: v.canSave, stats, lessons, ...(isExpert() ? { soon } : {}) });
 }
 
