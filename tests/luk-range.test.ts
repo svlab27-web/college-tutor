@@ -212,16 +212,17 @@ test('стрела (макет 06.12): от лука в центр кольца 
   assert.equal(h.stuck.style.transform, `rotate(${an}rad)`);
   assert.ok(h.ring.cls.includes('lv-wob'));
   assert.equal(h.added.length, 11); // вспышка и 10 искр
-  // промах: проходит правее и выше кольца, улетает за край и тает; «мимо» и звук — через полсекунды
+  // промах как в закрытой одобренной версии: от лука, остриё сбоку и выше кольца (на 0,95 и 0,6 его ширины), стрела там и остаётся
   const m = shoot(true);
   const kf = m.anims[0].kf;
-  assert.equal(kf.length, 3);
-  const [px, py, pa] = tr(kf[1].transform);
-  assert.ok(Math.abs(px + 25 * Math.cos(pa) - 228) < 0.01 && Math.abs(py + 25 * Math.sin(pa) - 13) < 0.01, 'мимо кольца — правее и выше');
-  assert.equal(kf[2].opacity, 0);
-  const [ex, ey] = tr(kf[2].transform);
-  assert.ok(Math.hypot(ex - sx, ey - sy) > 500, 'за край сцены');
-  assert.equal(m.anims[0].o.duration, 950);
+  assert.equal(kf.length, 2);
+  const [mx0, my0] = tr(kf[0].transform), [px, py, pa] = tr(kf[1].transform);
+  assert.ok(Math.abs(mx0 - sx) < 0.01 && Math.abs(my0 - sy) < 0.01, 'летит от лука');
+  assert.ok(Math.abs(px + 59 * Math.cos(pa) - 237) < 0.01 && Math.abs(py + 59 * Math.sin(pa) - 4) < 0.01, 'мимо кольца — правее и выше');
+  assert.equal(kf[1].opacity, 1); // не тает: видно, куда ушла стрела
+  assert.equal(m.anims[0].o.fill, 'forwards');
+  assert.equal(m.anims[0].o.duration, 550);
+  assert.ok(!m.anims[0].cancelled);
   assert.deepEqual(m.sounds, []);
   m.timers[0]();
   assert.deepEqual(m.sounds, ['miss']);
@@ -298,4 +299,12 @@ test('«‹ Предыдущий уровень» (решение Светлан
   // и на экране шага, и в тире; открывает первый уровень прошлого этапа: он пройден, значит повтор (enterLvl: flow=false)
   assert.equal(learn.split('${T.mapBack}</button>${prevBtn()}').length - 1, 2);
   assert.match(learn, /if\(a==='prevlv'&&S\.lesson\)\{const st=prevSt\(\);if\(st\)\{S\.helpOpen=null;enterLvl\(st\.lv\[0\]\)\}return\}/);
+});
+
+test('тир: «Цельтесь в правильный ответ», без «Нажмите на мишень» (Светлана 07.12)', () => {
+  const terms = readFileSync(resolve(APP, 'terms.js'), 'utf8');
+  for (const src of [learn, terms]) assert.ok(!src.includes('Нажмите на мишень'));
+  assert.match(learn, /lukAim:'Цельтесь в правильный ответ\.'/);
+  assert.match(learn, /lukHow:'Цельтесь в правильный ответ\. /);
+  assert.match(terms, /lukHow:'Цельтесь в правильный ответ\. /);
 });
