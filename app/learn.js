@@ -69,9 +69,9 @@
     starsHow:'Звёзды: ★★★ с первой попытки без подсказок, ★★ с первой попытки с подсказкой, ★ не с первой попытки.',starsCount:(a,b)=>`⭐ ${a} из ${b}`,endLevels:(a,b)=>`Уровней пройдено: ${a} из ${b}`,starsAria:n=>`Звёзд: ${n} из 3`,
     // A14 «Лук»: серия вопросов-мишеней, звёзды уровня по попаданиям с первого выстрела
     lukName:n=>`🎯 Тир: ${n} ${plural(n,['вопрос','вопроса','вопросов'])}`,lukShot:(a,b)=>`Выстрел ${a} из ${b}`,
-    lukHow:'Нажмите на мишень с верным ответом. Звёзды уровня считаются по попаданиям с первого выстрела. Промах: появится подсказка, стреляйте ещё раз.',
+    lukHow:'Цельтесь в правильный ответ. Звёзды уровня считаются по попаданиям с первого выстрела. Промах: появится подсказка, стреляйте ещё раз.',
     // A12: реакции Тьютора у эксперта
-    rOk:'Верно!',rOkLate:'Верно! Разобрались.',rMiss:'Пока не так, это не страшно.',lukAim:'Целимся! Нажмите на мишень с верным ответом.',
+    rOk:'Верно!',rOkLate:'Верно! Разобрались.',rMiss:'Пока не так, это не страшно.',lukAim:'Цельтесь в правильный ответ.',
     rSeries:n=>`🔥 ${n} ${plural(n,['верный ответ','верных ответа','верных ответов'])} подряд с первой попытки`,
     lukHit:'🎯 В цель!',lukMiss:'Мимо. Прочитайте подсказку и стреляйте ещё раз.',lukMissTag:'мимо',lukHitTag:'в цель',
     hudBack:'‹ Назад',hudDays:n=>`🔥 ${n} ${plural(n,['день','дня','дней'])}`,sndOn:'Включить звук',sndOff:'Выключить звук',
@@ -729,12 +729,15 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
         for(let k=0;k<10;k++){const sp=document.createElement('i');sp.className='lv-spark';sp.style.setProperty('--r',(k*36+8)+'deg');ring.appendChild(sp);setTimeout(()=>sp.remove(),700)}
         SND('hit')};
       return}
-    const tx=x+gw*.8,ty=y-gw*.45,an=Math.atan2(ty-y0,tx-x0),far=Math.hypot(r.width,r.height)*1.2;
-    const f=a.animate([{transform:at(x0,y0,an),opacity:1,offset:0,easing:'cubic-bezier(.3,.5,.6,1)'},{transform:at(tx-25*Math.cos(an),ty-25*Math.sin(an),an),opacity:1,offset:.55,easing:'linear'},{transform:at(x0+far*Math.cos(an),y0+far*Math.sin(an),an),opacity:0,offset:1}],{duration:950,easing:'linear',fill:'forwards'});
+    // промах (Светлана 07.12): стрела летит из лука мимо мишени (сбоку и выше кольца, как в закрытой версии) и улетает за край сцены,
+    // медленно и ровно, не тая: человек видит весь полёт. Скорость постоянная; «мимо» и звук — когда стрела поравнялась с мишенью
+    const dx=gw*.95,tx=x+dx<r.width-12?x+dx:x-dx,ty=y-gw*.6,an=Math.atan2(ty-y0,tx-x0),L=59,d1=Math.hypot(tx-x0,ty-y0),
+      far=d1+Math.hypot(r.width,r.height)*.5,MS=far/.25,pass=Math.round(d1/far*MS);
+    const f=a.animate([{transform:at(x0,y0,an),opacity:1},{transform:at(x0+(far-L)*Math.cos(an),y0+(far-L)*Math.sin(an),an),opacity:1}],{duration:MS,easing:'linear',fill:'forwards'});
     f.onfinish=()=>f.cancel();
     setTimeout(()=>{if(!sc.isConnected)return;SND('miss');const m=document.createElement('span'),c=t.getBoundingClientRect(),cl=c.left-r.left,ct=c.top-r.top;
       m.className='lv-mimo';m.textContent=T.lukMissTag;m.style.maxWidth=c.width+'px';sc.appendChild(m);const mw=m.offsetWidth,mh=m.offsetHeight;
-      m.style.left=Math.max(cl,Math.min(x-mw/2,cl+c.width-mw))+'px';m.style.top=Math.max(ct,g.top-r.top-mh-2)+'px';setTimeout(()=>m.remove(),1400)},500)}
+      m.style.left=Math.max(cl,Math.min(x-mw/2,cl+c.width-mw))+'px';m.style.top=Math.max(ct,g.top-r.top-mh-2)+'px';setTimeout(()=>m.remove(),1400)},pass)}
   function showLuk(toTop){
     const L=S.lesson,ls=levels(),lv=ls[lvOf(ls,S.idx)],shots=lvSteps(lv),n=shots.length,k=lv.idx.indexOf(S.idx),s=L.steps[S.idx];
     S.view='luk';
