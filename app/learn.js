@@ -463,20 +463,20 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const canHelp=()=>!!(S.me&&S.me.registered&&S.canSave);
 
   // Эксперт: верхняя панель на всех экранах участника, как hud() в закрытой v2 (п. 4 списка 63614): «‹ Назад», где есть куда
-  // вернуться; ⭐ звёзды урока — те же, что на карте (этап = самый слабый уровень, из 3 на этап); 🔥 серия дней с сервера;
-  // 🔊/🔇; мини-медаль — кольцо доли пройденных этапов урока. Вне урока (список, главная курса) звёзд и кольца урока нет:
-  // их можно передать в o ({stars:[n,m],ring:доля}). Назад из итога серии «Лука» и с финала урока нет — как в закрытой
+  // вернуться; 🔊/🔇; мини-медаль урока. Звёзд «⭐ 3/6» и серии «🔥 2 дня» в панели нет (Светлана 07.12: читаются как номер
+  // страницы и непонятны новичку); звёзды уровней остаются на карте урока, серия дней по-прежнему считается сервером.
+  // Мини-медаль — кольцо доли пройденных этапов урока; вне урока (список, главная курса) кольца нет,
+  // его можно передать в o ({ring:доля}). Назад из итога серии «Лука» и с финала урока нет — как в закрытой
   function hud(o){
     if(!S.game)return '';o=o||{};
     const v=S.view,inLv=v==='step'||v==='luk'&&!S.lukSum;
     const bk=o.back!==undefined?o.back:v==='awards'?(S.awFrom?'awback':'list'):S.lesson?(v==='map'?'list':inLv?'map':null):null; // «Награды» — назад к карте курса, как hud('course')
-    let st=o.stars,ring=o.ring;
-    if(S.lesson&&st===undefined){const ls=levels(),ss=stations(ls);
-      st=[ss.reduce((a,x)=>a+Math.min(...x.lv.map(j=>lvStars(ls[j]))),0),3*ss.length];
+    let ring=o.ring;
+    if(S.lesson&&ring===undefined){const ls=levels(),ss=stations(ls);
       ring=ss.filter(x=>x.lv.every(j=>lvPassed(ls[j]))).length/(ss.length||1)}
-    const hasRing=ring!==undefined,days=Math.max(0,Number(S.stats&&S.stats.streak_days)|0);
-    if(st)st=st.map(n=>Math.max(0,Number(n)|0));ring=Number.isFinite(ring)?ring:0;const off=Math.round(94*(1-Math.min(1,Math.max(0,ring))));
-    return `<div class="lv-hud">${bk?`<button type="button" class="lv-hback" data-act="${bk}">${T.hudBack}</button>`:''}${st?`<span class="lv-pill">⭐ ${st[0]}/${st[1]}</span>`:''}${S.canSave&&S.stats?`<span class="lv-pill">${T.hudDays(days)}</span>`:''}<button type="button" class="lv-snd" data-act="snd" aria-label="${mute?T.sndOn:T.sndOff}">${mute?'🔇':'🔊'}</button>${hasRing?`<span class="lv-mmini" title="${T.medalLesson}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#E6E0D2" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="#C9A24A" stroke-width="4" stroke-dasharray="94" stroke-dashoffset="${off}" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><span aria-hidden="true">🏅</span></span>`:''}</div>`;
+    const hasRing=ring!==undefined;
+    ring=Number.isFinite(ring)?ring:0;const off=Math.round(94*(1-Math.min(1,Math.max(0,ring))));
+    return `<div class="lv-hud">${bk?`<button type="button" class="lv-hback" data-act="${bk}">${T.hudBack}</button>`:''}<button type="button" class="lv-snd" data-act="snd" aria-label="${mute?T.sndOn:T.sndOff}">${mute?'🔇':'🔊'}</button>${hasRing?`<span class="lv-mmini" title="${T.medalLesson}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#E6E0D2" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="#C9A24A" stroke-width="4" stroke-dasharray="94" stroke-dashoffset="${off}" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><span aria-hidden="true">🏅</span></span>`:''}</div>`;
   }
 
   // ── Список уроков ─────────────────────────────────────────
@@ -795,6 +795,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function nextLvl(play){const ls=levels(),li=lvOf(ls,S.idx),nx=li+1;
     if(li>=0&&nx<ls.length&&lvPassed(ls[li])&&(lvPassed(ls[nx])||nx===curLv(ls)))enterLvl(nx,play);else leaveLevel()}
   // уровень-часть видео сразу перед уровнем i (для «Смотреть дальше» и «Пересмотреть часть»)
+  const isVidLv=lv=>!!lv&&!lv.luk&&S.lesson.steps[lv.idx[0]].answer_type==='video';
   const isPartLv=lv=>!!lv&&!lv.luk&&partOf(S.lesson.steps[lv.idx[0]].video)!==null&&S.lesson.steps[lv.idx[0]].answer_type==='video';
   // Конец части: один раз за просмотр. Не отмечена — отмечаем «посмотрел»; отмечена (пересмотр) — сразу к вопросам
   async function partEnd(s,tries=0){
@@ -1087,7 +1088,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(b.dataset.open){open(b.dataset.open);return}
     if(b.dataset.run){runCode(b.dataset.run,b);return}
     if(b.dataset.lvl!==undefined&&S.lesson){const ls=levels(),i=+b.dataset.lvl,lv=ls[i],ci=curLv(ls);
-      if(!lv)return;if(!lvPassed(lv)&&i!==ci){const ss=stations(ls);say(T.locked(stOfLv(ss,ci)+1));return}
+      if(!lv)return;const ss=stations(ls);if(!lvPassed(lv)&&i!==ci){say(T.locked(stOfLv(ss,ci)+1));return}
+      // Светлана 07.12: вернулся в уровень — видео показываем всегда, даже просмотренное; после него — тир с первого непройденного выстрела
+      const st=ss[stOfLv(ss,i)],j=st?st.lv[0]:i;if(j<i&&isVidLv(ls[j]))i=j;
       enterLvl(i);return}
     const s=S.lesson&&S.lesson.steps[S.idx];
     if(b.dataset.shot!==undefined&&s&&S.view==='luk'){if(passed(s)||S.busy)return;S.sel[s.id]={choice:+b.dataset.shot};check(s,b);return}
