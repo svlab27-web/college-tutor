@@ -397,12 +397,12 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 .lv-hud~.lv-head>.btn.plain[data-act]{display:none}
 @media(max-width:360px){.lv-hud{gap:6px;padding:8px 10px}.lv-pill{padding:5px 8px}}`;
     // Эксперт: карта курса (острова), как в закрытой v2; трава островов — песок фирменного вида (зелёного у эксперта нет, A2).
-    // Цвета Бахытжан (Светлана 07.12): уроки — маленькие тёмно-синие круги, текущий — ярко-красный с кольцом, между ними золотой пунктир
+    // Цвета Бахытжан (Светлана 07.12): уроки — маленькие объёмные тёмно-синие «таблетки» (блик сверху, бортик снизу), текущий — ярко-красный с кольцом, между ними золотой пунктир
     st.textContent+=`.lv-course{position:relative;max-width:420px;margin:12px auto 0;border-radius:16px;background:#FBF8F1;border:1px solid #E6E0D2}.lv-course svg{position:absolute;left:0;top:0;width:100%;height:100%}
 .lv-isl{position:absolute;width:110px;padding:0;border:0;background:none;text-align:center;font-family:inherit;font-size:12px;font-weight:600;line-height:1.25;color:var(--ink);cursor:pointer;overflow-wrap:anywhere;z-index:1}
-.lv-isl .disc{display:grid;place-items:center;width:46px;height:46px;margin:0 auto 5px;border-radius:50%;font-size:19px;background:#14213D;box-shadow:0 3px 0 #0A1228,0 6px 10px #14213D33}
-.lv-isl.soon{color:var(--muted)}.lv-isl.soon .disc{background:#C9C4B8;box-shadow:0 3px 0 #ADA798}
-.lv-isl.now .disc{background:#B3261E;box-shadow:0 3px 0 #7E1A15,0 6px 10px #B3261E40;outline:3px solid #B3261E;outline-offset:3px;animation:lvcpulse 1.6s infinite}@keyframes lvcpulse{50%{outline-offset:7px}}
+.lv-isl .disc{display:grid;place-items:center;width:56px;height:38px;margin:0 auto 9px;border-radius:50%;font-size:18px;background:radial-gradient(60% 60% at 50% 30%,#3A4F7E,#14213D 75%);box-shadow:0 6px 0 #0A1228,0 10px 12px #14213D40}
+.lv-isl.soon{color:var(--muted)}.lv-isl.soon .disc{background:radial-gradient(60% 60% at 50% 30%,#E5E0D4,#C9C4B8 75%);box-shadow:0 6px 0 #ADA798}
+.lv-isl.now .disc{background:radial-gradient(60% 60% at 50% 30%,#E0554B,#B3261E 75%);box-shadow:0 6px 0 #7E1A15,0 10px 12px #B3261E40;outline:3px solid #B3261E;outline-offset:3px;animation:lvcpulse 1.6s infinite}@keyframes lvcpulse{50%{outline-offset:7px}}
 .lv-isl small{display:block;font-size:11px;font-weight:600}.lv-isn{color:#b3261e}.lv-isd{color:#14213d}.lv-iss{color:#1e2f55}
 .lv-isl:focus-visible{outline:2px solid #c9a24a;outline-offset:4px;border-radius:12px}
 @media (max-width:351px){.lv-course{margin-left:-16px;margin-right:-16px;border-radius:0;border-width:1px 0}}.lv-ctut{position:absolute;width:96px;height:144px;object-fit:contain;pointer-events:none;z-index:2}.lv-ctut.flip{scale:-1 1}.lv-ctut.go{transition:left .7s ease-in-out,top .7s ease-in-out;animation:lvchop .7s ease-in-out}@keyframes lvchop{50%{transform:translateY(-26px)}}
@@ -537,7 +537,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function courseMap(ls,tabs){
     S.view='list';
     const {all,now,st}=islandsOf(ls),n=all.length,done=all.filter(l=>st(l)==='done').length,key=l=>l.id||l.slug;
-    const pts=all.map((_,i)=>{const [x,y]=islXY(i,n);return [x+55,y+23]}),h=islXY(0,n)[1]+128,seg=cpath(pts); // п. 7б: место под подписью нижнего острова
+    const pts=all.map((_,i)=>{const [x,y]=islXY(i,n);return [x+55,y+19]}),h=islXY(0,n)[1]+128,seg=cpath(pts); // п. 7б: место под подписью нижнего острова
     const isl=all.map((l,i)=>{const c=st(l),[x,y]=islXY(i,n),soon=c==='soon',ic=typeof l.icon==='string'&&l.icon?l.icon:lMedal(l).icon;
       const act=l.id?`data-open="${esc(l.id)}"`:'data-act="crssoon"'; // id у неопубликованного урока есть только в списке автора курса
       const sub=c==='now'?`<small class="lv-isn">${T.crsNow}</small>`:c==='done'?`<small class="lv-isd">${T.crsDone}</small>`:soon?`<small class="lv-iss">${T.crsSoon}</small>`:'';

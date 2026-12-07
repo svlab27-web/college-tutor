@@ -138,11 +138,11 @@ test('путь вверх к вершине (Светлана 07.12): первы
   // первый урок текущий (слева) — Тьютор справа, не отражён: следующий урок правее и выше
   assert.match(screen([lesson('mk', '01', { order: 1 }), lesson('mk', '02', { order: 2 })]).html, /<img class="lv-ctut" src="img\/tutor\/walk\.webp" style="left:calc\(6\.875% \+ 80px\);top:126px"/);
   // тропа: до текущего урока — сплошная тёмно-синяя, дальше — золотой пунктир; без серого неба
-  assert.match(html, /<path d="M77 457 C [^"]+" fill="none" stroke="#14213D" stroke-width="3\.5"/);
-  assert.match(html, /<path d="M231 337 C [^"]+" fill="none" stroke="#C9A24A" stroke-width="5" stroke-dasharray="1 11"/);
+  assert.match(html, /<path d="M77 453 C [^"]+" fill="none" stroke="#14213D" stroke-width="3\.5"/);
+  assert.match(html, /<path d="M231 333 C [^"]+" fill="none" stroke="#C9A24A" stroke-width="5" stroke-dasharray="1 11"/);
   assert.doesNotMatch(learn, /#e4e8f1|#C9A879/);
   assert.match(learn, /\.lv-course\{[^}]*background:#FBF8F1;/);
-  assert.match(learn, /\.lv-isl\.now \.disc\{background:#B3261E;[^}]*outline:3px solid #B3261E;/);
+  assert.match(learn, /\.lv-isl\.now \.disc\{background:radial-gradient\([^)]*#B3261E 75%\);[^}]*outline:3px solid #B3261E;/);
   assert.match(learn, /\.lv-ctut\.flip\{scale:-1 1\}/);
 });
 
@@ -207,9 +207,9 @@ test('приложение: «‹ Предыдущий урок» в нижне�
   assert.match(learn, /crsBack:'К карте курса'/);
 });
 
-test('цвета Бахытжан на карте курса (Светлана 07.12): маленькие тёмно-синие круги, текущий — ярко-красный, Тьютор крупнее', () => {
-  assert.match(learn, /\.lv-isl \.disc\{display:grid;place-items:center;width:46px;height:46px;[^}]*background:#14213D;/);
-  assert.match(learn, /\.lv-isl\.now \.disc\{background:#B3261E;[^}]*outline:3px solid #B3261E;/);
+test('цвета Бахытжан на карте курса (Светлана 07.12): маленькие объёмные тёмно-синие «таблетки», текущий — ярко-красный, Тьютор крупнее', () => {
+  assert.match(learn, /\.lv-isl \.disc\{display:grid;place-items:center;width:56px;height:38px;[^}]*background:radial-gradient\([^)]*#14213D 75%\);box-shadow:0 6px 0 #0A1228/);
+  assert.match(learn, /\.lv-isl\.now \.disc\{background:radial-gradient\([^)]*#B3261E 75%\);[^}]*outline:3px solid #B3261E;/);
   assert.doesNotMatch(learn, /#f1e5c2|#d2b67e|#b39463/); // «пряников» больше нет
   assert.match(learn, /\.lv-ctut\{position:absolute;width:96px;height:144px;/);
 });
