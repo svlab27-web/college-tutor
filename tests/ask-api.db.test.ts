@@ -142,10 +142,10 @@ test('accept: ответ в тетради (attempts) дословно, пере
   assert.equal(sent[0].body.user, undefined);
   assert.equal(sent[0].body.temperature, 0.3);
   const [m] = await db()<any[]>`select mode, status, reply_kind, prompt_version from ai_messages where user_id = ${p.id}`;
-  assert.deepEqual(m, { mode: 'ask', status: 'ok', reply_kind: 'confirm', prompt_version: 'ask-2026-12-05b' });
+  assert.deepEqual(m, { mode: 'ask', status: 'ok', reply_kind: 'confirm', prompt_version: 'ask-2026-12-07c' });
 });
 
-test('противоречие: ИИ видит «твёрдое да» с пьедестала и уточняет; два уточнения, третье — сохранить как есть', opts, async () => {
+test('противоречие: ИИ видит «твёрдое да» с пьедестала и уточняет; два уточнения, третье — сохранить как есть, в тетради все три ответа (п. 13)', opts, async () => {
   const p = await participant();
   const pick = await call('/api/answer', p.tg, { step_id: 'pick', answer: 0, request_id: 'req-pick-' + run });
   assert.equal(pick.status, 200);
@@ -176,9 +176,9 @@ test('противоречие: ИИ видит «твёрдое да» с пь�
   replies = ['{"verdict":"clarify","message":"А всё-таки?","text":null}'];
   const r3 = await ask(p.tg, { answer: 'всё равно не тянет' });
   assert.equal(r3.body.verdict, 'fallback', JSON.stringify(r3.body));
-  assert.equal(r3.body.text, 'всё равно не тянет');
+  assert.equal(r3.body.text, 'Умею лучше всего, но заниматься этим совсем не хочется. наверное, ничего особенного. всё равно не тянет');
   assert.match(sent[2].body.messages[2].content, /Попытка: 2 — уточнений больше нет/);
-  assert.deepEqual((await attempts(p.id)).map((x) => x.answer), [{ text: 'всё равно не тянет' }]);
+  assert.deepEqual((await attempts(p.id)).map((x) => x.answer), [{ text: 'Умею лучше всего, но заниматься этим совсем не хочется. наверное, ничего особенного. всё равно не тянет' }]);
 
   // после сохранения шаг можно ответить заново — счёт уточнений с нуля
   replies = ['{"verdict":"clarify","message":"Что изменилось?","text":null}'];
@@ -494,14 +494,20 @@ test('A15: тетрадь — GET урока отдаёт участнику е�
   assert.deepEqual((await get(noConsent.tg)).notebook, {});
 });
 
-test('уточнение автора с ИИ: ответ дословно, ИИ сам не уточняет; ответ на уточнение — без ИИ, второй строкой тетради', opts, async () => {
+test('уточнение автора с ИИ: ИИ уточняет неполный ответ один раз (п. 13), в тетради оба ответа дословно; ответ на уточнение автора — без ИИ, второй строкой', opts, async () => {
   const p = await participant();
-  replies = ['{"verdict":"clarify","message":"А сколько баллов?","text":null}'];
-  const r1 = await ask(p.tg, { step_id: 'fu', answer: 'Чат-боты для записи, 34 из 40' });
+  replies = ['{"verdict":"clarify","message":"А сколько баллов?","text":null}', '{"verdict":"clarify","message":"А ещё?","text":null}'];
+  const r0 = await ask(p.tg, { step_id: 'fu', answer: 'Чат-боты для записи' });
+  assert.equal(r0.status, 200);
+  assert.equal(r0.body.verdict, 'clarify', 'неполный ответ: одно уточнение ИИ');
+  assert.equal(r0.body.clarify_left, 0);
+  assert.doesNotMatch(sent[0].body.messages[2].content, /уточнений больше нет/);
+  assert.equal((await attempts(p.id, 'fu')).length, 0, 'до ответа на уточнение ИИ в тетрадь не пишем');
+  const r1 = await ask(p.tg, { step_id: 'fu', answer: '34 из 40' });
   assert.equal(r1.status, 200);
-  assert.equal(r1.body.verdict, 'fallback', 'на шаге с уточнением автора ИИ не уточняет: ответ сохранён');
-  assert.equal(r1.body.text, 'Чат-боты для записи, 34 из 40');
-  assert.match(sent[0].body.messages[2].content, /уточнений больше нет/);
+  assert.equal(r1.body.verdict, 'fallback', 'второго уточнения ИИ нет: ответ сохранён');
+  assert.equal(r1.body.text, 'Чат-боты для записи. 34 из 40', 'дописанное не затирает первый ответ');
+  assert.match(sent[1].body.messages[2].content, /уточнений больше нет/);
   // «не знаю» на уточнение — подсказка автора к уточнению и само уточнение, без ИИ, ничего не пишем
   const h = await ask(p.tg, { step_id: 'fu', answer: 'не знаю', followup: true });
   assert.equal(h.body.verdict, 'help');
@@ -511,15 +517,15 @@ test('уточнение автора с ИИ: ответ дословно, ИИ
   assert.equal(r2.status, 200);
   assert.equal(r2.body.verdict, 'accept');
   assert.equal(r2.body.source, 'followup');
-  assert.equal(r2.body.text, 'Чат-боты для записи, 34 из 40\nМного историй клиентов');
-  assert.equal(sent.length, 1, 'ИИ — только на ответ на вопрос');
-  assert.deepEqual((await attempts(p.id, 'fu')).map((x) => x.answer.text), ['Чат-боты для записи, 34 из 40', 'Чат-боты для записи, 34 из 40\nМного историй клиентов']);
+  assert.equal(r2.body.text, 'Чат-боты для записи. 34 из 40\nМного историй клиентов');
+  assert.equal(sent.length, 2, 'ИИ — только на ответы на вопрос шага');
+  assert.deepEqual((await attempts(p.id, 'fu')).map((x) => x.answer.text), ['Чат-боты для записи. 34 из 40', 'Чат-боты для записи. 34 из 40\nМного историй клиентов']);
   assert.ok(r2.body.progress.completed.includes('fu'));
   // повтор того же нажатия — тот же текст, вторую попытку не пишем; второй ответ на уточнение — 409
   const again = await ask(p.tg, { step_id: 'fu', answer: 'Много историй клиентов', followup: true, request_id: (await db()<{ request_id: string }[]>`
     select request_id from attempts where user_id = ${p.id} and step_id = 'fu' order by created_at desc limit 1`)[0].request_id });
   assert.equal(again.body.repeated, true);
-  assert.equal(again.body.text, 'Чат-боты для записи, 34 из 40\nМного историй клиентов');
+  assert.equal(again.body.text, 'Чат-боты для записи. 34 из 40\nМного историй клиентов');
   const twiceMore = await ask(p.tg, { step_id: 'fu', answer: 'Ещё причина', followup: true });
   assert.equal(twiceMore.status, 409);
   assert.equal(twiceMore.body.error, 'followup_done');
@@ -527,7 +533,7 @@ test('уточнение автора с ИИ: ответ дословно, ИИ
   // тетрадь — строка: ответ и ответ на уточнение через перевод строки
   const res = await route(new Request(`http://localhost/api/lessons/${lessonId}?lang=ru`, { headers: { 'x-telegram-init-data': initData(p.tg) } }));
   const l = (await res.json()) as any;
-  assert.equal(l.notebook.fu, 'Чат-боты для записи, 34 из 40\nМного историй клиентов');
+  assert.equal(l.notebook.fu, 'Чат-боты для записи. 34 из 40\nМного историй клиентов');
   assert.deepEqual(l.lesson.steps.find((x: any) => x.id === 'fu').followup, { text: 'А почему именно она?', help: 'Назовите одну-две причины.' });
 });
 
