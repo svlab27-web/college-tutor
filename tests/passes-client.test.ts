@@ -77,7 +77,7 @@ test('урок начат заново и ещё без ответов — ви�
 
 test('экран «Награды» и копирование — те же проходы; окно «Пройти заново» — тексты Светланы', () => {
   assert.match(learn, /const h=nbBlocks\(nbOfL\(l\)\);/);
-  assert.match(learn, /isDone\(l\)\|\|pastOf\(nbOfL\(l\)\.passes\)\.length/);
+  assert.match(learn, /const nb=all\.filter\(l=>!l\.soon&&nbOfL\(l\)\)\.map\(l=>\{const h=nbBlocks\(nbOfL\(l\)\);/); // все уроки с ответами или прошлыми проходами
   assert.match(learn, /function copyNb\(\)\{const bl=nbPasses\(\{steps:S\.lesson\.steps,passes:S\.passes\},nbItems\(\)\)/);
   assert.match(learn, /S\.passes=Array\.isArray\(r\.j\.passes\)\?r\.j\.passes:\[\];/);
   for (const k of ['nbPass', 'nbPassNow']) assert.equal((learn.match(new RegExp(`[\\s,{]${k}:`, 'g')) ?? []).length, 2, k);

@@ -1,6 +1,7 @@
 // Материалы урока (E2a, миграция 018, api/_lib/lessonFiles.ts):
 // POST   /api/curator/lesson-files       { action: "await", lesson_id, slot }      — ждать файл от автора в боте (10 минут)
 //                                        { action: "link",  lesson_id, slot, url } — ссылка на видео вместо файла (шаг-видео)
+//                                        { action: "note",  lesson_id, file_id, note } — пояснение к файлу для участников (миграция 020)
 // DELETE /api/curator/lesson-files/:id                                              — убрать файл или ссылку
 // GET    /api/lesson-file?f&e&s        — файл до 20 МБ по подписанной ссылке (её выдаёт GET /api/lessons/:id)
 // POST   /api/lesson-file/send           { lesson_id, file_id }                    — бот пришлёт файл участнику в чат
@@ -21,11 +22,12 @@ import {
   streamFile,
   verifyFileUrl,
   isSlot,
+  NOTE_MAX,
   withLessonLock,
   type LessonFile,
 } from '../lessonFiles';
 import { readJson, requireIdentity } from '../session';
-import { requireStaff, UUID } from '../staff';
+import { requireStaff, UUID, type Staff } from '../staff';
 import { VIDEO_URL_MAX, videoUrl } from '../video';
 import { langOf, requireLesson, viewer } from './lessons';
 
@@ -51,6 +53,7 @@ export async function postLessonFiles(req: Request): Promise<Response> {
   const staff = await requireStaff(sql, identity.telegramUserId);
   const body = await readJson(req);
   const lesson = await lessonById(body.lesson_id);
+  if (body.action === 'note') return saveNote(sql, staff, lesson, body);
   if (!isSlot(body.slot) || !slotFits(lesson.content, body.slot)) throw new HttpError(400, 'bad_slot', 'Такого места для файла в уроке нет.');
   if (!(await canManageSubject(sql, staff, lesson.subject))) throw new HttpError(403, 'not_author', 'Материалы этого урока загружает автор курса.');
   try {
@@ -78,6 +81,27 @@ export async function postLessonFiles(req: Request): Promise<Response> {
     throw e;
   }
   throw new HttpError(400, 'bad_action', 'Неизвестное действие.');
+}
+
+// Пояснение к файлу «Материалов урока» (slot 'lesson'): до NOTE_MAX знаков, пустое — убрать пояснение
+async function saveNote(sql: ReturnType<typeof db>, staff: Staff, lesson: { subject: string; slug: string }, body: Obj): Promise<Response> {
+  if (!(await canManageSubject(sql, staff, lesson.subject))) throw new HttpError(403, 'not_author', 'Материалы этого урока загружает автор курса.');
+  if (typeof body.file_id !== 'string' || !UUID.test(body.file_id)) throw new HttpError(404, 'file_not_found', 'Файл не найден.');
+  if (typeof body.note !== 'string') throw new HttpError(400, 'bad_note', 'Пояснение должно быть текстом.');
+  const note = body.note.replace(/\r\n?/g, '\n').trim();
+  if (Array.from(note).length > NOTE_MAX) throw new HttpError(400, 'note_too_long', `Пояснение длиннее ${NOTE_MAX} знаков. Сократите его.`);
+  let r: { id: string }[];
+  try {
+    r = await sql<{ id: string }[]>`
+      update lesson_files set note = ${note}
+       where id = ${body.file_id} and subject_id = ${lesson.subject} and slug = ${lesson.slug} and slot = 'lesson'
+       returning id`;
+  } catch (e) {
+    if (missingTable(e)) throw new HttpError(503, 'notes_unavailable', 'Пояснения к файлам включатся после обновления сервера.');
+    throw e;
+  }
+  if (!r.length) throw new HttpError(404, 'file_not_found', 'Файл не найден.');
+  return json(200, { id: r[0].id, note });
 }
 
 export async function deleteLessonFile(req: Request): Promise<Response> {

@@ -128,7 +128,7 @@ const nbLessons = [
   { id: 'b', steps: [{ id: 'q1', title: 'Шаг 1', answer_type: 'open' }], notebook: { q1: 'Шаг клиента' } },
 ];
 
-test('«Награды»: медали всех уроков (без медали — под замком), достижения, тетрадь только пройденных уроков', () => {
+test('«Награды»: медали всех уроков (без медали — под замком), достижения, тетрадь — уроки с ответами, и пройденные, и те, что ещё идут', () => {
   const list = [L('a', 1, { ...done, achievement: { icon: '🗺', title: 'Первый <маршрут>', tip: 'Пройдите Практику 1.' } }), L('b', 2), L('c', 3, { achievement: { icon: '🏆', title: 'Весь курс', tip: 'Пройдите все уроки.', all: true } })];
   const c = sandbox({ list, aw: { lessons: nbLessons, luk: true }, stats: { streak_days: 3 }, soon: [{ subject: 'mk', slug: '05-s', title: 'Скоро урок', order: 9, icon: '🎁' }] });
   const h: string = c.awardsHtml();
@@ -144,14 +144,14 @@ test('«Награды»: медали всех уроков (без медал�
   assert.match(h, /class="lv-mcell" data-act="awtip" data-tip="Пройдите Практику 1\."><span class="c" aria-hidden="true">🗺<\/span>Первый &lt;маршрут&gt;/);
   assert.match(h, /class="lv-mcell lock" data-act="awtip" data-tip="Пройдите все уроки\."><span class="c" aria-hidden="true">🏆/);
   assert.match(h, /<div class="lv-awnote lv-awtip" role="status" hidden><\/div>/);
-  // тетрадь: только пройденный урок, ответы короткими подписями (result_label), экранированно; непройденного нет
-  assert.match(h, /<h2 class="lv-awh">Тетрадь<\/h2><div class="lv-awnote"><b>Урок 1<\/b><div class="lv-nbi"><b>3 &lt;инсайта&gt;<\/b><p>Первый &lt;b&gt;<\/p><\/div><div class="lv-nbi"><b>Вопрос 2<\/b><p>Второй<\/p><\/div><\/div><\/section>$/);
-  assert.doesNotMatch(h, /Задание, вопрос 1 из 3|Шаг клиента|Результат появится/);
+  // тетрадь: пройденный урок и урок, который ещё идёт (решение Светланы 07.12), ответы короткими подписями (result_label), экранированно
+  assert.match(h, /<h2 class="lv-awh">Тетрадь<\/h2><div class="lv-awnote"><b>Урок 1<\/b><div class="lv-nbi"><b>3 &lt;инсайта&gt;<\/b><p>Первый &lt;b&gt;<\/p><\/div><div class="lv-nbi"><b>Вопрос 2<\/b><p>Второй<\/p><\/div><\/div><div class="lv-awnote"><b>Урок 2<\/b><div class="lv-nbi"><b>Шаг 1<\/b><p>Шаг клиента<\/p><\/div><\/div><\/section>$/);
+  assert.doesNotMatch(h, /Задание, вопрос 1 из 3|Результат появится/);
   assert.equal(c.S.lesson, undefined); // тетрадь урока подставлялась на время и вернулась
 });
 
-test('«Награды»: в курсе без «Лука» нет «Точно в цель»; пока ничего не пройдено — «Результат появится после урока»; весь курс — «Мастер-класс»', () => {
-  const c = sandbox({ list: [L('a', 1), L('b', 2)], aw: { lessons: nbLessons, luk: null } });
+test('«Награды»: в курсе без «Лука» нет «Точно в цель»; пока ответов нет — «Результат появится после урока»; весь курс — «Мастер-класс»', () => {
+  const c = sandbox({ list: [L('a', 1), L('b', 2)], aw: { lessons: nbLessons.map((n) => ({ ...n, notebook: {} })), luk: null } });
   const h: string = c.awardsHtml();
   assert.doesNotMatch(h, /Точно в цель/);
   assert.match(h, /Достижения · 0 из 1/);
@@ -175,7 +175,7 @@ test('«Ваши шаги из Практики 2» под вопросом: п�
 
 test('переходы: «Мои награды и тетрадь» и «Тетрадь» на медали — «Награды»; назад — к карте курса', () => {
   assert.match(learn, /if\(a==='crsend'\|\|a==='awards'\)\{awards\(\);return\}if\(a==='awtip'\)\{awTip\(b\);return\}/);
-  assert.match(learn, /const bk=o\.back!==undefined\?o\.back:v==='awards'\?'list':/);
+  assert.match(learn, /const bk=o\.back!==undefined\?o\.back:v==='awards'\?\(S\.awFrom\?'awback':'list'\):/); // из «Материалов урока» — к карте урока (lesson-materials.test)
   assert.match(learn, /if\(S\.lesson\|\|S\.view==='awards'\|\|root\.querySelector\('\.lv-end'\)\)\{S\.helpOpen=null;reloadList\(\)\}\}/);
   // свежие уроки и тетрадь с сервера; ушёл с экрана, пока грузилось — экран не подменяем
   const aw = fnSrc(learn, 'awards');
@@ -192,5 +192,5 @@ test('«Награды»: урок проходится заново — в те
   const c = sandbox({ list: [L('a', 1), L('b', 2)], aw: { lessons, luk: null } });
   const h: string = c.awardsHtml();
   assert.match(h, /<div class="lv-awnote"><b>Урок 1<\/b><div class="lv-nbpass"><div class="lv-nbph">Проход 1<\/div><div class="lv-nbi"><b>3 &lt;инсайта&gt;<\/b><p>Тревожность<\/p><\/div><\/div><\/div>/);
-  assert.doesNotMatch(h, /Шаг клиента/); // урок 2 не пройден и без прошлых проходов — как раньше
+  assert.match(h, /<b>Урок 2<\/b><div class="lv-nbi"><b>Шаг 1<\/b><p>Шаг клиента<\/p>/); // урок 2 ещё идёт — его ответы тоже видны (решение Светланы 07.12)
 });

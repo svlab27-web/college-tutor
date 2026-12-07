@@ -350,6 +350,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   if(a==='flinkcancel'){MP.linkFor=null;render();return}
   if(a==='flinksave'){const i=document.getElementById('flink-url'),u=(i&&i.value||'').trim();if(!u){i&&i.focus();return}b.disabled=true;
     api('POST','/curator/lesson-files',{action:'link',lesson_id:b.dataset.lesson,slot:b.dataset.slot,url:u}).then(()=>{MP.linkFor=null;toast(TM.linkSaved);reloadMats()}).catch(e=>{b.disabled=false;toast(e.message||T.errGeneric)});return}
+  if(a==='fnote'){MP.noteFor=b.dataset.id;render();const t=document.getElementById('fnote-txt');t&&t.focus();return}
+  if(a==='fnotecancel'){MP.noteFor=null;render();return}
+  if(a==='fnotesave'){const t=document.getElementById('fnote-txt');b.disabled=true;
+    api('POST','/curator/lesson-files',{action:'note',lesson_id:b.dataset.lesson,file_id:b.dataset.id,note:(t&&t.value||'').trim()}).then(()=>{MP.noteFor=null;toast(TM.noteSaved);reloadMats()}).catch(e=>{b.disabled=false;toast(e.message||T.errGeneric)});return}
   if(a==='fdel'){if(MP.delArm!==b.dataset.id){MP.delArm=b.dataset.id;render();return} // второе нажатие — удалить
     MP.delArm=null;b.disabled=true;api('DELETE','/curator/lesson-files/'+encodeURIComponent(b.dataset.id)).then(()=>{toast(TM.deleted);reloadMats()}).catch(e=>{b.disabled=false;toast(e.message||T.errGeneric)});return}
   if(a==='airun'&&!AI.busy){runAiCases();return}
@@ -457,6 +461,7 @@ const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейч�
   vFile:(t,s)=>`Загружено: ${t}${s?`, ${s}`:''}`,vLink:h=>`Ссылка: ${h}`,vFromLesson:'Видео по ссылке из урока',vNone:'Видео пока нет',vPart:(k,n,a,b)=>`Часть ${k} из ${n}: ${a}–${b}`,vInherit:k=>`Видео то же, что у части ${k}: загружать отдельно не нужно`,
   upBot:'Загрузить через бота',upLink:'Вставить ссылку',upDel:'Удалить',upSave:'Сохранить',upCancel:'Отмена',linkPh:'https://… (YouTube, Kinescope, Vimeo, Google Диск, Аксель)',
   forUsers:'Файлы для участников',forUsersSub:'Рабочая тетрадь, PDF, аудио, картинки. Участник откроет их со страницы урока.',noFiles:'Файлов пока нет.',addFile:'Добавить файл через бота',
+  noteAdd:'Добавить пояснение',noteEdit:'Изменить пояснение',noteLabel:'Пояснение для участников',notePh:'Что в файле и чем он поможет участнику. На странице урока пояснение открывается по ▸.',noteSaved:'Пояснение сохранено.',
   awaitTitle:'Отправьте файл боту',awaitText:(m,v)=>`Откройте чат с ботом и в течение ${m} минут отправьте ${v?'видео (как видео или файлом .mp4)':'файл: PDF, документ, аудио, фото или видео'}. Бот ответит, когда сохранит. Потом нажмите «Обновить».`,
   openBot:'Открыть чат с ботом',refresh:'Обновить',delSure:'Точно удалить? Участники перестанут его видеть',deleted:'Удалено.',linkSaved:'Ссылка сохранена.',
   notReady:'Загрузка материалов включится после обновления сервера.',authorOnly:'Видео и файлы загружает автор курса.',big:'больше 20 МБ: участнику бот пришлёт в чат',
@@ -474,6 +479,7 @@ const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейч�
   vFile:(t,s)=>`Жүктелді: ${t}${s?`, ${s}`:''}`,vLink:h=>`Сілтеме: ${h}`,vFromLesson:'Сабақтағы сілтеме бойынша бейне',vNone:'Бейне әзірге жоқ',vPart:(k,n,a,b)=>`${n} бөлімнің ${k}-бөлімі: ${a}–${b}`,vInherit:k=>`Бейне ${k}-бөлімдегідей: бөлек жүктеудің қажеті жоқ`,
   upBot:'Бот арқылы жүктеу',upLink:'Сілтеме қою',upDel:'Жою',upSave:'Сақтау',upCancel:'Болдырмау',linkPh:'https://… (YouTube, Kinescope, Vimeo, Google Диск, Аксель)',
   forUsers:'Қатысушыларға арналған файлдар',forUsersSub:'Жұмыс дәптері, PDF, аудио, суреттер. Қатысушы оларды сабақ бетінен ашады.',noFiles:'Әзірге файл жоқ.',addFile:'Бот арқылы файл қосу',
+  noteAdd:'Түсініктеме қосу',noteEdit:'Түсініктемені өзгерту',noteLabel:'Қатысушыларға түсініктеме',notePh:'Файлда не бар және ол қатысушыға қалай көмектеседі. Сабақ бетінде түсініктеме ▸ арқылы ашылады.',noteSaved:'Түсініктеме сақталды.',
   awaitTitle:'Файлды ботқа жіберіңіз',awaitText:(m,v)=>`Ботпен чатты ашып, ${m} минут ішінде ${v?'бейнені (бейне ретінде немесе .mp4 файлымен)':'файлды: PDF, құжат, аудио, фото немесе бейне'} жіберіңіз. Бот сақтағанда жауап береді. Содан кейін «Жаңарту» басыңыз.`,
   openBot:'Ботпен чатты ашу',refresh:'Жаңарту',delSure:'Жою керек пе? Қатысушылар оны көрмейді',deleted:'Жойылды.',linkSaved:'Сілтеме сақталды.',
   notReady:'Материалдарды жүктеу сервер жаңартылғаннан кейін қосылады.',authorOnly:'Бейне мен файлдарды курс авторы жүктейді.',big:'20 МБ-тан үлкен: қатысушыға бот чатқа жібереді',
@@ -481,7 +487,7 @@ const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейч�
   back:'‹ Прогреске',card:'Қатысушы картасы',last:'Соңғы сабақ',never:'әлі оқымаған',path:'Сабақтағы жол',now:'қазір',
   why:'Неге «қолдау керек»',whyLine:(a,h)=>`Сабақ аяқталмаған: ${a} әрекет, ${h} кеңес. Қатысушыға жазған жөн.`,other:'Басқа сабақтар',noAnswers:'Қатысушының жауаптарын мұнда көрсетпейміз, тек сабақтағы жол мен жұлдыздар.',
   starsAria:n=>`Жұлдыз: ${n}/3`}}[lang];
-const MP={lesson:null,card:null,wait:null,linkFor:null,delArm:null}; // lesson, card — выбранный урок карты, открытая карточка участника (id); wait — ждём файл в боте {slot,lesson,until,bot}; linkFor — поле ссылки у слота
+const MP={lesson:null,card:null,wait:null,linkFor:null,delArm:null,noteFor:null}; // lesson, card — выбранный урок карты, открытая карточка участника (id); wait — ждём файл в боте {slot,lesson,until,bot}; linkFor — поле ссылки у слота
 const medalTxt=l=>{const m=l&&l.medal;return m&&m.icon&&m.title?`${esc(m.icon)} ${esc(m.title)}`:TM.medalDone}; // медаль урока l (из файла урока) или общий вариант
 const lvName=lv=>lv.kind==='luk'?TM.luk(lv.steps.length):esc(lv.title||'—');
 const lvIcon={video:'🎬',luk:'🏹',independent:'🎯',task:'✏️'};
@@ -540,8 +546,11 @@ function matsCard(l){
       src=`<small class="${f||v.has_video?'muted':'mwarn'}">${f?(f.kind==='link'?TM.vLink(esc(host(f.url))):esc(TM.vFile(f.title,f.size_text))+(f.size>20*1024*1024?` · ${TM.big}`:'')):v.has_video?TM.vFromLesson:TM.vNone}</small>${btns(slot,f)}${linkForm(slot)}`;src=partLine(v)+src}
     return `<li><span aria-hidden="true">${lvIcon[v.kind]||'✏️'}</span><span class="grow"><b>${lvName(v)}</b><small class="muted">${TM.kinds[v.kind]||''}</small>${src}</span></li>`}).join('');
   const mine=fs.filter(f=>f.slot==='lesson');
+  // Пояснение к файлу для участников (миграция 020): участник раскрывает его по ▸ на странице урока
+  const noteForm=f=>MP.noteFor===f.id?`<label class="muted" for="fnote-txt" style="display:block;margin-top:6px">${TM.noteLabel}</label><textarea class="i" id="fnote-txt" maxlength="400" rows="3" placeholder="${esc(TM.notePh)}">${esc(f.note||'')}</textarea><div class="row" style="gap:6px;margin-top:6px"><button class="btn primary lv-sm" data-act="fnotesave" data-lesson="${esc(l.id)}" data-id="${esc(f.id)}">${TM.upSave}</button><button class="btn plain lv-sm" data-act="fnotecancel">${TM.upCancel}</button></div>`
+    :`<div><button class="btn plain lv-sm" style="margin-top:4px" data-act="fnote" data-id="${esc(f.id)}">${f.note?TM.noteEdit:TM.noteAdd}</button></div>`;
   const users=`<h3 style="margin:14px 0 4px;font-size:15px">${TM.forUsers}</h3><div class="muted">${TM.forUsersSub}</div>
-    ${mine.length?`<ol class="mmats">${mine.map(f=>`<li><span aria-hidden="true">📄</span><span class="grow"><b>${esc(f.title)}</b><small class="muted">${esc(f.size_text||'')}${f.size>20*1024*1024?` · ${TM.big}`:''}</small></span>${ready?`<button class="btn plain lv-sm" data-act="fdel" data-id="${esc(f.id)}">${MP.delArm===f.id?TM.delSure:TM.upDel}</button>`:''}</li>`).join('')}</ol>`:`<div class="muted" style="margin-top:6px">${TM.noFiles}</div>`}
+    ${mine.length?`<ol class="mmats">${mine.map(f=>`<li><span aria-hidden="true">📄</span><span class="grow"><b>${esc(f.title)}</b><small class="muted">${esc(f.size_text||'')}${f.size>20*1024*1024?` · ${TM.big}`:''}</small>${f.note?`<div class="muted" style="white-space:pre-wrap;margin-top:4px">${esc(f.note)}</div>`:''}${ready?noteForm(f):''}</span>${ready?`<button class="btn plain lv-sm" data-act="fdel" data-id="${esc(f.id)}">${MP.delArm===f.id?TM.delSure:TM.upDel}</button>`:''}</li>`).join('')}</ol>`:`<div class="muted" style="margin-top:6px">${TM.noFiles}</div>`}
     ${ready?`<button class="btn secondary lv-sm" style="margin-top:8px" data-act="fawait" data-lesson="${esc(l.id)}" data-slot="lesson">${TM.addFile}</button>`:''}`;
   const w=MP.wait&&MP.wait.lesson===l.id&&Date.parse(MP.wait.until)>Date.now()?`<div class="mnote mwait"><b>${TM.awaitTitle}</b><div>${TM.awaitText(MP.wait.minutes,MP.wait.slot!=='lesson')}</div><div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${MP.wait.bot?`<a class="btn primary lv-sm" data-act="fbot" href="${esc(MP.wait.bot)}" target="_blank" rel="noopener">${TM.openBot}</a>`:''}<button class="btn secondary lv-sm" data-act="freload">${TM.refresh}</button></div></div>`:'';
   return `<div class="card" id="mats"><b>${TM.matsTitle}</b><div class="muted">${ready?TM.matsSub:TM.matsSub.split('. ')[0]+'.'}</div>${ready?'':`<div class="muted" style="margin-top:6px">${LIVE&&LIVE.pr[LIVE.gid]&&LIVE.pr[LIVE.gid].files_ready?TM.authorOnly:TM.notReady}</div>`}${w}<ol class="mmats">${items}</ol>${users}</div>`}
