@@ -131,14 +131,16 @@ test('финал колледжа: «До серебра» только если
 test('карта в фирменном виде (макет 07.12): Тьютор 80×120 (05.12 Света: «мелкая фигурка теряется») стоит у остановки и смотрит на вершину, после уровня прыгает и шагает', () => {
   assert.match(js, /\.lv-hero\{position:absolute;z-index:3;width:80px;height:120px;/);
   // кадр макета 390×400: две верхние остановки как в макете, остальные ниже по склону через 96 px
-  assert.match(js, /const MAPW=390,MSTEP=96,MTOP=\[\[262,196\],\[112,318\]\],MSUM=\{l:124,y:102,d:22\};/);
+  assert.match(js, /const MAPW=390,MSTEP=96,MTOP=\[\[262,196\],\[112,318\]\],MSUM=\{l:124,y:102,d:22\},MFEET=\[40,70,90\];/);
   // урок пройден целиком — Тьютор на вершине слева от флажка (Светлана 07.12), над сценой запас 22 px под голову
-  assert.match(js, /h0=all\?\{l:mx\(MSUM\.l\),t:MSUM\.y-110,f:false\}:heroAt\(\[hx,hy\]\)/);
+  assert.match(js, /h0=all\?\{l:mx\(MSUM\.l\),t:MSUM\.y-110,f:false\}:heroAt\(hi\)/);
   // x — доля ширины макета (390 px): на 390 как там, на 360 и 320 сжимается и не обрезается
   assert.match(js, /const mx=x=>`\$\{\(x\/MAPW\*100\)\.toFixed\(2\)\}%`;/);
   assert.match(js, /const H=400\+Math\.max\(0,sn-2\)\*MSTEP;/);
-  // слева от остановки — как в макете (left: x−78, top: y−116), справа — отражён (смотрит влево, на вершину)
-  assert.match(js, /const heroAt=\(\[x,y\]\)=>x<200\?\{l:mx\(x-78\),t:y-116,f:false\}:\{l:mx\(x\+34\),t:y-116,f:true\}/);
+  // Тьютор поднимается к вершине (ошибка на проде 07.12: справа стоял выше остановки, на небе, «спускался»): ступни ниже центра
+  // остановки, сбоку от кружка с отступом по его ширине; слева — лицом вправо, справа — отражён, лицом к остановке и вершине
+  assert.match(js, /const feetY=i=>\{const \[x,y\]=pos\(i\);return y\+MFEET\[x<200\?0:y===MTOP\[0\]\[1\]\?2:1\]\};/);
+  assert.match(js, /const heroAt=i=>\{const \[x\]=pos\(i\),w=\(hw\[i\]\|\|22\)\+10;return x<200\?\{l:`calc\(\$\{mx\(x\)\} - \$\{w\+64\}px\)`,t:feetY\(i\)-110,f:false\}:\{l:`calc\(\$\{mx\(x\)\} \+ \$\{w-16\}px\)`,t:feetY\(i\)-110,f:true\}\}/);
   assert.match(js, /\.lv-hero\.flip\{scale:-1 1\}/);
   assert.match(js, /\.lv-world\{position:relative;height:var\(--h\);max-width:390px;margin:0 auto\}/);
   assert.match(js, /@keyframes lvjump\{40%\{transform:translateY\(-40px\) rotate\(-6deg\)\}100%\{transform:none\}\}/); // hop закрытой v2

@@ -91,7 +91,7 @@ test('карта: подписи остановок — stage_short, «Виде�
   // шаг без этапа и без видео — его название, экранированное
   assert.match(p[3], /<span class="nm" aria-hidden="true">&lt;i&gt;x&lt;\/i&gt;<\/span>/);
   assert.equal(html.match(/<img/g)!.length, 1); // единственная картинка — Тьютор
-  assert.match(html, /<img class="lv-hero" src="img\/tutor\/walk\.webp" style="left:8\.72%;top:\d+px"/); // у первой остановки слева, как в макете (34 px из 390)
+  assert.match(html, /<img class="lv-hero" src="img\/tutor\/walk\.webp" style="left:calc\(28\.72% - 104px\);top:440px"/); // у первой остановки слева, ниже неё
 });
 
 test('карта: пройденный этап со звёздами, текущий открыт, дальше закрыто; в карточке полное название этапа', () => {
@@ -169,11 +169,11 @@ test('«‹ Предыдущий урок» — в нижней карточке
 });
 
 test('Тьютор у текущей остановки со стороны края и смотрит на вершину; значки остановок; гора с красным флажком без 🏁', () => {
-  // начало: первая остановка внизу слева (x=112) — Тьютор слева от неё, не отражён
+  // начало: первая остановка внизу слева (112, 510; ▶ и мишень — кружок 60 px) — Тьютор слева, ступни на 40 px ниже центра, не отражён
   const a = client().html;
-  assert.match(a, /<img class="lv-hero" src="img\/tutor\/walk\.webp" style="left:8\.72%;top:\d+px"/);
-  // вторая остановка справа (x=262) — Тьютор справа от неё (296 из 390) и отражён: смотрит влево, на вершину
-  assert.match(client({ solved: ['v1', 'l1'] }).html, /<img class="lv-hero flip" src="img\/tutor\/walk\.webp" style="left:75\.90%;top:\d+px"/);
+  assert.match(a, /<img class="lv-hero" src="img\/tutor\/walk\.webp" style="left:calc\(28\.72% - 104px\);top:440px"/);
+  // вторая остановка справа (262, 414) — Тьютор справа от кружка, ступни на 70 px ниже, отражён: смотрит влево, на остановку и вершину
+  assert.match(client({ solved: ['v1', 'l1'] }).html, /<img class="lv-hero flip" src="img\/tutor\/walk\.webp" style="left:calc\(67\.18% \+ 24px\);top:374px"/);
   // значки: видео — ▶, тир — мишень; ни того ни другого — номер этапа
   const p = plats(a);
   assert.match(p[0], /<span class="ic" aria-hidden="true"><svg[^>]*><path d="M6 4 L16 10 L6 16 Z"[^>]*\/><\/svg><svg[^>]*><circle/);
@@ -213,6 +213,38 @@ test('урок пройден целиком: Тьютор на вершине �
   const o = client({ solved: ['v1', 'l1'] }).html;
   assert.match(o, /<div class="lv-scene" style="--h:592px"><div class="lv-world">/);
   assert.doesNotMatch(o, /top:-8px/);
+});
+
+// Положение Тьютора в кадре 390 px по разметке карты: фигура в рамке 80×120 занимает x 18…64 (у отражённого 16…62), ступни — y 110
+const MOUNT = (H: number) => [[-20, H], [-20, 322], [60, 244], [96, 180], [118, 166], [150, 112], [170, 96], [200, 52], [226, 90], [246, 100], [280, 152], [300, 166], [350, 232], [410, 302], [410, H]];
+const inPoly = (x: number, y: number, P: number[][]) => {
+  let r = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < ((P[j][0] - P[i][0]) * (y - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) r = !r;
+  return r;
+};
+function heroIn(html: string) {
+  const m = /<img class="lv-hero( flip)?" [^>]*style="left:calc\(([\d.]+)% ([+-]) (\d+)px\);top:(-?\d+)px"/.exec(html)!;
+  const left = (+m[2] / 100) * 390 + (m[3] === '+' ? 1 : -1) * +m[4], top = +m[5], flip = !!m[1];
+  const [f0, f1] = flip ? [16, 62] : [18, 64];
+  const now = /class="lv-st now [lr][^"]*" style="left:([\d.]+)%;top:(\d+)px"[^>]*><span class="ic" aria-hidden="true">(.*?)<\/span>/.exec(html)!;
+  const two = (now[3].match(/<svg/g) || []).length === 2;
+  return { flip, fig: [left + f0, left + f1], feet: top + 110, head: top + 8, stop: [(+now[1] / 100) * 390, +now[2]], half: (two ? 30 : 22) + 5 };
+}
+
+test('Тьютор поднимается к вершине: ниже текущей остановки, на горе, сбоку от кружка и лицом к ней — слева и справа (ошибка на проде 07.12)', () => {
+  const two = [v('a', 'S1'), l('b', 'S1'), v('c', 'S2'), l('d', 'S2')]; // две остановки, как в макете: (112, 318) и верхняя правая (262, 196)
+  const cases = [client({ steps: two }).html, client({ steps: two, solved: ['a', 'b'] }).html, client().html, client({ solved: ['v1', 'l1'] }).html, client({ solved: ['v1', 'l1', 'v2', 'l2'] }).html];
+  for (const [k, html] of cases.entries()) {
+    const h = heroIn(html), H = +/<svg height="(\d+)"/.exec(html)![1], [sx, sy] = h.stop, right = sx > 195;
+    assert.ok(h.feet >= sy, `${k}: ступни не выше центра остановки`);
+    assert.equal(h.flip, right, `${k}: справа отражён, слева нет`);
+    // лицом к остановке (и дальше вверх по тропе): слева от неё смотрит вправо, справа — влево; кружок с кольцом не закрывает
+    if (right) assert.ok(h.fig[0] >= sx + h.half, `${k}: справа от кружка`); else assert.ok(h.fig[1] <= sx - h.half, `${k}: слева от кружка`);
+    // стоит на горе: обе ступни внутри светлой горы, и середина фигуры тоже
+    for (const x of h.fig) assert.ok(inPoly(x, h.feet - 2, MOUNT(H)), `${k}: ступня ${x} на горе`);
+    assert.ok(inPoly((h.fig[0] + h.fig[1]) / 2, (h.head + h.feet) / 2, MOUNT(H)), `${k}: середина фигуры на горе`);
+  }
+  assert.equal(heroIn(cases[1]).feet, 196 + 90); // верхняя правая: гора там уже — ступни ниже
 });
 
 test('шапка урока тёмно-синей карточкой: «Урок N из M» по урокам курса, название, чему научится, ≈ минут; без данных — без строки', () => {

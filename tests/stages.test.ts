@@ -161,7 +161,7 @@ test('приложение участника: этап не закончен �
   assert.match(learn, /\.lv-scene\{position:relative;overflow:hidden;line-height:normal;height:var\(--h\);background:#FBF8F1\}/); // высота сцены — по числу остановок, как в макете
   assert.match(learn, /\.lv-mcard\{position:sticky;bottom:10px;z-index:4;margin:6px 10px 10px;/);
   // длинная сцена — сразу к Тьютору с соседними остановками, между верхней панелью и карточкой; короткая — наверху, с шапкой урока
-  assert.match(learn, /const a=mt\+Math\.min\(hy,py\)-125,b=mt\+Math\.max\(hy,py\)\+30,bt=bar\?bar\.offsetHeight:0,bb=innerHeight-mp;/);
+  assert.match(learn, /const a=mt\+Math\.min\(hy,py\)-125,b=mt\+Math\.max\(all\?hy:feetY\(hi\),jump\?feetY\(from\):0\)\+5,bt=bar\?bar\.offsetHeight:0,bb=innerHeight-mp;/);
   assert.match(learn, /if\(b>bb\)window\.scrollTo\(0,Math\.max\(0,Math\.min\(a-bt,\(a\+b\)\/2-\(bt\+bb\)\/2\)\)\)/);
   assert.match(learn, /T\.lmMeta\(total,3\*ss\.length,ss\.length\)/); // итог: уровней — по этапам, как в закрытой «24 ⭐ из 24 · 8 уровней»
   assert.match(learn, /say\(T\.locked\(stOfLv\(ss,ci\)\+1\)\)/);
