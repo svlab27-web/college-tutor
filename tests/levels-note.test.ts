@@ -21,7 +21,7 @@ test('lessons:check: levels_note — непустая строка в одну �
   assert.equal(errs('   ').length, 1);
   assert.equal(errs(2).length, 1);
   assert.equal(errs('видео\nтир').length, 1);
-  assert.equal(LEVELS_NOTE_MAX, 120);
+  assert.equal(LEVELS_NOTE_MAX, 200);
   assert.deepEqual(validateLesson(base).filter((e) => /levels_note/.test(e)), []);
 });
 
