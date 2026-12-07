@@ -98,7 +98,7 @@ const T: Any = {
   lukShot: (a: number, b: number) => `Выстрел ${a} из ${b}`, lukHow: 'Нажмите на мишень.', lukAim: 'Целимся!', lukHitTag: 'в цель', lukMissTag: 'мимо',
   lukHit: '🎯 В цель!', lukMiss: 'Мимо.', lukNext: 'Следующий выстрел', lukToSum: 'Итог серии', lukDone: 'Серия пройдена', vRewatch: 'Пересмотреть', vWatchOn: 'Смотреть дальше', toMap: 'К карте', next: 'Дальше',
   lukSum: (a: number, b: number) => `В цель с первого выстрела: ${a} из ${b}`, lukRetry: (n: number) => `Не с первого: ${n}`,
-  lukBull: 'В яблочко! +1 ⭐', lukHitLate: 'Верно, не с первого выстрела.', rOk: 'Верно!', rOkLate: 'Верно! Разобрались.', rMiss: 'Пока не так.', partsBad: '', rSeries: (n: number) => `🔥 ${n}`,
+  lukBull: 'В яблочко! +1 ⭐', lukBullMax: 'В яблочко!', lukHitLate: 'Верно, не с первого выстрела.', rOk: 'Верно!', rOkLate: 'Верно! Разобрались.', rMiss: 'Пока не так.', partsBad: '', rSeries: (n: number) => `🔥 ${n}`,
   lukPart: (a: number, b: number) => `Часть ${a} из ${b} пройдена.`, lukOn: 'Смотрим дальше.', lukLater: 'Вернёмся позже.', lukVidEnd: 'Видео досмотрено.', lukToMedal: 'До медали урока',
 };
 function client(solved: string[], extra: Any = {}): Any {
@@ -109,7 +109,7 @@ function client(solved: string[], extra: Any = {}): Any {
     },
     T, esc, root: { innerHTML: '', querySelector: () => null }, header: () => '', back: () => {}, window: { scrollTo: () => {} }, matchMedia: () => ({ matches: false }),
   };
-  const consts = ['TI', 'passed', 'starsHtml', 'lvSteps', 'stageOf', 'stOfLv', 'lvNoOf', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'curLv', 'partOf', 'isPartLv', 'confetti', 'prevSt', 'prevBtn'];
+  const consts = ['TI', 'passed', 'starsHtml', 'lvSteps', 'stageOf', 'stOfLv', 'lvNoOf', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'lukPlus', 'curLv', 'partOf', 'isPartLv', 'confetti', 'prevSt', 'prevBtn'];
   vm.runInNewContext(`${consts.map(constSrc).join('\n')}
     ${['starsFor', 'levels', 'stations', 'tSay', 'reactHtml', 'nextShot', 'lukShoot', 'showLuk', 'backBtn', 'withBack'].map(fnSrc).join('\n')}
     this.render=()=>{showLuk();return root.innerHTML};`, ctx);

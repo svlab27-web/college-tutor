@@ -164,7 +164,7 @@ test('«Лук» как тир в закрытой v2: мишени покачи
   assert.match(js, /@keyframes lvrise\{/);
   assert.match(js, /@keyframes lvfall\{to\{transform:translateY\(720px\) rotate\(540deg\)\}\}/);
   // «+1 ⭐» только у свежего попадания с первого выстрела (звезда засчитана), не при пересмотре
-  assert.match(js, /\$\{isHit&&fly&&starsFor\(s\)===3\?'<span class="lv-plus" aria-hidden="true">\+1 ⭐<\/span>':''\}/);
+  assert.match(js, /\$\{isHit&&fly&&starsFor\(s\)===3&&lukPlus\(s\)\?'<span class="lv-plus" aria-hidden="true">\+1 ⭐<\/span>':''\}/); // не больше трёх за серию (п. 11)
   assert.match(js, /<section class="card lv-luksum">\$\{confetti\(\)\}\$\{k3\?`<span class="lv-plus" aria-hidden="true">\+\$\{k3\} ⭐<\/span>`:''\}/);
   assert.match(js, /const confetti=\(\)=>`<div class="lv-confw" aria-hidden="true">/);
   // без движения по настройке системы: мишени стоят, Тьютор на итоге не подпрыгивает, конфетти и летящей стрелы нет

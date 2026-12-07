@@ -19,7 +19,9 @@ test('шаг open: запрос ask с request_id, 409 и обрыв — тем 
 
 test('задание как разговор: вступление, «Ваши баллы», уточнение автора без ИИ, «Записано» — после ответа на уточнение', () => {
   // вступление перед вопросом и «Ваши баллы» в реплике вопроса (scores.from → тетрадь шага score, по сумме)
-  assert.match(js, /s\.answer_type==='open'\?askIntro\(s\)\+tSay\('listen',marked\.html\+askScores\(s\)\)\+askHtml\(s\)/);
+  // подсказка и «Что значит …?» по слову вопроса — сразу под вопросом: после ответа подсказка не уезжает под «Записано в тетрадь» (пп. 9а, 10 генпрогона)
+  assert.match(js, /open\?askIntro\(s\)\+tSay\('listen',marked\.html\+askScores\(s\)\)\+nearHtml\(s\)\+hints\+askHtml\(s\)/);
+  assert.match(js, /return head\+body\+\(open\?'':hints\)\+simple\+fb\+\(S\.game\?withBack\(actions\):actions\)\+tutorHtml\(s,res\)/);
   assert.match(js, /function askScores\(s\)\{const src=s\.scores&&S\.lesson\.steps\.find\(x=>x\.id===s\.scores\.from\)/);
   assert.match(js, /\$\{esc\(r\.topic\)\}: \$\{T\.podPts\(r\.sum,nb\.max\)\}/); // тема участника — через esc
   assert.match(js, /<div class="lv-msg ai"><b>\$\{tName\(\)\}<\/b>\$\{esc\(s\.intro\)\}<\/div>/);

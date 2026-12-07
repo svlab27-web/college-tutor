@@ -41,7 +41,7 @@ import {
   type Mode,
   type Reply,
 } from '../tutor';
-import { contentOf, langOf, requireLesson, subjectTitle, viewer, type LessonRow } from './lessons';
+import { contentOf, courseOutline, langOf, requireLesson, subjectTitle, viewer, type LessonRow } from './lessons';
 import { postAsk } from './ask';
 import { say } from '../terms';
 
@@ -286,7 +286,9 @@ export async function tutorExchange(sql: postgres.Sql, x: ExchangeInput): Promis
   const answerOpen = attempt?.correct === true || (await stepSolved(sql, userId, row.id, step.id));
 
   // ИИ
-  const messages = buildMessages({ lang: language, subject: subjectTitle(row, language), lesson: content, step, mode, question, term, attempt, history });
+  // Краткое содержание курса (п. 4 плана 07.12): Тьютор может сослаться на прошлый урок; у колледжа summary нет — пусто
+  const course = await courseOutline(sql, row, language);
+  const messages = buildMessages({ lang: language, subject: subjectTitle(row, language), lesson: content, step, mode, question, term, attempt, history, course });
   const started = Date.now();
   let ai: AiResult | undefined;
   let parsed: Reply | null = null;

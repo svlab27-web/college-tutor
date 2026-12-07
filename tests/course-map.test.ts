@@ -59,7 +59,7 @@ const lesson = (subject: string, slug: string, extra: Rec = {}): L =>
   ({ id: `id-${slug}`, subject, slug, title: `Урок ${slug}`, subject_title: `Курс ${subject}`, is_published: true, progress: null, ...extra });
 const done = (extra: Rec = {}) => ({ progress: { completed_at: '2026-12-06T10:00:00Z', completed_steps: 3 }, ...extra });
 function screen(list: L[], opts: { subject?: string; soon?: Rec[]; crsAt?: Rec } = {}) {
-  const root = { innerHTML: '', querySelector: () => null };
+  const root = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [] };
   const restarts: [string, string][] = [];
   const S: Rec = { game: true, list, subject: opts.subject ?? list[0]?.subject, soon: opts.soon ?? [], crsAt: opts.crsAt };
   const ctx: Rec = {

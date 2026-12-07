@@ -94,7 +94,7 @@ test('приложение участника: три экрана, сохран
   const js = readFileSync(resolve(__dirname, '..', '..', 'app', 'learn.js'), 'utf8');
   assert.match(js, /const PERS=\['topics','score','podium'\]/);
   assert.match(js, /if\(a==='pyes'\)\{if\(x\.q<s\.podium\.questions\.length-1\)\{x\.q\+\+;lesson\(\);return\}/); // «да» на все — только потом запись
-  assert.match(js, /if\(a==='pno'\)\{x\.q=0;x\.no=true;lesson\(\);return\}/);
+  assert.match(js, /if\(a==='pno'\)\{x\.nq=x\.q;x\.q=0;x\.no=true;lesson\(\);return\}/); // вопрос с «нет» — для его точки возврата (п. 14)
   assert.match(js, /x\.pick=0;S\.idx=j;lesson\(true\);return\}/); // пересмотр оценки — снова с первой темы
   assert.match(js, /h:scoreTable\(x,e,winTopic\(\)\)/);
   // ревью: оценка — только по записанным темам; изменили темы или оценку — зависимые шаги снова к правке; пока идёт запись — ничего не меняем
@@ -111,7 +111,7 @@ test('приложение участника: три экрана, сохран
   // самооценка и самопроверка без тем: «да» на все — запись { done: true }; «нет» — назад к шагу back
   assert.match(js, /if\(!s\.podium\.from\)\{persSave\(s,\{done:true\}\);return\}/);
   assert.match(js, /'pother','pagain','pback'\]\.includes\(a\)\)\{persClick\(a,b\);return\}/); // новые кнопки самопроверки доходят до обработчика
-  assert.match(js, /if\(a==='pback'\)\{const j=S\.lesson\.steps\.findIndex\(z=>z\.id===s\.podium\.back\);if\(j<0\)return;/);
+  assert.match(js, /if\(a==='pback'\)\{const j=S\.lesson\.steps\.findIndex\(z=>z\.id===backOf\(s\.podium,x\.nq\)\);if\(j<0\)return;/);
   assert.match(js, /persSave\(s,ts\.map\(t=>s\.score\.from\?\{topic:t,values:x\.vals\[kOf\(t\)\]\}:\{values:x\.vals\[kOf\(t\)\]\}\)\)/);
   assert.match(js, /\(sumOn\?`<div class="lv-sum">/); // сумму можно выключить в уроке (show_sum: false)
   assert.equal((js.match(/v\[i\]==null\?'—':T\.podPts\(v\[i\],c\.max\)/g) ?? []).length, 2); // не оценённый пункт — прочерк, не «undefined из 10» (Тьютору и в тетради)

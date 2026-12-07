@@ -120,7 +120,9 @@ export async function postAsk(sql: postgres.Sql, v0: Viewer, body: Obj, lang: La
 
   async function answerAsk(): Promise<Response> {
     const round = await clarifyCount(sql, userId, row.id, step!.id);
-    const left = (n: number) => Math.max(0, ASK_MAX_CLARIFY - n);
+    // У шага с уточнением автора ИИ уточняет не больше одного раза (п. 13 плана 07.12), у остальных — ASK_MAX_CLARIFY
+    const maxClarify = followupOf(step!) ? ASK_MAX_CLARIFY - 1 : ASK_MAX_CLARIFY;
+    const left = (n: number) => Math.max(0, maxClarify - n);
     const st = step!;
 
     // Тревожный текст — первым, без ИИ, лимитов и фильтра; ответ в тетрадь не пишем
@@ -159,18 +161,22 @@ export async function postAsk(sql: postgres.Sql, v0: Viewer, body: Obj, lang: La
     }
 
     // Сохранить как есть — общий исход для лимита, сбоя ИИ и третьей попытки (личных данных в ответе здесь уже нет)
+    // Ответы участника до уточнений Тьютора на этом шаге + этот ответ: в тетрадь идёт всё, что он написал (п. 13 плана
+    // 07.12: Тьютор просит «дописать» недостающую часть, и дописанное не должно затирать первый ответ)
+    const full = joinAnswers([...(round > 0 ? await clarifiedAnswers(sql, userId, row.id, st.id) : []), answer]);
     const keep = async (message: string, status: 'fallback' | 'limit' | 'error', ai?: AiResult, aiRaw?: string | null, question = answer): Promise<Response> => {
-      const saved = await saveAttempt(sql, { userId, row, step: st, stored: { text: answer }, correct: true, hints: 0, requestId, language: lang });
+      const saved = await saveAttempt(sql, { userId, row, step: st, stored: { text: full }, correct: true, hints: 0, requestId, language: lang });
       await log({ ...base, question, answer: message, aiRaw: aiRaw ?? null, status, ai });
-      return json(200, { verdict: 'fallback', message, text: answer, attempt_id: saved.attemptId, progress: saved.progress, clarify_left: 0, source: 'fallback' } satisfies Out);
+      return json(200, { verdict: 'fallback', message, text: full, attempt_id: saved.attemptId, progress: saved.progress, clarify_left: 0, source: 'fallback' } satisfies Out);
     };
 
     // Лимит — шаг не держим: ответ сохраняется как есть (в журнал — без текста участника)
     const limit = await hitLimits(userId, TUTOR_LIMITS);
     if (!limit.ok) return keep(askFallback(st, lang), 'limit', undefined, null, '[лимит] ask');
 
-    // У шага с уточнением автора уточнение одно, заготовленное: ИИ сам не уточняет (как на последней попытке)
-    const aiRound = followupOf(st) ? ASK_MAX_CLARIFY : round;
+    // У шага с уточнением автора ИИ уточняет один раз и только неполный по карточке шага ответ (п. 13 плана 07.12:
+    // короткий ответ в П2, шаг 3, был принят без просьбы раскрыть); потом заготовленное уточнение автора
+    const aiRound = followupOf(st) ? Math.min(round + 1, ASK_MAX_CLARIFY) : round;
     const messages = buildAskMessages({
       lang,
       course: subjectTitle(row, lang),
@@ -213,8 +219,9 @@ export async function postAsk(sql: postgres.Sql, v0: Viewer, body: Obj, lang: La
       await log({ ...base, question: answer, answer: message, replyKind: crisis ? 'crisis' : 'redirect', status: 'ok', ai });
       return json(200, { verdict: 'say', ...(crisis ? { kind: 'crisis' as const } : {}), message, clarify_left: left(round), source: 'ai' } satisfies Out);
     }
-    // accept / fallback: в тетрадь — слова участника дословно, не пересказ ИИ (замечание Эльвиры 05.12, п. 11)
-    const text = answer;
+    // accept / fallback: в тетрадь — слова участника дословно, не пересказ ИИ (замечание Эльвиры 05.12, п. 11);
+    // после уточнения — вместе с ответом до него (full)
+    const text = full;
     const saved = await saveAttempt(sql, { userId, row, step: st, stored: { text }, correct: true, hints: 0, requestId, language: lang });
     await log({ ...base, question: answer, answer: parsed.message, replyKind: 'confirm', status: parsed.verdict === 'accept' ? 'ok' : 'fallback', ai });
     return json(200, { verdict: parsed.verdict, message: parsed.message, text, attempt_id: saved.attemptId, progress: saved.progress, clarify_left: 0, source: 'ai' } satisfies Out);
@@ -235,6 +242,34 @@ async function clarifyCount(sql: postgres.Sql, userId: string, lessonId: string,
                                       ${lastRestart(sql, on, userId, lessonId)}), '-infinity')`;
     return n;
   });
+}
+
+/** Ответы участника, на которые Тьютор уточнял, на этом шаге после последнего сохранённого ответа и сброса урока (019), по порядку. */
+async function clarifiedAnswers(sql: postgres.Sql, userId: string, lessonId: string, stepId: string): Promise<string[]> {
+  return withRestarts(async (on) => {
+    const rows = await sql<{ question: string }[]>`
+      select question from ai_messages m
+       where m.user_id = ${userId} and m.lesson_id = ${lessonId} and m.step_id = ${stepId} and m.mode = 'ask'
+         and m.status = 'ok' and m.reply_kind = 'question' and m.run_id is null
+         and m.created_at > coalesce(greatest((select max(created_at) from attempts a
+                                       where a.user_id = ${userId} and a.lesson_id = ${lessonId} and a.step_id = ${stepId}),
+                                      ${lastRestart(sql, on, userId, lessonId)}), '-infinity')
+       order by m.created_at`;
+    return rows.map((r) => r.question);
+  });
+}
+
+/**
+ * Строка тетради из ответов до уточнения и после: слова участника как есть, через пробел (не перевод строки: им
+ * отделяется ответ на уточнение автора, followupPending). Если новый ответ уже содержит прежний (участник переписал
+ * ответ целиком), прежний не повторяем. Без точки в конце прежнего ответа ставим точку.
+ */
+export function joinAnswers(parts: string[]): string {
+  const norm = (t: string) => t.toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const clean = parts.map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  // по целым словам: «Да» внутри «Да, это так» — повтор, а «а» внутри «начинает» — нет
+  const kept = clean.filter((t, i) => !clean.slice(i + 1).some((later) => ` ${norm(later)} `.includes(` ${norm(t)} `)));
+  return kept.map((t, i) => (i < kept.length - 1 && !/[.!?…]$/.test(t) ? `${t}.` : t)).join(' ');
 }
 
 /** Последнее уточнение на шаге (после последнего сохранённого ответа и сброса урока) и на что оно было — ИИ видит, что спрашивал. */
