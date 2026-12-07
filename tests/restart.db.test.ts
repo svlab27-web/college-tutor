@@ -201,7 +201,8 @@ test('доступ к курсу закончился — сбросить не�
 
 test('до миграции 019: сброс ничего не удаляет (503), серия и уточнения — как раньше', async () => {
   const missing = Object.assign(new Error('relation "lesson_restarts" does not exist'), { code: '42P01' });
-  const fake = { begin: async () => { throw missing; } } as never;
+  // таблицы 021 тоже нет (to_regclass → null): сброс до неё доходит и падает на lesson_restarts
+  const fake = Object.assign(async () => [{ ok: false }], { begin: async () => { throw missing; } }) as never;
   await assert.rejects(restartLessons(fake, 'u', ['l']), (e: unknown) => e instanceof HttpError && e.status === 503);
   const sqlFail = (() => Promise.reject(missing)) as never;
   assert.deepEqual(await restartDays(sqlFail, 'u'), []);

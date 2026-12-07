@@ -76,8 +76,9 @@
     lukHit:'🎯 В цель!',lukMiss:'Мимо. Прочитайте подсказку и стреляйте ещё раз.',lukMissTag:'мимо',lukHitTag:'в цель',
     hudBack:'‹ Назад',hudDays:n=>`🔥 ${n} ${plural(n,['день','дня','дней'])}`,sndOn:'Включить звук',sndOff:'Выключить звук',
     // план 07.12, п. 17–18 — как в Спринте Обучалки: «←» рядом с «Дальше →», «Пройти урок / курс заново» с подтверждением
-    stepBack:'Назад',lRestart:'↺ Пройти урок заново',lRestartQ:'Пройти урок заново? Ответы этого урока удалятся.',
-    cRestart:'↺ Пройти курс заново',cRestartQ:'Пройти курс заново? Ответы и медали всех уроков удалятся.',cfNo:'Отмена',cfYes:'Да',
+    stepBack:'Назад',lRestart:'↺ Пройти урок заново',lRestartQ:'Пройти урок заново? Результаты вашего прошлого прохода зафиксированы в «Моей тетради», с ними можно будет сравнить новые.',
+    cRestart:'↺ Пройти курс заново',cRestartQ:'Пройти курс заново? Результаты всех уроков зафиксированы в «Моей тетради», с ними можно будет сравнить новые.',cfNo:'Отмена',cfYes:'Да',
+    nbPass:n=>`Проход ${n}`,nbPassNow:n=>`Проход ${n}, текущий`,
     lukNext:'Следующий выстрел ›',lukToSum:'Итог серии ›',lukDone:'Серия пройдена',
     lukSum:(a,b)=>`В цель с первого выстрела: ${a} из ${b}`,lukRetry:n=>`Не с первого выстрела: ${n}`,
     // как в закрытой v2: «В яблочко! +1 ⭐» за попадание с первого выстрела; на итоге серии реплика о части видео и полоска до медали
@@ -147,8 +148,9 @@
     rSeries:n=>`🔥 Бірінші әрекеттен қатарынан ${n} дұрыс жауап`,
     lukHit:'🎯 Дәл тиді!',lukMiss:'Тимеді. Кеңесті оқып, қайта атыңыз.',lukMissTag:'тимеді',lukHitTag:'дәл тиді',
     hudBack:'‹ Артқа',hudDays:n=>`🔥 ${n} күн`,sndOn:'Дыбысты қосу',sndOff:'Дыбысты өшіру',
-    stepBack:'Артқа',lRestart:'↺ Сабақты қайта өту',lRestartQ:'Сабақты қайта өтесіз бе? Осы сабақтың жауаптары өшіріледі.',
-    cRestart:'↺ Курсты қайта өту',cRestartQ:'Курсты қайта өтесіз бе? Барлық сабақтың жауаптары мен медальдары өшіріледі.',cfNo:'Болдырмау',cfYes:'Иә',
+    stepBack:'Артқа',lRestart:'↺ Сабақты қайта өту',lRestartQ:'Сабақты қайта өтесіз бе? Өткен өтудің нәтижелері «Менің дәптерімде» сақталды, жаңаларын олармен салыстыруға болады.',
+    cRestart:'↺ Курсты қайта өту',cRestartQ:'Курсты қайта өтесіз бе? Барлық сабақтың нәтижелері «Менің дәптерімде» сақталды, жаңаларын олармен салыстыруға болады.',cfNo:'Болдырмау',cfYes:'Иә',
+    nbPass:n=>`${n}-өту`,nbPassNow:n=>`${n}-өту, қазіргі`,
     lukNext:'Келесі атыс ›',lukToSum:'Серия қорытындысы ›',lukDone:'Серия өтілді',
     lukSum:(a,b)=>`Бірінші атыстан дәл тиді: ${a}/${b}`,lukRetry:n=>`Бірінші атыстан емес: ${n}`,
     lukBull:'Дәл ортасына! +1 ⭐',lukBullMax:'Дәл ортасына!',lukHitLate:'Дұрыс, бірінші атыстан емес.',lukPart:(a,b)=>`${b} бөлімнің ${a}-бөлімі өтілді.`,lukOn:'Әрі қарай көреміз, бейне осы жерден жалғасады.',
@@ -541,7 +543,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const r=await api(`/api/lessons/${encodeURIComponent(id)}?lang=${lang}`).catch(()=>null);
     if(!r||!r.ok){say(srvMsg(r));return}
     S.lesson=r.j.lesson;S.progress=r.j.progress;S.canSave=!!r.j.can_save_progress;S.tutorOn=!!r.j.tutor;S.lastAttempt=r.j.last_attempts||{};
-    S.notebook=r.j.notebook&&typeof r.j.notebook==='object'?{...r.j.notebook}:{};S.ask={};S.recall=r.j.recall&&typeof r.j.recall==='object'?r.j.recall:{}; // A15: ответы на личные вопросы — тетрадь участника; recall — из другого урока (п. 9б)
+    S.notebook=r.j.notebook&&typeof r.j.notebook==='object'?{...r.j.notebook}:{};S.ask={};S.recall=r.j.recall&&typeof r.j.recall==='object'?r.j.recall:{};S.passes=Array.isArray(r.j.passes)?r.j.passes:[]; // A15: ответы на личные вопросы — тетрадь участника; recall — из другого урока (п. 9б)
     S.tutor={};S.hints={};S.showSimple={};S.sel={};S.result={};S.reveal={};S.firstTry=null;S.indepTries=0;S.code={};S.out={};S.busy=false;S.labX={};S.first={};S.series=0;
     S.solved=new Set(S.progress&&S.progress.completed||[]);S.trOpen={};S.autoMark={};S.partDone=null;S.flow=false; // id шагов (s1, s2…) повторяются в уроках
     const steps=S.lesson.steps;const cur=S.progress&&S.progress.current_step;
@@ -1307,9 +1309,17 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       else if(x.answer_type==='podium'&&e.topic)out.push({t:x.title,a:T.podChosen(e.topic),h:`<p>${esc(T.podChosen(e.topic))}</p>`})
       else if(x.answer_type==='podium'&&e.done)out.push({t:x.title,a:T.selfDone,h:`<p>${esc(T.selfDone)}</p>`})}
     return out}
-  function nbHtml(){const it=nbItems();if(!it.length)return '';
-    return `<section class="card lv-nbook"><div class="eyebrow">${T.nbTitle}</div>${it.map(x=>`<div class="lv-nbi"><b>${esc(x.t)}</b>${x.h}</div>`).join('')}<button type="button" class="btn plain lv-small" data-act="nbcopy">${T.nbCopy}</button></section>`}
-  function copyNb(){const txt=S.lesson.title+'\n\n'+nbItems().map(x=>`${x.t}\n${x.a}`).join('\n\n');
+  // Прошлые проходы (эксперт, 021, решение Светланы 07.12): «Пройти заново» не теряет ответы. Есть прошлые — сверху
+  // текущий «Проход N, текущий», ниже прошлые от нового к старому: рядом то, с чем сравнивать. Нет — тетрадь как раньше.
+  const pastOf=ps=>(Array.isArray(ps)?ps:[]).filter(p=>p&&Number.isInteger(p.pass)&&p.notebook&&typeof p.notebook==='object').sort((a,b)=>b.pass-a.pass);
+  function nbPasses(n,cur){const ps=pastOf(n.passes);if(!ps.length)return [{t:'',it:cur}];
+    return [{t:T.nbPassNow(ps[0].pass+1),it:cur,now:true},...ps.map(p=>({t:T.nbPass(p.pass),it:nbWith({steps:n.steps,notebook:p.notebook},nbItems)}))].filter(b=>b.it.length)}
+  function nbBlocks(n){const row=x=>`<div class="lv-nbi"><b>${esc(x.t)}</b>${x.h}</div>`;
+    return nbPasses(n,nbWith(n,nbItems)).map(b=>b.t?`<div class="lv-nbpass${b.now?' now':''}"><div class="lv-nbph">${esc(b.t)}</div>${b.it.map(row).join('')}</div>`:b.it.map(row).join('')).join('')}
+  function nbHtml(){const h=nbBlocks({steps:S.lesson.steps,notebook:S.notebook,passes:S.passes});if(!h)return '';
+    return `<section class="card lv-nbook"><div class="eyebrow">${T.nbTitle}</div>${h}<button type="button" class="btn plain lv-small" data-act="nbcopy">${T.nbCopy}</button></section>`}
+  function copyNb(){const bl=nbPasses({steps:S.lesson.steps,passes:S.passes},nbItems()).map(b=>(b.t?b.t+'\n\n':'')+b.it.map(x=>`${x.t}\n${x.a}`).join('\n\n'));
+    const txt=S.lesson.title+'\n\n'+bl.join('\n\n');
     (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>say(T.nbCopied),()=>say(T.nbCopyFail))}
   // Коллекция медалей: по медали за каждый урок этого курса (предмета), пустой кружок — урок ещё без медали
   function collectionHtml(md){const ls=(Array.isArray(S.list)?S.list:[]).filter(l=>l.subject===S.lesson.subject);if(ls.length<2)return '';
@@ -1382,8 +1392,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const ach=[...(A.luk!==null?[['🎯',T.awLuk,A.luk,T.awLukTip]]:[]),['🔥',T.awStreak,days>=3,T.awStreakTip],
       ...all.filter(l=>!l.soon&&l.achievement).map(l=>{const a=l.achievement;return [a.icon,a.title,a.all?allDone:isDone(l),a.tip]})];
     const nbOfL=l=>A.lessons.find(x=>x.id===l.id);
-    const nb=all.filter(l=>!l.soon&&isDone(l)&&nbOfL(l)).map(l=>{const it=nbWith(nbOfL(l),nbItems);
-      return it.length?`<div class="lv-awnote"><b>${esc(l.title)}</b>${it.map(x=>`<div class="lv-nbi"><b>${esc(x.t)}</b>${x.h}</div>`).join('')}</div>`:''}).filter(Boolean);
+    // урок пройден — или проходится заново, а прошлые проходы есть (021)
+    const nb=all.filter(l=>!l.soon&&nbOfL(l)&&(isDone(l)||pastOf(nbOfL(l).passes).length)).map(l=>{const h=nbBlocks(nbOfL(l));
+      return h?`<div class="lv-awnote"><b>${esc(l.title)}</b>${h}</div>`:''}).filter(Boolean);
     const nx=all.find(l=>!l.soon&&!isDone(l)&&nbOfL(l)); // пока пройденных с ответами нет — как в закрытой: «Результат появится после урока»
     const wait=nx?`<div class="lv-awnote off"><b>${esc(nx.title)}</b>${T.awNbWait}</div>`:'';
     return `<section class="lv-aw"><h2 class="lv-awh">${T.awMedals(all.filter(isDone).length,all.length)}</h2><div class="lv-grid3">${md.join('')}</div>`
@@ -1422,7 +1433,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     // прошлый уровень — «Лук»: последний его выстрел (enterLvl начал бы с первого непройденного)
     stopMap();S.entered={lvl:li-1,was:lvPassed(pv)};S.lukSum=false;S.flow=false;S.idx=pv.idx[pv.idx.length-1];showLuk(true)}
   // «Пройти урок заново» / «Пройти курс заново»: ссылка цветом акцента под кнопками нижней карточки карты (spRestartLink).
-  // Сервер удаляет ответы, звёзды, медали и тетрадь; серия дней остаётся.
+  // Сервер удаляет ответы, звёзды и медали; серия дней остаётся, ответы прошлого прохода — в тетради (021).
   function addRestart(sel,kind){const c=S.game&&S.canSave&&root.querySelector(sel);
     if(c)c.insertAdjacentHTML('beforeend',`<button type="button" class="lv-restart" data-act="${kind}">${kind==='lrestart'?T.lRestart:T.cRestart}</button>`)}
   // Подтверждение, как pageConfirm в Спринте: в Telegram — окно на самой странице (родное окно Telegram не открывается, если
@@ -1453,6 +1464,8 @@ button.lv-restart{display:block;margin:8px auto 0;border:0;background:none;color
 .lv-targets.done .lv-target.hit:not(.fly) .lv-stuck{opacity:1}
 .lv-pc{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
 .lv-pcbox{background:#fff;color:var(--ink);border-radius:16px;padding:20px;max-width:360px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.lv-nbpass{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.lv-nbpass:first-of-type{border-top:0;padding-top:0}
+.lv-nbph{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.lv-nbpass.now .lv-nbph{color:var(--ink)}
 .lv-pctext{margin:0 0 16px;font-size:16px;line-height:1.45}.lv-pcrow{display:flex;gap:10px}.lv-pcrow .btn{flex:1;margin:0}`;document.head.appendChild(st)})(); // пройденный выстрел без полёта — стрела в мишени
 
   // ── Код «напиши сам»: Pyodide в отдельном потоке, тесты tests[].call / expect (docs/api.md п. 3) ──

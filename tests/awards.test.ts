@@ -112,11 +112,12 @@ const T = {
   awLuk: 'Точно в цель', awLukTip: 'Все выстрелы', awStreak: 'Серия 3 дня', awStreakTip: '3 дня подряд',
   podPts: (n: number, m: number) => `${n} из ${m}`, podChosen: (t: string) => `Ваша тема: «${t}»`, selfDone: 'Да на все вопросы', nbTopic: 'Тема',
   nbLegend: () => 'легенда', nbLegend1: () => 'легенда',
+  nbPass: (n: number) => `Проход ${n}`, nbPassNow: (n: number) => `Проход ${n}, текущий`,
 };
 function sandbox(S: Any): Any {
   const ctx: Any = { S: { soon: [], subject: 'mk', stats: null, ...S }, T, esc: (x: unknown) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
-  const consts = ['ordN', 'isDone', 'shortOf', 'lMedal', 'nbOf', 'kOf', 'winTopic'].map((n) => constSrc(learn, n)).join('\n');
-  const fns = ['islandsOf', 'scoreTable', 'nbItems', 'nbWith', 'awardsHtml', 'askRecall'].map((n) => fnSrc(learn, n)).join('\n');
+  const consts = ['ordN', 'isDone', 'shortOf', 'lMedal', 'nbOf', 'kOf', 'winTopic', 'pastOf'].map((n) => constSrc(learn, n)).join('\n');
+  const fns = ['islandsOf', 'scoreTable', 'nbItems', 'nbWith', 'nbPasses', 'nbBlocks', 'awardsHtml', 'askRecall'].map((n) => fnSrc(learn, n)).join('\n');
   vm.runInNewContext(`${consts}\n${fns}\nthis.awardsHtml=awardsHtml;this.askRecall=askRecall;`, ctx);
   return ctx;
 }
@@ -184,4 +185,12 @@ test('переходы: «Мои награды и тетрадь» и «Тет�
     assert.equal((learn.match(new RegExp(`[\\s,{]${k}:`, 'g')) ?? []).length, 2, k);
   }
   for (const line of learn.split('\n').filter((l) => /awMedals:|awLuk:/.test(l))) assert.ok(!line.includes('—'), line.slice(0, 60));
+});
+
+test('«Награды»: урок проходится заново — в тетради прошлый проход, хотя урок ещё не пройден (021)', () => {
+  const lessons = [{ ...nbLessons[0], notebook: {}, passes: [{ pass: 1, at: '2026-12-07T10:00:00Z', notebook: { q1: 'Тревожность' } }] }, nbLessons[1]];
+  const c = sandbox({ list: [L('a', 1), L('b', 2)], aw: { lessons, luk: null } });
+  const h: string = c.awardsHtml();
+  assert.match(h, /<div class="lv-awnote"><b>Урок 1<\/b><div class="lv-nbpass"><div class="lv-nbph">Проход 1<\/div><div class="lv-nbi"><b>3 &lt;инсайта&gt;<\/b><p>Тревожность<\/p><\/div><\/div><\/div>/);
+  assert.doesNotMatch(h, /Шаг клиента/); // урок 2 не пройден и без прошлых проходов — как раньше
 });
