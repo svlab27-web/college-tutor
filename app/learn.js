@@ -275,7 +275,9 @@ html[data-theme=dark] .lv-win{background:radial-gradient(90% 60% at 50% 18%,#3a3
 .lv-awnote .lv-nbi{margin-top:8px}.lv-awnote .lv-nbi>b{font-size:13px}.lv-row2{display:flex;gap:8px;margin-top:12px}.lv-row2 .btn{flex:1;min-width:0}
 .lv-row2 .btn.secondary{background:var(--white);color:#14213d;border:2px solid var(--line);box-shadow:none}.lv-row2 .btn.primary{background:#c9a24a;color:#1b2540;border:0;box-shadow:0 4px 0 #9a7a30}.lv-row2 .btn.primary:hover{background:#d4b05c}
 /* медаль урока, как SCREENS.final: подпись и ответ в одну строку («Моя тема: …») */
-.lv-win .lv-resi b{display:inline;font-size:inherit}.lv-win .lv-resi b::after{content:": "}.lv-win .lv-resi p{display:inline;margin:0}`;
+.lv-win .lv-resi b{display:inline;font-size:inherit}.lv-win .lv-resi b::after{content:": "}.lv-win .lv-resi p{display:inline;margin:0}
+/* как .result и .k в закрытой: заголовок блока красный, строки плотно, «Ваши темы» с отступом */
+.lv-win .lv-res{font-size:14.5px;line-height:1.45}.lv-win .lv-res .eyebrow{color:#b3261e;font-size:11px;font-weight:600;letter-spacing:.6px;margin-bottom:4px}.lv-win .lv-resi{margin-top:0}.lv-win .lv-resi.tp{margin-top:8px}`;
     // A11 «Проходка»: карта уровней урока
     st.textContent+=`.lv-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.lv-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--white);border-radius:16px;padding:5px 6px 5px 12px;font-size:14px;overflow-wrap:anywhere}.lv-chip button{border:0;background:none;font-size:16px;line-height:1;padding:2px 6px;cursor:pointer;color:var(--muted)}
 .lv-crit{margin-top:12px}.lv-crit .l{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:6px}.lv-crit .l b{min-width:2ch;text-align:right}.lv-sc{display:flex;flex-wrap:wrap;gap:4px}.lv-sc button{flex:1 0 26px;min-width:26px;height:34px;border:1px solid var(--line);background:var(--white);border-radius:8px;font-family:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;padding:0}.lv-sc button.on{background:var(--green);border-color:var(--green);color:#fff}.lv-sum{display:flex;justify-content:space-between;margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--white);border:1px solid var(--line)}
@@ -1286,7 +1288,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
         if(x===whyStep&&isTopic(head)){const why=nl<0?'':e.slice(nl+1).trim();if(why)out.push(`<div class="lv-resi"><b>${T.resWhy}</b><p>${esc(why)}</p></div>`);continue}
         out.push(`<div class="lv-resi"><b>${esc(typeof x.result_label==='string'&&x.result_label.trim()?x.result_label:x.title)}</b><p>${esc(e)}</p></div>`)}}
     if(pod)out.push(`<div class="lv-resi"><b>${T.resReady}</b><p>${T.resReadyYes}</p></div>`); // тема на пьедестале сохраняется только после «да» на все вопросы — как «Готовность: твёрдое «да»» в закрытой
-    const rt=pod&&rowsFor(pod);if(rt)out.push(`<div class="lv-resi"><b>${T.resTopics}</b><p>${rt.rows.map(z=>`${esc(z.topic)} ${z.sum}`).join(' · ')}</p></div>`); // «Ваши темы» с суммой, как в SCREENS.final закрытой
+    const rt=pod&&rowsFor(pod);if(rt)out.push(`<div class="lv-resi tp"><b>${T.resTopics}</b><p>${rt.rows.map(z=>`${esc(z.topic)} ${z.sum}`).join(' · ')}</p></div>`); // «Ваши темы» с суммой, как в SCREENS.final закрытой
     return out.length?`<div class="lv-res"><div class="eyebrow">${T.resTitle}</div>${out.join('')}</div>`:''}
   // Эксперт: финал урока как в закрытой v2 — медаль урока с лучами и конфетти, «Поздравляю, {имя}!» (имя из Telegram),
   // звёзды урока, «Ваш результат в тетради». Золота, серебра и бронзы у эксперта нет
