@@ -71,6 +71,9 @@
     rSeries:n=>`🔥 ${n} ${plural(n,['верный ответ','верных ответа','верных ответов'])} подряд с первой попытки`,
     lukHit:'🎯 В цель!',lukMiss:'Мимо. Прочитайте подсказку и стреляйте ещё раз.',lukMissTag:'мимо',lukHitTag:'в цель',
     hudBack:'‹ Назад',hudDays:n=>`🔥 ${n} ${plural(n,['день','дня','дней'])}`,sndOn:'Включить звук',sndOff:'Выключить звук',
+    // план 07.12, п. 17–18 — как в Спринте Обучалки: «←» рядом с «Дальше →», «Пройти урок / курс заново» с подтверждением
+    stepBack:'Назад',lRestart:'↺ Пройти урок заново',lRestartQ:'Пройти урок заново? Ответы этого урока удалятся.',
+    cRestart:'↺ Пройти курс заново',cRestartQ:'Пройти курс заново? Ответы и медали всех уроков удалятся.',cfNo:'Отмена',cfYes:'Да',
     lukNext:'Следующий выстрел ›',lukToSum:'Итог серии ›',lukDone:'Серия пройдена',
     lukSum:(a,b)=>`В цель с первого выстрела: ${a} из ${b}`,lukRetry:n=>`Не с первого выстрела: ${n}`,
     // как в закрытой v2: «В яблочко! +1 ⭐» за попадание с первого выстрела; на итоге серии реплика о части видео и полоска до медали
@@ -137,6 +140,8 @@
     rSeries:n=>`🔥 Бірінші әрекеттен қатарынан ${n} дұрыс жауап`,
     lukHit:'🎯 Дәл тиді!',lukMiss:'Тимеді. Кеңесті оқып, қайта атыңыз.',lukMissTag:'тимеді',lukHitTag:'дәл тиді',
     hudBack:'‹ Артқа',hudDays:n=>`🔥 ${n} күн`,sndOn:'Дыбысты қосу',sndOff:'Дыбысты өшіру',
+    stepBack:'Артқа',lRestart:'↺ Сабақты қайта өту',lRestartQ:'Сабақты қайта өтесіз бе? Осы сабақтың жауаптары өшіріледі.',
+    cRestart:'↺ Курсты қайта өту',cRestartQ:'Курсты қайта өтесіз бе? Барлық сабақтың жауаптары мен медальдары өшіріледі.',cfNo:'Болдырмау',cfYes:'Иә',
     lukNext:'Келесі атыс ›',lukToSum:'Серия қорытындысы ›',lukDone:'Серия өтілді',
     lukSum:(a,b)=>`Бірінші атыстан дәл тиді: ${a}/${b}`,lukRetry:n=>`Бірінші атыстан емес: ${n}`,
     lukBull:'Дәл ортасына! +1 ⭐',lukHitLate:'Дұрыс, бірінші атыстан емес.',lukPart:(a,b)=>`${b} бөлімнің ${a}-бөлімі өтілді.`,lukOn:'Әрі қарай көреміз, бейне осы жерден жалғасады.',
@@ -492,6 +497,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       :`<button type="button" class="btn primary" data-act="crsend" data-id="${esc(key(pubOf(ls).filter(isDone).pop()||ls[0]))}">${T.crsAwards}</button>`;
     root.innerHTML=header()+(tabs||'')+`<section class="lv-course" style="height:${h}px"><svg viewBox="0 0 320 ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" fill="none" stroke="#C9A879" stroke-width="6" stroke-dasharray="2 12" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>${isl}${tut}</section>`
       +`<div class="lv-ccard">${title?`<div class="k">${esc(title)}</div>`:''}<div class="tt">${T.crsLessons(n)} · ${T.crsMedals(done,n)}</div>${btn}</div>`;
+    if(!now)addRestart('.lv-ccard','crestart'); // курс пройден — «↺ Пройти курс заново» под «Мои награды и тетрадь» (п. 17)
     window.scrollTo(0,0);
     // новая медаль: прыжок (на месте или с переходом к следующему острову); «уменьшить движение» — сразу на месте, шагом
     if(won){const im=root.querySelector('.lv-ctut');if(im&&!matchMedia('(prefers-reduced-motion: reduce)').matches){requestAnimationFrame(()=>requestAnimationFrame(()=>{im.classList.add('go');im.style.left=to.left;im.style.top=to.top}));setTimeout(()=>{im.src=TI('walk');im.classList.remove('go')},800)}
@@ -585,6 +591,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     // Экран карты как в закрытой: шапки урока и карточки медали нет; медаль и «‹ Назад» — в верхней панели над сценой.
     // header() на карте отдаёт только верхнюю панель и плашку демо-режима
     root.innerHTML=header()+`<div class="lv-mapscr">${scene}${card}</div>`+matsHtml()+nbHtml();
+    if(all)addRestart('.lv-mcard','lrestart'); // урок пройден — «↺ Пройти урок заново» (п. 17)
     S.justDone=null;
     back(true);
     // Сцена на всю высоту экрана: до неё (верхняя панель, плашка) — --mt, под ней закреплённая карточка — --mp; платформы стоят снизу сцены, над карточкой
@@ -649,7 +656,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       const prev=S.lastAttempt&&S.lastAttempt[s.id];if(!done&&!res&&prev&&prev.correct===false&&!S.hints[s.id]&&(s.hints||[]).length)S.hints[s.id]=1; // промах был в прошлый раз — подсказка снова на экране
       const dots=`<div class="lv-dots" aria-hidden="true">${shots.map((x,j)=>`<span class="${passed(x)?(starsFor(x)===3?'hit':'half'):''}${j===k?' now':''}"></span>`).join('')}</div>`;
       const targets=`<div class="lv-targets${done?' done':''}">${(s.options||[]).map((o,j)=>{
-        const isHit=hit&&res&&res.answered===j,isMiss=miss.has(j)&&!isHit;
+        const isHit=hit&&(res?res.answered===j:s.hit===j),isMiss=miss.has(j)&&!isHit; // пройден раньше — мишень попадания с сервера (s.hit, п. 18)
         return `<button type="button" class="lv-target${isHit?' hit':''}${fly&&res.answered===j?' fly':''}${isMiss?' miss':''}" data-shot="${j}"${isHit||isMiss?` aria-label="${esc(o)}, ${isHit?T.lukHitTag:T.lukMissTag}"`:''} ${done||isMiss||S.busy?'disabled':''}><span class="ring" aria-hidden="true">${isHit?'<i class="lv-stuck lv-arw"></i>':''}</span>${isHit&&fly&&starsFor(s)===3?'<span class="lv-plus" aria-hidden="true">+1 ⭐</span>':''}<span class="t">${esc(o)}</span></button>`}).join('')}<span class="lv-archerbox" style="grid-row:${Math.ceil((s.options||[]).length/2)+1}"><img class="lv-archer" src="${TI('bow')}" alt="" aria-hidden="true"><i class="lv-ashadow"></i></span><i class="lv-arrow lv-arw" aria-hidden="true"></i></div>`; // Тьютор с луком стоит на земле под мишенями (решение Светланы 06.12)
       const hs=s.hints||[],shown=S.hints[s.id]||0;
       const hl=hs.slice(0,shown).map(h=>`<p>💡 ${esc(h)}</p>`).join('');
@@ -658,7 +665,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       const fb=res&&res.correct!==null?`<div role="status">${reactHtml(s,res,res.correct===false?hl:'')}</div>`:res?`<div class="feedback${res.correct===true?'':res.correct===null?' neutral':' warn'}" role="status">${res.correct===false?esc(res.feedback||T.lukMiss):`${res.correct===true?T.lukHit+' ':''}${esc(res.feedback||'')}`}</div>`:done?`<div class="feedback" role="status">${T.lukHit}${w?` ${esc(w)}`:''}</div>`:''; // пройден раньше (другой сеанс) — без отметки мишени
       const last=nextShot(lv)===null;
       const pv=ls[ls.indexOf(lv)-1],rew=!done&&miss.size&&isPartLv(pv)?`<div class="actions"><button type="button" class="btn plain" data-act="lrew">${T.vRewatch}</button></div>`:'';
-      const act=done?`<div class="actions"><button type="button" class="btn primary" data-act="lnext">${last?T.lukToSum:T.lukNext}</button></div>`:rew;
+      const act=withBack(done?`<div class="actions"><button type="button" class="btn primary" data-act="lnext">${last?T.lukToSum:T.lukNext}</button></div>`:rew);
       const story=(S.idx===0&&L.story?`<section class="card" style="margin-bottom:14px"><div class="eyebrow">${T.story}</div><p class="lv-prompt" style="margin:8px 0 0">${esc(L.story)}</p></section>`:'')+(L.material?`<details class="small" style="margin:0 0 12px"><summary style="cursor:pointer">${T.theory}</summary><p class="lv-prompt" style="margin-top:8px">${esc(L.material)}</p></details>`:'');
       body=`${story}<section class="card"><div class="step-header"><span>${lvNo} · ${T.lukShot(k+1,n)}</span></div>${dots}<h2>${esc(s.title)}</h2><p class="lv-prompt">${esc(s.prompt)}</p>${aim}${targets}${hints}${fb}${act}</section>`;
       S.lukAnim=null;
@@ -841,7 +848,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       `${s.answer_type==='open'||isPers(s)?'':`<button type="button" class="btn primary" data-act="check" ${S.busy?'disabled':''}>${s.answer_type==='video'?T.vDone:T.check}</button>`}${!s.independent&&hs.length?`<button type="button" class="btn secondary" data-act="hint" ${shown>=hs.length?'disabled':''}>${shown>=hs.length?T.noHints:T.hint(shown+1,hs.length)}</button>`:''}${s.simple&&!s.independent?`<button type="button" class="btn plain" data-act="simple">${T.simple}</button>`:''}${res&&res.correct===null?`<button type="button" class="btn plain" data-act="next">${last?T.finish:T.next}</button>`:''}`}</div>`;
     const rv=S.reveal[s.id]||(solved?{checks:s.checks,free_input:s.free_input}:null);
     const help=S.helpOpen===s.id?helpForm(T.helpTitle,T.helpPh,''):`<div style="margin-top:8px"><button type="button" class="btn plain lv-small" data-act="help">${T.help}</button></div>`;
-    return head+body+hints+simple+fb+actions+tutorHtml(s,res)+help+(rv?revealHtml(s,rv):'');
+    return head+body+hints+simple+fb+(S.game?withBack(actions):actions)+tutorHtml(s,res)+help+(rv?revealHtml(s,rv):'');
   }
 
   // Лаборатория: та же формула, что labResult в scripts/lessons.ts (lessons:check сверяет её с checks)
@@ -965,6 +972,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(a==='crsend'&&b.dataset.id){open(b.dataset.id,true);return}
     if(a==='map'&&S.lesson){S.helpOpen=null;showMap(true);return}
     if(a==='prevlv'&&S.lesson){const st=prevSt();if(st){S.helpOpen=null;enterLvl(st.lv[0])}return}
+    if(a==='sback'&&S.lesson&&(S.view==='step'||S.view==='luk')){stepBack();return}
+    if(a==='lrestart'||a==='crestart'){restart(a,b);return}
     if(a==='end'&&S.lesson){end();return}
     if(a==='lnext'&&S.lesson&&S.view==='luk'){const ls=levels(),nx=nextShot(ls[lvOf(ls,S.idx)]);
       if(nx!==null)S.idx=nx;else{S.lukSum=true;SND('win')}showLuk(true);return}
@@ -1295,6 +1304,56 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(r&&r.ok&&Array.isArray(r.j.lessons)){S.list=r.j.lessons;S.canSave=!!r.j.can_save_progress;S.stats=r.j.stats||null;S.soon=Array.isArray(r.j.soon)?r.j.soon:[]}
     list();
   }
+
+  // ── План 07.12, п. 17–18: шаг назад и «Пройти заново», как в Спринте Обучалки (marathon/sprint.js) ──
+  // «←» — первой кнопкой в ряду действий шага (spDockBtns): с выстрела «Лука» — на прошлый выстрел, иначе на прошлый
+  // уровень урока; с первого уровня — на карту урока, куда и «‹ Назад» в верхней панели (spBack: с шага 1 — на вступление).
+  // Пройденный шаг показывает свой ответ: не меняли — «Дальше →» просто листает; изменили («Изменить ответ») — ответ
+  // проверяется и пересохраняется, в тетради тоже. Пройденный выстрел: мишень попадания видна, звёзды не пересчитываются.
+  function backBtn(){return `<button type="button" class="btn secondary lv-back1" data-act="sback" aria-label="${T.stepBack}">←</button>`}
+  // ряда действий нет (правка личного ответа, ожидание уточнения) — «←» отдельным рядом
+  function withBack(a){const row='<div class="actions">';return a.startsWith(row)?row+backBtn()+a.slice(row.length):`${row}${backBtn()}</div>${a}`}
+  function stepBack(){
+    const ls=levels(),li=lvOf(ls,S.idx),lv=ls[li];S.helpOpen=null;
+    if(S.view==='luk'&&lv&&lv.luk){const k=lv.idx.indexOf(S.idx);if(k>0){S.idx=lv.idx[k-1];S.lukSum=false;showLuk(true);return}}
+    if(li<=0){showMap(true);return}
+    const pv=ls[li-1];
+    if(!pv.luk){enterLvl(li-1);return}
+    // прошлый уровень — «Лук»: последний его выстрел (enterLvl начал бы с первого непройденного)
+    stopMap();S.entered={lvl:li-1,was:lvPassed(pv)};S.lukSum=false;S.flow=false;S.idx=pv.idx[pv.idx.length-1];showLuk(true)}
+  // «Пройти урок заново» / «Пройти курс заново»: ссылка цветом акцента под кнопками нижней карточки карты (spRestartLink).
+  // Сервер удаляет ответы, звёзды, медали и тетрадь; серия дней остаётся.
+  function addRestart(sel,kind){const c=S.game&&S.canSave&&root.querySelector(sel);
+    if(c)c.insertAdjacentHTML('beforeend',`<button type="button" class="lv-restart" data-act="${kind}">${kind==='lrestart'?T.lRestart:T.cRestart}</button>`)}
+  // Подтверждение, как pageConfirm в Спринте: в Telegram — окно на самой странице (родное окно Telegram не открывается, если
+  // приложение открыто переходом в том же окне, например автором из кабинета; confirm() разрешён не везде), вне Telegram — confirm
+  function askConfirm(text){
+    if(!(tg&&tg.initData)){let ok=false;try{ok=window.confirm(text)}catch(e){}return Promise.resolve(!!ok)}
+    if(document.querySelector('.lv-pc'))return Promise.resolve(false); // окно уже открыто: второе нажатие — молча
+    return new Promise(res=>{
+      const w=document.createElement('div');w.className='lv-pc';
+      w.innerHTML=`<div class="lv-pcbox" role="dialog" aria-modal="true"><p class="lv-pctext"></p><div class="lv-pcrow"><button type="button" class="btn secondary" data-pc="0">${T.cfNo}</button><button type="button" class="btn primary" data-pc="1">${T.cfYes}</button></div></div>`;
+      w.querySelector('.lv-pctext').textContent=text;
+      const done=ok=>{w.remove();res(ok)};
+      w.addEventListener('click',e=>{const b=e.target.closest('[data-pc]');if(b)done(b.dataset.pc==='1');else if(e.target===w)done(false)});
+      document.body.appendChild(w);w.querySelector('[data-pc="1"]').focus()})}
+  let restarting=false;
+  async function restart(kind,btn){
+    const L=S.lesson,one=kind==='lrestart';if(restarting||one&&!L)return;
+    if(!(await askConfirm(one?T.lRestartQ:T.cRestartQ)))return;
+    restarting=true;btn.disabled=true;
+    const r=await api('/api/restart',{method:'POST',body:JSON.stringify(one?{lesson_id:L.id}:{subject:S.subject})}).catch(()=>null);
+    restarting=false;btn.disabled=false;
+    if(!r||!r.ok){say(srvMsg(r));return}
+    if(one){if(S.lesson===L)open(L.id);return} // урок с начала: карта, первый уровень; список уроков обновится при выходе на карту курса
+    reloadList(); // карта курса: «медалей уроков 0 из N», Тьютор у первого острова
+  }
+  (()=>{const st=document.createElement('style');st.textContent=`.btn.lv-back1{flex:0 0 auto;width:48px;min-width:48px;padding-left:0;padding-right:0;font-size:20px;line-height:1}
+button.lv-restart{display:block;margin:8px auto 0;border:0;background:none;color:var(--green);font:inherit;font-size:15px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px}
+.lv-targets.done .lv-target.hit:not(.fly) .lv-stuck{opacity:1}
+.lv-pc{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
+.lv-pcbox{background:#fff;color:var(--ink);border-radius:16px;padding:20px;max-width:360px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.lv-pctext{margin:0 0 16px;font-size:16px;line-height:1.45}.lv-pcrow{display:flex;gap:10px}.lv-pcrow .btn{flex:1;margin:0}`;document.head.appendChild(st)})(); // пройденный выстрел без полёта — стрела в мишени
 
   // ── Код «напиши сам»: Pyodide в отдельном потоке, тесты tests[].call / expect (docs/api.md п. 3) ──
   const PYODIDE='https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';

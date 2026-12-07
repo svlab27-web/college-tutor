@@ -45,6 +45,7 @@ import { deleteCourseLink, getCourseLink, patchStudentAccess, postCourseLink } f
 import { getEdition } from './routes/edition';
 import { health } from './routes/health';
 import { postHelp } from './routes/help';
+import { postRestart } from './routes/restart';
 import { getLesson, getLessons, postAnswer } from './routes/lessons';
 import { getMe, postJoin, postMe } from './routes/me';
 import { deleteLessonFile, getLessonFile, postLessonFiles, postLessonFileSend } from './routes/lessonFiles';
@@ -62,6 +63,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/join': { POST: postJoin },
   '/api/consent': { POST: postConsent },
   '/api/help': { POST: postHelp },
+  '/api/restart': { POST: postRestart }, // эксперт: «Пройти урок / курс заново» (план 07.12, п. 17)
   '/api/bot': { POST: postBot },
   '/api/web/link': { POST: postWebLink },
   '/api/web/login': { POST: postWebLogin },

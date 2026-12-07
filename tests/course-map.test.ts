@@ -60,6 +60,7 @@ const lesson = (subject: string, slug: string, extra: Rec = {}): L =>
 const done = (extra: Rec = {}) => ({ progress: { completed_at: '2026-12-06T10:00:00Z', completed_steps: 3 }, ...extra });
 function screen(list: L[], opts: { subject?: string; soon?: Rec[]; crsAt?: Rec } = {}) {
   const root = { innerHTML: '', querySelector: () => null };
+  const restarts: [string, string][] = [];
   const S: Rec = { game: true, list, subject: opts.subject ?? list[0]?.subject, soon: opts.soon ?? [], crsAt: opts.crsAt };
   const ctx: Rec = {
     S, T, root,
@@ -70,6 +71,7 @@ function screen(list: L[], opts: { subject?: string; soon?: Rec[]; crsAt?: Rec }
     statsBar: () => '',
     back: () => {},
     stopMap: () => {},
+    addRestart: (sel: string, kind: string) => restarts.push([sel, kind]), // «↺ Пройти курс заново» (план 07.12, п. 17)
     window: { scrollTo: () => {} },
     matchMedia: () => ({ matches: false }),
     requestAnimationFrame: () => 0,
@@ -84,7 +86,7 @@ function screen(list: L[], opts: { subject?: string; soon?: Rec[]; crsAt?: Rec }
     .map((m) => ({ st: m[1], open: m[3] ?? null, disc: m[4], label: m[5] }));
   const tabs = [...html.matchAll(/data-sub="([^"]+)"/g)].map((m) => m[1]);
   const tutor = /<img class="lv-ctut" src="img\/tutor\/(\w+)\.webp"/.exec(html)?.[1] ?? null;
-  return { html, islands, tabs, tutor, api, S };
+  return { html, islands, tabs, tutor, api, S, restarts };
 }
 
 test('острова: порядок по order, без order — по slug в конце; «сейчас» — первый непройденный опубликованный', () => {

@@ -32,6 +32,7 @@ import { carefulFor } from '../careful';
 import { HttpError, json } from '../http';
 import { stepsOf, type Lang, type Step } from '../lessons';
 import { redactPii, typedPii } from '../pii';
+import { lastRestart, withRestarts } from '../restarts';
 import { loadPiiDict } from '../piiDict';
 import { hitLimits, TUTOR_LIMITS } from '../rateLimit';
 import { say } from '../terms';
@@ -221,27 +222,34 @@ export async function postAsk(sql: postgres.Sql, v0: Viewer, body: Obj, lang: La
 }
 
 
-/** Уточнений на шаге после последнего сохранённого ответа (переспросить шаг заново можно — счёт с нуля). */
+/** Уточнений на шаге после последнего сохранённого ответа (переспросить шаг заново можно — счёт с нуля).
+ *  «Пройти урок заново» (019) — тоже с нуля: ответы удалены, а журнал Тьютора нет. */
 async function clarifyCount(sql: postgres.Sql, userId: string, lessonId: string, stepId: string): Promise<number> {
-  const [{ n }] = await sql<{ n: number }[]>`
-    select count(*)::int as n from ai_messages m
-     where m.user_id = ${userId} and m.lesson_id = ${lessonId} and m.step_id = ${stepId} and m.mode = 'ask'
-       and m.status = 'ok' and m.reply_kind = 'question' and m.run_id is null
-       and m.created_at > coalesce((select max(created_at) from attempts a
-                                     where a.user_id = ${userId} and a.lesson_id = ${lessonId} and a.step_id = ${stepId}), '-infinity')`;
-  return n;
+  return withRestarts(async (on) => {
+    const [{ n }] = await sql<{ n: number }[]>`
+      select count(*)::int as n from ai_messages m
+       where m.user_id = ${userId} and m.lesson_id = ${lessonId} and m.step_id = ${stepId} and m.mode = 'ask'
+         and m.status = 'ok' and m.reply_kind = 'question' and m.run_id is null
+         and m.created_at > coalesce(greatest((select max(created_at) from attempts a
+                                       where a.user_id = ${userId} and a.lesson_id = ${lessonId} and a.step_id = ${stepId}),
+                                      ${lastRestart(sql, on, userId, lessonId)}), '-infinity')`;
+    return n;
+  });
 }
 
-/** Последнее уточнение на шаге (после последнего сохранённого ответа) и на что оно было — ИИ видит, что спрашивал. */
+/** Последнее уточнение на шаге (после последнего сохранённого ответа и сброса урока) и на что оно было — ИИ видит, что спрашивал. */
 async function lastClarify(sql: postgres.Sql, userId: string, lessonId: string, stepId: string): Promise<{ asked: string; answer: string } | undefined> {
-  const [m] = await sql<{ question: string; answer: string }[]>`
-    select question, answer from ai_messages m
-     where m.user_id = ${userId} and m.lesson_id = ${lessonId} and m.step_id = ${stepId} and m.mode = 'ask'
-       and m.status = 'ok' and m.reply_kind = 'question' and m.run_id is null and m.answer is not null
-       and m.created_at > coalesce((select max(created_at) from attempts a
-                                     where a.user_id = ${userId} and a.lesson_id = ${lessonId} and a.step_id = ${stepId}), '-infinity')
-     order by m.created_at desc limit 1`;
-  return m ? { asked: m.answer, answer: m.question } : undefined;
+  return withRestarts(async (on) => {
+    const [m] = await sql<{ question: string; answer: string }[]>`
+      select question, answer from ai_messages m
+       where m.user_id = ${userId} and m.lesson_id = ${lessonId} and m.step_id = ${stepId} and m.mode = 'ask'
+         and m.status = 'ok' and m.reply_kind = 'question' and m.run_id is null and m.answer is not null
+         and m.created_at > coalesce(greatest((select max(created_at) from attempts a
+                                       where a.user_id = ${userId} and a.lesson_id = ${lessonId} and a.step_id = ${stepId}),
+                                      ${lastRestart(sql, on, userId, lessonId)}), '-infinity')
+       order by m.created_at desc limit 1`;
+    return m ? { asked: m.answer, answer: m.question } : undefined;
+  });
 }
 
 /**

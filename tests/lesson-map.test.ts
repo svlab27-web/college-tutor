@@ -70,7 +70,7 @@ function client(o2: { solved?: string[]; justDone?: number | null; reduce?: bool
   };
   const consts = ['TI', 'passed', 'lvSteps', 'stageOf', 'stOfLv', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'curLv', 'MAPX', 'mx', 'stopMap'];
   vm.runInNewContext(`${consts.map(constSrc).join('\n')}
-    ${['starsFor', 'levels', 'stations', 'showMap'].map(fnSrc).join('\n')}
+    ${['starsFor', 'levels', 'stations', 'showMap', 'addRestart'].map(fnSrc).join('\n')}
     this.map=()=>{showMap(true);return root.innerHTML};this.stopMap=stopMap;`, ctx);
   return { html: ctx.map(), ctx, timers, cleared, images };
 }
