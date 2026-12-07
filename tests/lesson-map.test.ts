@@ -199,6 +199,22 @@ test('сцена растёт вниз с числом этапов: две ве
   assert.match(p[0], /style="left:28\.72%;top:510px"/); // нижняя: 592 − 82
 });
 
+test('урок пройден целиком: Тьютор на вершине слева от флажка, не отражён; над сценой запас под голову; иначе — у текущей остановки', () => {
+  const all = steps.map((x) => x.id);
+  const d = client({ solved: all }).html;
+  // 124 из 390 — фигура (x 18…64 в рамке 80 px) кончается до древка (x 200) и на 360 px; ступни на снежной шапке (y 102)
+  assert.match(d, /<img class="lv-hero" src="img\/tutor\/walk\.webp" style="left:31\.79%;top:-8px"/);
+  assert.match(d, /<div class="lv-scene" style="--h:614px"><div class="lv-world" style="--h:592px;top:22px">/);
+  // только что пройден последний этап: Тьютор прыгает с последней остановки на вершину
+  const r = client({ solved: all, justDone: 6 });
+  assert.match(r.html, /style="left:31\.79%;top:-8px"/);
+  assert.deepEqual(r.images, ['img/tutor/jump.webp', 'img/tutor/walk-2.webp']);
+  // урок не пройден — запаса нет, Тьютор у текущей остановки, как раньше
+  const o = client({ solved: ['v1', 'l1'] }).html;
+  assert.match(o, /<div class="lv-scene" style="--h:592px"><div class="lv-world">/);
+  assert.doesNotMatch(o, /top:-8px/);
+});
+
 test('шапка урока тёмно-синей карточкой: «Урок N из M» по урокам курса, название, чему научится, ≈ минут; без данных — без строки', () => {
   const c = (h: string) => /<div class="lv-cover">.*?<\/div><\/div>|<div class="lv-cover">.*?<\/div>(?=<div class="lv-scene")/s.exec(h)?.[0] ?? '';
   const h = client().html;

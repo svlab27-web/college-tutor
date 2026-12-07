@@ -619,7 +619,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function redrawView(){if(S.view==='map')showMap();else if(S.view==='end')end();else if(S.view==='luk'&&S.lesson)showLuk();else if(S.view==='step'&&S.lesson){keepInputs();lesson()}else list()}
   // Карта в фирменном виде (макет страницы 1, 07.12): основа — кадр макета 390×400 (гора, вершина с флажком наверху). Две верхние
   // остановки тропы — точно как в макете; у длинного урока остальные идут ниже по склону через MSTEP, сцена растёт вниз.
-  const MAPW=390,MSTEP=96,MTOP=[[262,196],[112,318]];
+  const MAPW=390,MSTEP=96,MTOP=[[262,196],[112,318]],MSUM={l:124,y:102,d:22}; // MSUM: Тьютор на вершине — левый край, ступни, запас сверху
   const mx=x=>`${(x/MAPW*100).toFixed(2)}%`; // x макета → доля ширины сцены: на 390 px как там, уже — сжимается
   function mapGeo(sn){const H=400+Math.max(0,sn-2)*MSTEP;
     return {H,pos:i=>{const j=sn-1-i;return j<2?MTOP[j]:[j%2?112:262,318+(j-1)*MSTEP]}}} // j — номер остановки от вершины
@@ -649,7 +649,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const L=S.lesson,steps=L.steps,ls=levels(),n=ls.length,ci=curLv(ls),all=ci>=n;
     S.view='map';S.lukSum=false;S.lukAnim=null;if(S.helpOpen==='__name')S.helpOpen=null;
     const ss=stations(ls),sn=ss.length,sci=all?sn:stOfLv(ss,ci),from=S.justDone!==null?stOfLv(ss,S.justDone):-1;
-    const {H,pos}=mapGeo(sn),hi=Math.min(sci,sn-1),[hx,hy]=pos(hi);
+    const {H,pos}=mapGeo(sn),hi=Math.min(sci,sn-1),[hx,hy0]=pos(hi),D=all?MSUM.d:0,hy=all?MSUM.y:hy0;
     // подпись остановки: stage_short из файла урока; без неё часть видео с тиром — «Видео N», иначе название этапа (или шага).
     // Полное название уровня — в нижней карточке
     let vk=0;
@@ -664,10 +664,11 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       const ic=done?'✓':(vid?IC_PLAY:'')+(tir?IC_TIR:'')||String(i+1);
       const sub=old?`<small>↻ ${T.psStaleMap}</small>`:done?`<small class="st">${'⭐'.repeat(k)}${'☆'.repeat(3-k)}</small>`:cur?`<small>${T.here}</small>`:'';
       return `<button type="button" class="lv-st${done?' done':cur?' now':' lock'}${x<200?' l':' r'}${i===hi+1&&x<200&&hx>=200?' t':''}" style="left:${mx(x)};top:${y}px" data-lvl="${go}" aria-label="${esc(`${T.levelOf(i+1,sn)}. ${names[i]}. ${old?T.psStaleMap:done?T.starsAria(k):cur?T.here:T.locked(sci+1)}`)}"${lock?' aria-disabled="true"':''}><span class="ic" aria-hidden="true">${ic}</span><span class="nm" aria-hidden="true">${nwOf(names[i])}${sub}</span></button>`}).join('');
-    // Тьютор (80×120) стоит у текущей остановки со стороны края и смотрит на вершину: слева — как в макете, справа — отражён
-    const heroAt=([x,y])=>x<200?{l:mx(x-78),t:y-116,f:false}:{l:mx(x+34),t:y-116,f:true},h0=heroAt([hx,hy]);
+    // Тьютор (80×120) стоит у текущей остановки со стороны края и смотрит на вершину: слева — как в макете, справа — отражён.
+    // Урок пройден целиком — на вершине, слева от флажка (решение Светланы 07.12): над сценой запас MSUM.d, чтобы голова не обрезалась
+    const heroAt=([x,y])=>x<200?{l:mx(x-78),t:y-116,f:false}:{l:mx(x+34),t:y-116,f:true},h0=all?{l:mx(MSUM.l),t:MSUM.y-110,f:false}:heroAt([hx,hy]);
     const P=[[pos(0)[0]<200?pos(0)[0]+38:pos(0)[0]-38,H+30],...ss.map((_,i)=>pos(i)),[200,54]];
-    const scene=`<div class="lv-scene" style="--h:${H}px"><div class="lv-world">${mountain(H,P,hi,all)}${stops}<img class="lv-hero${h0.f?' flip':''}" src="${TI('walk')}" style="left:${h0.l};top:${h0.t}px" alt="" aria-hidden="true"></div></div>`;
+    const scene=`<div class="lv-scene" style="--h:${H+D}px"><div class="lv-world"${D?` style="--h:${H}px;top:${D}px"`:''}>${mountain(H,P,hi,all)}${stops}<img class="lv-hero${h0.f?' flip':''}" src="${TI('walk')}" style="left:${h0.l};top:${h0.t}px" alt="" aria-hidden="true"></div></div>`;
     // Нижняя карточка: «Уровень N из M · осталось K», полное название уровня (часть видео — «+ N выстрела»), «Начать уровень»;
     // есть материалы урока — под кнопкой строка из макета, что начинать с них не обязательно
     const cs=all?null:ss[sci],clv=cs&&ls[cs.lv[0]],cx=clv&&steps[clv.idx[0]],shots=cs?cs.lv.filter(j=>ls[j].luk).reduce((a,j)=>a+ls[j].idx.length,0):0;
@@ -680,7 +681,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     S.justDone=null;
     back(true);
     const sc=root.querySelector('.lv-scene'),mc=root.querySelector('.lv-mcard'),bar=root.querySelector('.lv-hud');
-    const mt=sc.getBoundingClientRect().top+window.scrollY,mp=mc.offsetHeight+16;
+    const mt=sc.getBoundingClientRect().top+window.scrollY+D,mp=mc.offsetHeight+16;
     // Только что пройден этап: Тьютор прыгает с прошлой остановки на текущую и шагает; без движения по настройке — просто стоит
     const h=sc.querySelector('.lv-hero'),jump=!!h&&from>=0&&from!==sci&&!matchMedia('(prefers-reduced-motion: reduce)').matches,[px,py]=jump?pos(from):[hx,hy];
     // Длинная сцена: страница сразу показывает Тьютора (и остановку, с которой он прыгает) между верхней панелью и карточкой;
