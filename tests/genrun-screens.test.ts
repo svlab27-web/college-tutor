@@ -116,9 +116,9 @@ test('п. 7а: подпись остановки над Тьютором не з
   assert.match(learn, /\.lv-st\.r \.nm\{right:calc\(100% \+ 12px\);max-width:120px;text-align:right\}/);
 });
 
-test('п. 7б: под картой курса место для подписи последнего острова, текущий остров над нижней карточкой', () => {
+test('п. 7б: под картой курса место для подписи нижнего острова (путь снизу вверх), текущий остров над нижней карточкой', () => {
   const m = fnSrc('courseMap');
-  assert.match(m, /h=islXY\(n-1\)\[1\]\+128/);
+  assert.match(m, /h=islXY\(0,n\)\[1\]\+128/);
   assert.match(m, /querySelectorAll\('\.lv-isl'\)\[ti\]/);
   assert.match(m, /cc\.getBoundingClientRect\(\)\.top;if\(d>0\)window\.scrollTo\(0,d\)/);
 });
