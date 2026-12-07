@@ -729,12 +729,15 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
         for(let k=0;k<10;k++){const sp=document.createElement('i');sp.className='lv-spark';sp.style.setProperty('--r',(k*36+8)+'deg');ring.appendChild(sp);setTimeout(()=>sp.remove(),700)}
         SND('hit')};
       return}
-    // промах как в закрытой одобренной версии: стрела летит из лука мимо мишени (сбоку и чуть выше) и остаётся там видна
-    const dx=gw*.95,tx=x+dx<r.width-12?x+dx:x-dx,ty=y-gw*.6,an=Math.atan2(ty-y0,tx-x0),L=59;
-    a.animate([{transform:at(x0,y0,an),opacity:1},{transform:at(tx-L*Math.cos(an),ty-L*Math.sin(an),an),opacity:1}],{duration:550,easing:'cubic-bezier(.2,.6,.3,1)',fill:'forwards'});
+    // промах (Светлана 07.12): стрела летит из лука мимо мишени (сбоку и выше кольца, как в закрытой версии) и улетает за край сцены,
+    // медленно и ровно, не тая: человек видит весь полёт. Скорость постоянная; «мимо» и звук — когда стрела поравнялась с мишенью
+    const dx=gw*.95,tx=x+dx<r.width-12?x+dx:x-dx,ty=y-gw*.6,an=Math.atan2(ty-y0,tx-x0),L=59,d1=Math.hypot(tx-x0,ty-y0),
+      far=d1+Math.hypot(r.width,r.height)*.5,MS=far/.25,pass=Math.round(d1/far*MS);
+    const f=a.animate([{transform:at(x0,y0,an),opacity:1},{transform:at(x0+(far-L)*Math.cos(an),y0+(far-L)*Math.sin(an),an),opacity:1}],{duration:MS,easing:'linear',fill:'forwards'});
+    f.onfinish=()=>f.cancel();
     setTimeout(()=>{if(!sc.isConnected)return;SND('miss');const m=document.createElement('span'),c=t.getBoundingClientRect(),cl=c.left-r.left,ct=c.top-r.top;
       m.className='lv-mimo';m.textContent=T.lukMissTag;m.style.maxWidth=c.width+'px';sc.appendChild(m);const mw=m.offsetWidth,mh=m.offsetHeight;
-      m.style.left=Math.max(cl,Math.min(x-mw/2,cl+c.width-mw))+'px';m.style.top=Math.max(ct,g.top-r.top-mh-2)+'px';setTimeout(()=>m.remove(),1400)},500)}
+      m.style.left=Math.max(cl,Math.min(x-mw/2,cl+c.width-mw))+'px';m.style.top=Math.max(ct,g.top-r.top-mh-2)+'px';setTimeout(()=>m.remove(),1400)},pass)}
   function showLuk(toTop){
     const L=S.lesson,ls=levels(),lv=ls[lvOf(ls,S.idx)],shots=lvSteps(lv),n=shots.length,k=lv.idx.indexOf(S.idx),s=L.steps[S.idx];
     S.view='luk';
