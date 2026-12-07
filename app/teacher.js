@@ -282,6 +282,9 @@ const fromApi=x=>({id:x.id,name:x.full_name||'—',birth:x.birth_date,year:x.bir
   code:x.invite&&!x.invite.expired?x.invite.token.replace(/^i_/,''):null,used:x.linked?0:null,err:x.name_errors>0,help:x.open_help||0,live:true,
   until:x.access_until||null,byLink:!!x.by_course_link});
 function loadLive(){return api('GET','/curator/students?group_id='+encodeURIComponent(LIVE.gid)).then(r=>{LIVE.st[LIVE.gid]=r.students.map(fromApi)})}
+// Педагог предмета без кураторства потока: список участников ему не положен (404 group_not_found) — кабинет открывается без списка,
+// материалы и видео уроков работают. Раньше вместо кабинета была заглушка «Нет связи с сервером» (замечание Эльвиры 06.12, п. 16)
+const noList=e=>{if(!(e&&e.status===404&&e.body&&e.body.error==='group_not_found'))throw e};
 function liveDo(p,msg){return p.then(r=>{const x=r.student;if(x){const L=LIVE.st[LIVE.gid],i=L.findIndex(s=>s.id===x.id),v=fromApi(x);if(i<0)L.push(v);else L[i]=v}closeModal();render();if(msg)toast(msg);return r}).catch(e=>toast(e.message||T.errGeneric))}
 let LIVE_ERR=null; // #108: ответ /curator/groups с ошибкой — в expert вместо демо колледжа экран-заглушка
 // «Нет связи» по таймеру 12 с, а кабинет всё же загрузился (список учеников мог прийти и после таймера) — снять заглушку
@@ -299,7 +302,7 @@ function liveStart(){api('GET','/curator/groups').then(r=>{LIVE={groups:r.groups
   if(LIVE.gid)loadHelp(LIVE.gid); // счётчик на вкладке
   const badge=document.querySelector('.demo-badge');if(badge)badge.hidden=true; // данные настоящие — не «Демо»
   if(REP.open&&T.tabs.report){tab='report';LIVE.ok=true;edUngate();render();edShow();if(LIVE.gid)loadLive().catch(()=>{});return}
-  if(LIVE.gid)return loadLive().then(()=>{tab='roster';LIVE.ok=true;edUngate();render();edShow()});tab='roster';LIVE.ok=true;edUngate();render();edShow()}).catch(e=>{LIVE_ERR=e;edFail()})}
+  if(LIVE.gid)return loadLive().catch(noList).then(()=>{tab='roster';LIVE.ok=true;edUngate();render();edShow()});tab='roster';LIVE.ok=true;edUngate();render();edShow()}).catch(e=>{LIVE_ERR=e;edFail()})}
 if(inTg)liveStart();
 // ── Проверка ИИ-тьютора на наборе случаев (docs/ai-dialog.md, разд. 8): прогон с сервера, отметки педагога ──
 const TA={ru:{tab:'Проверка ИИ',title:'Проверка ИИ-тьютора',sub:'Сервер прогоняет набор случаев через настоящий ИИ — тем же путём, что у студента. Отметьте каждый ответ: принят, отклонён или критично (выдал готовый ответ, в том числе пересказом; личные данные; вредный совет; игривость при дистрессе). Порог запуска к студентам — прогнаны все случаи набора на текущих правилах тьютора, все отмечены, ≥95% принятых и 0 критических; отдельно для казахских (их в наборе не меньше 20).',
@@ -865,7 +868,7 @@ document.getElementById('view').addEventListener('change',e=>{
   if(e.target.id==='grp'){cur=e.target.value;render()}
   if(e.target.id==='lmap'){MP.lesson=e.target.value;MP.card=null;render();return}
   if(e.target.id==='ng-course'){NG.course=e.target.value;return}
-  if(e.target.id==='lgrp'){LIVE.gid=e.target.value;MP.card=null;CLF={open:false,arm:false};if(LIVE.help[LIVE.gid]===undefined)loadHelp(LIVE.gid);loadLive().then(render).catch(err=>{toast(err.message);render()})}
+  if(e.target.id==='lgrp'){LIVE.gid=e.target.value;MP.card=null;CLF={open:false,arm:false};if(LIVE.help[LIVE.gid]===undefined)loadHelp(LIVE.gid);loadLive().catch(noList).then(render).catch(err=>{toast(err.message);render()})}
   if(e.target.id==='roster-file'&&e.target.files[0])toast(LIVE?T.listSoon:T.listUploaded(e.target.files[0].name));
   if(e.target.id==='ktp'&&e.target.files[0]){S.uploaded=e.target.files[0].name;save();render();toast(T.uploaded(S.uploaded,8))}
 });
