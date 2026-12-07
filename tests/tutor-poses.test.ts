@@ -107,7 +107,7 @@ test('«Лук», карта, финал, тёмная тема Telegram, без
   assert.match(js, /<section class="card lv-end lv-win">\$\{confetti\(\)\}<div class="lv-mdl" aria-hidden="true">/);
   assert.match(js, /html\[data-theme=dark\] \.lv-tsay\.miss \.lv-msg\.ai\{/); // тема приложения — data-theme (Telegram), не системная
   assert.doesNotMatch(js, /prefers-color-scheme:dark\)\{\.lv-tsay/);
-  assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-tsay\.jump \.lv-pose,\.lv-hero\.hop\{animation:none\}\.lv-hero\{transition:none\}\}/);
+  assert.doesNotMatch(js, /prefers-reduced-motion/); // Светлана 08.12: анимация игры всегда, и при «Уменьшении движения»
 });
 
 test('личный вопрос: последняя реплика Тьютора с позой по вердикту', () => {
@@ -145,7 +145,7 @@ test('карта в фирменном виде (макет 07.12): Тьютор
   assert.match(js, /\.lv-world\{position:relative;height:var\(--h\);max-width:390px;margin:0 auto\}/);
   assert.match(js, /@keyframes lvjump\{40%\{transform:translateY\(-40px\) rotate\(-6deg\)\}100%\{transform:none\}\}/); // hop закрытой v2
   // прыжок только сразу после пройденного этапа и не по настройке «меньше движения»; потом шаги walk/walk-2 по 220 мс 1,1 с
-  assert.match(js, /jump=!!h&&from>=0&&from!==sci&&!matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches/);
+  assert.match(js, /jump=!!h&&from>=0&&from!==sci,/);
   assert.match(js, /setInterval\(\(\)=>\{h\.src=k\+\+%2\?TI\('walk'\):TI\('walk-2'\)\},220\);S\.mapT\.push\(t\);at\(\(\)=>\{clearInterval\(t\);h\.src=TI\('walk'\);h\.classList\.remove\('hop'\)\},1100\)/);
 });
 
@@ -175,7 +175,7 @@ test('«Лук» как тир в закрытой v2: мишени покачи
   assert.match(js, /<section class="card lv-luksum">\$\{confetti\(\)\}\$\{k3\?`<span class="lv-plus" aria-hidden="true">\+\$\{k3\} ⭐<\/span>`:''\}/);
   assert.match(js, /const confetti=\(\)=>`<div class="lv-confw" aria-hidden="true">/);
   // без движения по настройке системы: мишени стоят, Тьютор на итоге не подпрыгивает, конфетти и летящей стрелы нет
-  assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-target,\.lv-plus,\.lv-luksum \.lv-endpose,\.lv-mimo\{animation:none\}\.lv-confw,\.lv-arrow,\.lv-spark,\.lv-flash\{display:none\}\}/);
+  assert.doesNotMatch(js, /prefers-reduced-motion/); // Светлана 08.12: анимация игры всегда, и при «Уменьшении движения»
   assert.match(js, /html\[data-theme=dark\] \.lv-targets\{/);
 });
 

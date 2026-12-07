@@ -281,7 +281,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
 .lv-res{margin:14px 0 4px;padding:12px 14px;border:2px dashed #c9a24a;border-radius:16px;background:var(--white);text-align:left}.lv-resi{margin-top:8px}.lv-resi b{display:block;font-size:13px}.lv-resi p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .lv-medal.off{filter:grayscale(1);opacity:.45}
 html[data-theme=dark] .lv-win{background:radial-gradient(90% 60% at 50% 18%,#3a3220,var(--white))}html[data-theme=dark] .lv-hi{color:#a9d6b8}
-@media (prefers-reduced-motion:reduce){.lv-mdl .rays{animation:none}}`;
+`;
     // Эксперт: «Награды» (п. 1 генпрогона 06.12) — сетки медалей и достижений, тетрадь курса; как .grid3, .mcell, .note в закрытой v2.
     // Под медалью урока — две кнопки в ряд, как .row2 в SCREENS.final
     st.textContent+=`.lv-aw{padding:14px 0 24px}.lv-awh{font-family:var(--brand-h,inherit);font-weight:700;font-size:17px;letter-spacing:-.3px;margin:16px 0 10px}.lv-aw>.lv-awh:first-child{margin-top:0}
@@ -341,13 +341,13 @@ html[data-theme=dark] .lv-win{background:radial-gradient(90% 60% at 50% 18%,#3a3
 .lv-tsay .lv-msg p{margin:6px 0 0;white-space:normal}.lv-tsay .lv-ser{display:block;margin-top:6px;font-weight:700}
 .lv-typing span{display:inline-flex;gap:4px;padding:4px 0}.lv-typing i{width:6px;height:6px;border-radius:50%;background:#3a6b4a;animation:lvdot 1s infinite}.lv-typing i:nth-child(2){animation-delay:.15s}.lv-typing i:nth-child(3){animation-delay:.3s}html[data-theme=dark] .lv-typing i{background:#9fcfa9}
 @keyframes lvdot{50%{opacity:.25;transform:translateY(-2px)}}
-@media (prefers-reduced-motion:reduce){.lv-typing i{animation:none}}
+
 .lv-tsay.miss .lv-msg.ai{background:#fbf3e2;border-color:#ecd9ad}.lv-tsay.miss .lv-msg.ai b{color:#7a5a1a}
 .lv-tsay.jump .lv-pose{animation:lvbounce .8s ease-out}
 .lv-hero{position:absolute;z-index:3;width:80px;height:120px;object-fit:contain;pointer-events:none;transition:left .7s cubic-bezier(.3,.7,.4,1),top .7s cubic-bezier(.3,.7,.4,1)}.lv-hero.flip{scale:-1 1}.lv-hero.hop{animation:lvjump .7s ease-out}@keyframes lvjump{40%{transform:translateY(-40px) rotate(-6deg)}100%{transform:none}}
 .lv-endpose{display:block;width:150px;height:225px;object-fit:contain;margin:0 auto 4px}.lv-luksum .lv-endpose{width:128px;height:192px}
 @keyframes lvbounce{0%{transform:translateY(0)}30%{transform:translateY(-14px)}55%{transform:translateY(0)}75%{transform:translateY(-5px)}100%{transform:none}}
-@media (prefers-reduced-motion:reduce){.lv-tsay.jump .lv-pose,.lv-hero.hop{animation:none}.lv-hero{transition:none}}
+
 html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#4a4430}html[data-theme=dark] .lv-tsay.miss .lv-msg.ai b{color:#e2c98a}`;
     // A14 «Лук»: тир, как в закрытой v2 (05.12): мишени в сцене покачиваются (sway), кольцо вздрагивает при попадании (hitr),
     // всплывает «+1 ⭐» (rise), на итоге серии конфетти (fall). Промах честный: стрела мимо центра, мишень бледнее.
@@ -383,7 +383,7 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
 .lv-mimo{position:absolute;z-index:6;box-sizing:border-box;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-family:var(--brand-h,inherit);font-weight:800;font-size:15px;color:#8a3b2e;background:#fff;border-radius:10px;padding:2px 10px;box-shadow:0 2px 0 #14213d26;pointer-events:none;animation:lvmimo 1.3s ease-out both}
 @keyframes lvmimo{0%{opacity:0;transform:translateY(6px) scale(.9)}20%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
 @keyframes lvlate{from{background:var(--white);color:var(--ink);box-shadow:0 2px 0 var(--line)}}
-@media (prefers-reduced-motion:no-preference){.lv-target.fly .lv-stuck:not(.in){opacity:0}.lv-target.fly .t{animation:lvlate .5s step-end}}
+.lv-target.fly .lv-stuck:not(.in){opacity:0}.lv-target.fly .t{animation:lvlate .5s step-end}
 @keyframes lvrise{0%{opacity:0;transform:translateY(10px)}30%{opacity:1}100%{opacity:0;transform:translateY(-40px)}}
 .lv-luksum{text-align:center;position:relative;overflow:hidden}.lv-luksum>:not(.lv-confw):not(.lv-plus){position:relative;z-index:1}.lv-luksum .lv-medal{margin:6px auto 8px}
 .lv-confw{position:absolute;inset:0;pointer-events:none}.lv-conf{position:absolute;top:-20px;width:8px;height:12px;border-radius:2px;animation:lvfall 2.6s linear infinite}
@@ -393,7 +393,7 @@ html[data-theme=dark] .lv-tsay.miss .lv-msg.ai{background:#2a2719;border-color:#
 .lv-luksum .lv-msg.ai{max-width:none;margin-top:10px;text-align:left;white-space:normal}
 .lv-meterh{margin:12px 0 6px;font-size:12px;font-weight:600;color:var(--muted);text-align:left}.lv-meter{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.lv-meter i{display:block;height:100%;background:linear-gradient(90deg,#c9a24a,#e3c77e)}
 html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a302e calc(100% - 24px),#24382a calc(100% - 24px),#1f3324)}html[data-theme=dark] .lv-target.miss .t{background:#3a2a24}html[data-theme=dark] .lv-plus{text-shadow:0 2px 0 #000}
-@media (prefers-reduced-motion:reduce){.lv-target,.lv-plus,.lv-luksum .lv-endpose,.lv-mimo{animation:none}.lv-confw,.lv-arrow,.lv-spark,.lv-flash{display:none}}`;
+`;
     // Эксперт: верхняя панель (hud), как в закрытой v2; остаётся сверху при прокрутке. Кнопки «назад» в шапке экрана у эксперта
     // не видны: «‹ Назад» в панели ведёт туда же (те же data-act)
     st.textContent+=`.lv-hud{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;margin:0 -16px;padding:8px 12px;background:var(--white);border-bottom:1px solid var(--line);font-weight:700;font-size:13px;color:var(--ink)}
@@ -416,7 +416,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 .lv-ccard{position:sticky;bottom:10px;z-index:4;max-width:420px;margin:6px auto 10px;padding:12px;border-radius:20px;background:var(--white);box-shadow:0 6px 18px #0002}
 .lv-ccard .k{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}.lv-ccard .tt{font-family:var(--brand-h,inherit);font-weight:700;font-size:15px;margin:2px 0 8px}.lv-ccard .btn{width:100%}
 .lv-mcard .lv-prevl{display:block;margin:6px auto 0}.lv-tpadd{flex:0 0 auto;align-self:stretch;min-width:48px;min-height:44px;padding:0 12px;font-size:22px;line-height:1}.lv-podhero{display:block;width:64px;height:96px;object-fit:contain;margin:0 auto -6px}
-@media (prefers-reduced-motion:reduce){.lv-isl.now .disc,.lv-ctut.go{animation:none;transition:none}}
+
 .lv-hello{max-width:420px;margin:0 auto 16px}.lv-hello .lv-cover{margin:12px 12px 0}.lv-hello .lv-cover .row{margin-top:2px}
 .lv-hellotut{display:block;width:170px;height:255px;object-fit:contain;margin:-6px auto -14px;animation:lvbob 3s ease-in-out infinite}@keyframes lvbob{50%{transform:translateY(-8px)}}
 .lv-hellobub{position:relative;margin:0 12px;background:var(--white);border:1px solid #E6E0D2;border-radius:18px;padding:12px 14px;font-size:14.5px;line-height:1.45;color:#14213D;box-shadow:0 4px 14px #14213D10}
@@ -431,7 +431,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 .lv-ahead summary .n{background:#B3261E}.lv-ahead .tt{flex:1;min-width:0;font-weight:600;color:#1B2540}.lv-ahead .tt small{font-weight:500;color:var(--muted)}
 .lv-ahead .nw{white-space:nowrap}.lv-ahead .m{flex:0 0 auto;font-size:12px;font-weight:700;color:#9a7a30}.lv-ahead .chev{flex:0 0 auto;color:#C9A24A;font-size:16px;transition:transform .2s}.lv-ahead[open] .chev{transform:rotate(180deg)}
 .lv-hellogo{display:block;width:calc(100% - 24px);margin:14px 12px 0}
-@media (prefers-reduced-motion:reduce){.lv-hellotut{animation:none}}`;
+`;
     document.head.appendChild(st);
     root=document.createElement('div');root.className='lv';document.body.insertBefore(root,document.body.firstChild);
     root.addEventListener('click',onClick);root.addEventListener('input',onInput);
@@ -602,7 +602,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     // п. 7б: остров, где сейчас Тьютор, с подписью — над нижней карточкой; путь снизу вверх, поэтому обычно карта сразу прокручена вниз, к началу пути
     {const il=root.querySelectorAll('.lv-isl')[ti],cc=root.querySelector('.lv-ccard');if(il&&cc){const d=il.getBoundingClientRect().bottom+12-cc.getBoundingClientRect().top;if(d>0)window.scrollTo(0,d)}}
     // новая медаль: прыжок (на месте или с переходом к следующему острову); «уменьшить движение» — сразу на месте, шагом
-    if(won){const im=root.querySelector('.lv-ctut');if(im&&!matchMedia('(prefers-reduced-motion: reduce)').matches){requestAnimationFrame(()=>requestAnimationFrame(()=>{im.classList.add('go');im.classList[to.f?'add':'remove']('flip');im.style.left=to.left;im.style.top=to.top}));setTimeout(()=>{im.src=TI('walk');im.classList.remove('go')},800)}
+    if(won){const im=root.querySelector('.lv-ctut');if(im){requestAnimationFrame(()=>requestAnimationFrame(()=>{im.classList.add('go');im.classList[to.f?'add':'remove']('flip');im.style.left=to.left;im.style.top=to.top}));setTimeout(()=>{im.src=TI('walk');im.classList.remove('go')},800)}
       else if(im){im.classList[to.f?'add':'remove']('flip');im.style.left=to.left;im.style.top=to.top;im.src=TI('walk')}}
   }
   // «‹ Предыдущий урок» на карте урока (в нижней карточке под «Начать уровень») — со 2-го опубликованного урока по порядку
@@ -740,7 +740,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const sc=root.querySelector('.lv-scene'),mc=root.querySelector('.lv-mcard'),bar=root.querySelector('.lv-hud');
     const mt=sc.getBoundingClientRect().top+window.scrollY+D,mp=mc.offsetHeight+16;
     // Только что пройден этап: Тьютор прыгает с прошлой остановки на текущую и шагает; без движения по настройке — просто стоит
-    const h=sc.querySelector('.lv-hero'),jump=!!h&&from>=0&&from!==sci&&!matchMedia('(prefers-reduced-motion: reduce)').matches,[px,py]=jump?pos(from):[hx,hy];
+    const h=sc.querySelector('.lv-hero'),jump=!!h&&from>=0&&from!==sci,[px,py]=jump?pos(from):[hx,hy];
     // Длинная сцена: страница сразу показывает Тьютора (и остановку, с которой он прыгает) между верхней панелью и карточкой;
     // если его остановка и так видна над карточкой (короткий урок, как Знакомство) — остаёмся наверху, с шапкой урока
     if(toTop){window.scrollTo(0,0);
@@ -759,9 +759,11 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Стрела от лука Тьютора, как в макете тира 06.12 (решение Светланы). Итог выстрела уже от сервера (экран нарисован с ним),
   // стрела только показывает выстрел. Попадание: стрела остаётся в мишени (lv-stuck), мишень вздрагивает, вспышка и искры, звук hit.
   // Промах: стрела проходит мимо кольца и тает за краем сцены, надпись «мимо», звук miss. Без движения по настройке системы — только звук
+  // Светлана 08.12: анимация игры (стрела, промах, искры, конфетти, прыжки Тьютора) — всегда, и при «Уменьшении движения»
+  // на телефоне: в Telegram на её iPhone тир стоял без стрелы и конфетти. Это ответ игры на действие человека, не украшение
   function lukShoot(){const sc=root.querySelector('.lv-targets'),t=sc&&sc.querySelector('.lv-target.fly'),a=sc&&sc.querySelector('.lv-arrow'),b=sc&&sc.querySelector('.lv-archer');
     if(!t)return;const miss=t.classList.contains('miss'),ring=t.querySelector('.ring'),st=ring&&ring.querySelector('.lv-stuck');
-    if(!a||!b||!ring||!a.animate||matchMedia('(prefers-reduced-motion: reduce)').matches){if(st)st.classList.add('in');SND(miss?'miss':'hit');return}
+    if(!a||!b||!ring||!a.animate){if(st)st.classList.add('in');SND(miss?'miss':'hit');return}
     const r=sc.getBoundingClientRect(),q=b.getBoundingClientRect(),g=ring.getBoundingClientRect(),x0=q.left-r.left+q.width*.82,y0=q.top-r.top+q.height*.42,
       x=g.left-r.left+g.width/2,y=g.top-r.top+g.height/2,gw=g.width,at=(px,py,an)=>`translate(${px}px,${py}px) rotate(${an}rad)`;
     if(!miss){const an=Math.atan2(y-y0,x-x0),L=59;
