@@ -55,14 +55,14 @@ function client(extra: Any = {}, o: Any = {}): Any {
   return ctx;
 }
 
-test('тексты — как в Спринте: «Пройти … заново?», что удалится; «←» с подписью «Назад» для экранного диктора', () => {
+test('тексты — одобрены Светланой 07.12: «Пройти … заново?», прошлые результаты остаются в «Моей тетради»; «←» с подписью «Назад» для экранного диктора', () => {
   const c = client();
   const html = c.api2.withBack('<div class="actions"><button data-act="next">Дальше →</button></div>');
   assert.match(html, /^<div class="actions"><button type="button" class="btn secondary lv-back1" data-act="sback" aria-label="Назад">←<\/button><button data-act="next">/);
   assert.equal(txt('lRestart'), "'↺ Пройти урок заново'");
-  assert.equal(txt('lRestartQ'), "'Пройти урок заново? Ответы этого урока удалятся.'");
+  assert.equal(txt('lRestartQ'), "'Пройти урок заново? Результаты вашего прошлого прохода зафиксированы в «Моей тетради», с ними можно будет сравнить новые.'");
   assert.equal(txt('cRestart'), "'↺ Пройти курс заново'");
-  assert.equal(txt('cRestartQ'), "'Пройти курс заново? Ответы и медали всех уроков удалятся.'");
+  assert.equal(txt('cRestartQ'), "'Пройти курс заново? Результаты всех уроков зафиксированы в «Моей тетради», с ними можно будет сравнить новые.'");
 });
 
 test('«←»: нет ряда действий (правка личного ответа) — отдельным рядом, остальное как было', () => {
@@ -133,13 +133,13 @@ test('подтверждение, как pageConfirm в Спринте: в Teleg
     const d = doc();
     const c = client({}, { tg: { initData: 'x', showConfirm: () => assert.fail('родное окно Telegram не используем') } });
     c.document = d.document;
-    const ans = c.api2.askConfirm('Пройти урок заново? Ответы этого урока удалятся.');
+    const ans = c.api2.askConfirm('Пройти урок заново? Результаты вашего прошлого прохода зафиксированы в «Моей тетради», с ними можно будет сравнить новые.');
     assert.equal(d.body.length, 1);
     const w = d.body[0];
     assert.equal(w.className, 'lv-pc');
     assert.match(w.html, /role="dialog" aria-modal="true"/);
     assert.match(w.html, /data-pc="0">Отмена<\/button><button type="button" class="btn primary" data-pc="1">Да</);
-    assert.equal(w.text, 'Пройти урок заново? Ответы этого урока удалятся.'); // текстом, не разметкой
+    assert.equal(w.text, 'Пройти урок заново? Результаты вашего прошлого прохода зафиксированы в «Моей тетради», с ними можно будет сравнить новые.'); // текстом, не разметкой
     assert.equal(w.focused, '[data-pc="1"]');
     // второе нажатие, пока окно открыто, — второго окна нет
     assert.equal(await c.api2.askConfirm('ещё раз'), false);
@@ -158,7 +158,7 @@ test('урок заново: «Отмена» — ничего; «Да» — с�
   const btn = { disabled: false };
   let c = client({}, { yes: false });
   await c.api2.restart('lrestart', btn);
-  assert.deepEqual(c.calls, [['confirm', 'Пройти урок заново? Ответы этого урока удалятся.']]);
+  assert.deepEqual(c.calls, [['confirm', 'Пройти урок заново? Результаты вашего прошлого прохода зафиксированы в «Моей тетради», с ними можно будет сравнить новые.']]);
 
   c = client();
   await c.api2.restart('lrestart', btn);
@@ -167,7 +167,7 @@ test('урок заново: «Отмена» — ничего; «Да» — с�
 
   c = client({ lesson: null });
   await c.api2.restart('crestart', btn);
-  assert.deepEqual(c.calls, [['confirm', 'Пройти курс заново? Ответы и медали всех уроков удалятся.'], ['api', '/api/restart', { subject: 'mk' }], ['reloadList']]);
+  assert.deepEqual(c.calls, [['confirm', 'Пройти курс заново? Результаты всех уроков зафиксированы в «Моей тетради», с ними можно будет сравнить новые.'], ['api', '/api/restart', { subject: 'mk' }], ['reloadList']]);
 });
 
 test('урок заново: ошибка сервера — сообщение, урок не перерисован', async () => {
