@@ -88,8 +88,8 @@ test('картинки поз: каждая, на которую ссылает�
   for (const m of js.matchAll(/TI\('([a-z0-9-]+)'\)/g)) used.add(m[1]);
   for (const m of js.matchAll(/'(happy|hint|jump|walk|bow|listen|clarify|encourage|calm)'/g)) used.add(m[1]);
   const files = readdirSync(resolve(APP, 'img', 'tutor')).map((f) => f.replace(/\.webp$/, ''));
-  const ahead = ['welcome']; // новое лицо 06.12: приветствие закрытой v2 лежит заранее, для главной курса
-  assert.deepEqual([...used, ...ahead].sort(), files.sort());
+  assert.ok(used.has('welcome')); // приветствие эксперта (вариант A, 07.12) — Тьютор машет
+  assert.deepEqual([...used].sort(), files.sort());
   for (const n of used) {
     const f = resolve(APP, 'img', 'tutor', `${n}.webp`);
     assert.ok(existsSync(f) && statSync(f).size < 40_000, n);
