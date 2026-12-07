@@ -112,7 +112,7 @@ const T = {
   awLuk: 'Точно в цель', awLukTip: 'Все выстрелы', awStreak: 'Серия 3 дня', awStreakTip: '3 дня подряд',
   podPts: (n: number, m: number) => `${n} из ${m}`, podChosen: (t: string) => `Ваша тема: «${t}»`, selfDone: 'Да на все вопросы', nbTopic: 'Тема',
   nbLegend: () => 'легенда', nbLegend1: () => 'легенда',
-  nbPass: (n: number) => `Проход ${n}`, nbPassNow: (n: number) => `Проход ${n}, текущий`,
+  nbPass: (n: number) => `Проход ${n}`, nbPassNow: (n: number) => `Проход ${n} (текущий)`,
 };
 function sandbox(S: Any): Any {
   const ctx: Any = { S: { soon: [], subject: 'mk', stats: null, ...S }, T, esc: (x: unknown) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
