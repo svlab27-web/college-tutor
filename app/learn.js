@@ -1381,7 +1381,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // ── Эксперт: «Награды» — медали уроков, достижения и тетрадь курса, как SCREENS.awards в закрытой v2 (п. 1 генпрогона 06.12) ──
   // Медали — по урокам курса (без медали и «скоро» — под замком). Достижения: «Точно в цель» (серия «Лука» сбита с первого
   // выстрела), «Серия 3 дня», достижения уроков из файла (achievement: за урок, с all — за курс); «Ответа голосом» нет
-  // (решение Светланы 07.12). Тетрадь — только пройденные уроки, ответы с короткими подписями. Уроки и тетрадь — свежие (GET /api/notebook).
+  // (решение Светланы 07.12). Тетрадь — уроки с ответами, и пройденные, и те, что ещё идут (решение Светланы 07.12),
+  // ответы с короткими подписями. Уроки и тетрадь — свежие (GET /api/notebook).
   async function awards(){
     if(S.lesson)S.subject=S.lesson.subject;
     const v0=S.view,L0=S.lesson;
@@ -1401,9 +1402,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const ach=[...(A.luk!==null?[['🎯',T.awLuk,A.luk,T.awLukTip]]:[]),['🔥',T.awStreak,days>=3,T.awStreakTip],
       ...all.filter(l=>!l.soon&&l.achievement).map(l=>{const a=l.achievement;return [a.icon,a.title,a.all?allDone:isDone(l),a.tip]})];
     const nbOfL=l=>A.lessons.find(x=>x.id===l.id);
-    const nb=all.filter(l=>!l.soon&&isDone(l)&&nbOfL(l)).map(l=>{const it=nbWith(nbOfL(l),nbItems);
+    const nb=all.filter(l=>!l.soon&&nbOfL(l)).map(l=>{const it=nbWith(nbOfL(l),nbItems);
       return it.length?`<div class="lv-awnote"><b>${esc(l.title)}</b>${it.map(x=>`<div class="lv-nbi"><b>${esc(x.t)}</b>${x.h}</div>`).join('')}</div>`:''}).filter(Boolean);
-    const nx=all.find(l=>!l.soon&&!isDone(l)&&nbOfL(l)); // пока пройденных с ответами нет — как в закрытой: «Результат появится после урока»
+    const nx=all.find(l=>!l.soon&&!isDone(l)&&nbOfL(l)); // пока ответов нет ни в одном уроке — как в закрытой: «Результат появится после урока»
     const wait=nx?`<div class="lv-awnote off"><b>${esc(nx.title)}</b>${T.awNbWait}</div>`:'';
     return `<section class="lv-aw"><h2 class="lv-awh">${T.awMedals(all.filter(isDone).length,all.length)}</h2><div class="lv-grid3">${md.join('')}</div>`
       +`<h2 class="lv-awh">${T.awAch(ach.filter(x=>x[2]).length,ach.length)}</h2><div class="lv-grid3">${ach.map(x=>cell(...x)).join('')}</div><div class="lv-awnote lv-awtip" role="status" hidden></div>`
