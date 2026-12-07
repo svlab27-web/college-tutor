@@ -148,9 +148,10 @@ test('приложение участника: этап не закончен �
   assert.match(learn, /return sh\|\|\(vn\?T\.mapVideo\(vn\):st\.g\|\|\(lv\.luk\?T\.lukName\(lv\.idx\.length\):x\.title\)\)/);
   assert.match(learn, /<span class="nm"(?: aria-hidden="true")?>\$\{nwOf\(names\[i\]\)\}\$\{sub\}<\/span>/);
   // нижняя карточка: «Уровень N из M · осталось K», полное название этапа (+ выстрелы у части видео), «Начать уровень»
-  assert.match(learn, /const title=all\?T\.mapMedal:`\$\{cs\.g\?esc\(cs\.g\):clv\.luk\?T\.lukName\(clv\.idx\.length\):esc\(cx\.title\)\}\$\{cx\.video&&shots\?` \+ \$\{T\.mapShots\(shots\)\}`:''\}`;/);
-  assert.match(learn, /`\$\{T\.levelOf\(sci\+1,sn\)\} · \$\{dur\?T\.mapDur\(mmss\(dur\)\):T\.mapLeft\(sn-sci\)\}`/); // есть длительность видео уровня — «видео 1:20»
-  assert.match(learn, /<button type="button" class="lv-start" data-lvl="\$\{ci\}">\$\{T\.go\}<\/button>/);
+  assert.match(learn, /const title=all\?T\.mapMedal:\(cs\.g\?esc\(cs\.g\):clv\.luk\?T\.lukName\(clv\.idx\.length\):esc\(cx\.title\)\);/); // Светлана 07.12: без «+ N выстрела»
+  assert.match(learn, /const later=!all&&cx\.video&&shots\?`<p class="sub">\$\{T\.mapAsk\(shots\)\}<\/p>`:'';/);
+  assert.match(learn, /\$\{T\.levelOf\(sci\+1,sn\)\}\$\{dur\?` · \$\{T\.mapDur\(mmss\(dur\)\)\}`:''\}/); // «Шаг N из M · видео М:СС», без видео — только номер шага (Светлана 07.12)
+  assert.match(learn, /<button type="button" class="lv-start" data-lvl="\$\{ci\}">\$\{cx\.video\?T\.mapWatch:T\.go\}<\/button>/);
   // всё пройдено: «Медаль получена» (медаль урока дают за пройденный урок), кнопка — на финал
   assert.match(learn, /mapMedal:'Медаль получена',mapGet:'Открыть медаль',/);
   assert.match(learn, /<button type="button" class="lv-start" data-act="end">\$\{T\.mapGet\}<\/button>/);
