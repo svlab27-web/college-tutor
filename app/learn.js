@@ -397,15 +397,15 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 .lv-hud~.lv-head>.btn.plain[data-act]{display:none}
 @media(max-width:360px){.lv-hud{gap:6px;padding:8px 10px}.lv-pill{padding:5px 8px}}`;
     // Эксперт: карта курса (острова), как в закрытой v2; трава островов — песок фирменного вида (зелёного у эксперта нет, A2).
-    // Цвета — как на карте урока (07.12): кремовый фон, тропа золотым пунктиром, пройденное — тёмно-синим, текущий урок — красное кольцо
+    // Цвета Бахытжан (Светлана 07.12): уроки — маленькие тёмно-синие круги, текущий — ярко-красный с кольцом, между ними золотой пунктир
     st.textContent+=`.lv-course{position:relative;max-width:420px;margin:12px auto 0;border-radius:16px;background:#FBF8F1;border:1px solid #E6E0D2}.lv-course svg{position:absolute;left:0;top:0;width:100%;height:100%}
 .lv-isl{position:absolute;width:110px;padding:0;border:0;background:none;text-align:center;font-family:inherit;font-size:12px;font-weight:600;line-height:1.25;color:var(--ink);cursor:pointer;overflow-wrap:anywhere;z-index:1}
-.lv-isl .disc{display:grid;place-items:center;width:72px;height:48px;margin:0 auto 4px;border-radius:50%;font-size:20px;background:radial-gradient(60% 60% at 50% 35%,#f1e5c2,#d2b67e);box-shadow:0 8px 0 #b39463,0 12px 14px #0002}
-.lv-isl.soon{color:var(--muted)}.lv-isl.soon .disc{background:radial-gradient(60% 60% at 50% 35%,#e5e0d4,#c9c2b2);box-shadow:0 8px 0 #b7ae9b}
-.lv-isl.now .disc{outline:3px solid #B3261E;outline-offset:3px;animation:lvcpulse 1.6s infinite}@keyframes lvcpulse{50%{outline-offset:7px}}
+.lv-isl .disc{display:grid;place-items:center;width:46px;height:46px;margin:0 auto 5px;border-radius:50%;font-size:19px;background:#14213D;box-shadow:0 3px 0 #0A1228,0 6px 10px #14213D33}
+.lv-isl.soon{color:var(--muted)}.lv-isl.soon .disc{background:#C9C4B8;box-shadow:0 3px 0 #ADA798}
+.lv-isl.now .disc{background:#B3261E;box-shadow:0 3px 0 #7E1A15,0 6px 10px #B3261E40;outline:3px solid #B3261E;outline-offset:3px;animation:lvcpulse 1.6s infinite}@keyframes lvcpulse{50%{outline-offset:7px}}
 .lv-isl small{display:block;font-size:11px;font-weight:600}.lv-isn{color:#b3261e}.lv-isd{color:#14213d}.lv-iss{color:#1e2f55}
 .lv-isl:focus-visible{outline:2px solid #c9a24a;outline-offset:4px;border-radius:12px}
-@media (max-width:351px){.lv-course{margin-left:-16px;margin-right:-16px;border-radius:0;border-width:1px 0}}.lv-ctut{position:absolute;width:64px;height:96px;object-fit:contain;pointer-events:none;z-index:2}.lv-ctut.flip{scale:-1 1}.lv-ctut.go{transition:left .7s ease-in-out,top .7s ease-in-out;animation:lvchop .7s ease-in-out}@keyframes lvchop{50%{transform:translateY(-26px)}}
+@media (max-width:351px){.lv-course{margin-left:-16px;margin-right:-16px;border-radius:0;border-width:1px 0}}.lv-ctut{position:absolute;width:96px;height:144px;object-fit:contain;pointer-events:none;z-index:2}.lv-ctut.flip{scale:-1 1}.lv-ctut.go{transition:left .7s ease-in-out,top .7s ease-in-out;animation:lvchop .7s ease-in-out}@keyframes lvchop{50%{transform:translateY(-26px)}}
 .lv-ccard{position:sticky;bottom:10px;z-index:4;max-width:420px;margin:6px auto 10px;padding:12px;border-radius:20px;background:var(--white);box-shadow:0 6px 18px #0002}
 .lv-ccard .k{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}.lv-ccard .tt{font-family:var(--brand-h,inherit);font-weight:700;font-size:15px;margin:2px 0 8px}.lv-ccard .btn{width:100%}
 .lv-mcard .lv-prevl{display:block;margin:6px auto 0}.lv-tpadd{flex:0 0 auto;align-self:stretch;min-width:48px;min-height:44px;padding:0 12px;font-size:22px;line-height:1}.lv-podhero{display:block;width:64px;height:96px;object-fit:contain;margin:0 auto -6px}
@@ -525,19 +525,19 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Острова: колонки (x) — из закрытой v2 (поле 320 px), дальше шестого — тем же зигзагом. Путь идёт ВВЕРХ к вершине (решение Светланы
   // 07.12): первый урок внизу, последний наверху; шаг CSTEP — между островами соседних колонок у Тьютора своя полоса. x — в %, чтобы на 320 px не налезали
   const ISL=[22,176,30,182,34,176],CSTEP=120;
-  const islXY=(i,n)=>[i<ISL.length?ISL[i]:i%2?176:30,14+(n-1-i)*CSTEP];
+  const islXY=(i,n)=>[i<ISL.length?ISL[i]:i%2?176:30,74+(n-1-i)*CSTEP]; // сверху 74 px — место под крупного Тьютора у последнего урока
   const pct=x=>`${(x/320*100).toFixed(3)}%`;
-  // Тьютор (64×96, фигура — x 14…51, ступни — y 88) поднимается к следующему уроку: стоит у текущего острова со стороны следующего,
-  // в промежутке между колонками, ступни на 70 px ниже верха острова (ниже центра диска); у левого острова смотрит вправо, у правого — отражён.
+  // Тьютор (96×144, крупнее по просьбе Светланы 07.12; фигура — x 21…77, ступни — y 132) поднимается к следующему уроку: стоит у текущего
+  // острова со стороны следующего, в промежутке между колонками, ступни на 64 px ниже верха острова (ниже круга); у левого острова смотрит вправо, у правого — отражён.
   // Последний урок (вершина пути, дальше уроков нет) — смотрит на сам остров
-  function tutAt(i,n){const [x,y]=islXY(i,n),right=x>=150;return {left:right?`calc(${pct(x)} - 56px)`:`calc(${pct(x)} + 100px)`,top:`${y+70-88}px`,f:i>=n-1?!right:right}}
+  function tutAt(i,n){const [x,y]=islXY(i,n),right=x>=150;return {left:right?`calc(${pct(x)} - 76px)`:`calc(${pct(x)} + 80px)`,top:`${y+64-132}px`,f:i>=n-1?!right:right}}
   // тропа через центры дисков (Catmull-Rom, как на карте урока): до текущего урока — сплошная тёмно-синяя, дальше — золотой пунктир
   const cpath=P=>P.slice(1).map((q,k)=>{const a=P[Math.max(0,k-1)],p=P[k],c=P[Math.min(P.length-1,k+2)],f=v=>+v.toFixed(1);
     return `C ${f(p[0]+(q[0]-a[0])/6)} ${f(p[1]+(q[1]-a[1])/6)}, ${f(q[0]-(c[0]-p[0])/6)} ${f(q[1]-(c[1]-p[1])/6)}, ${q[0]} ${q[1]}`});
   function courseMap(ls,tabs){
     S.view='list';
     const {all,now,st}=islandsOf(ls),n=all.length,done=all.filter(l=>st(l)==='done').length,key=l=>l.id||l.slug;
-    const pts=all.map((_,i)=>{const [x,y]=islXY(i,n);return [x+55,y+24]}),h=islXY(0,n)[1]+128,seg=cpath(pts); // п. 7б: место под подписью нижнего острова
+    const pts=all.map((_,i)=>{const [x,y]=islXY(i,n);return [x+55,y+23]}),h=islXY(0,n)[1]+128,seg=cpath(pts); // п. 7б: место под подписью нижнего острова
     const isl=all.map((l,i)=>{const c=st(l),[x,y]=islXY(i,n),soon=c==='soon',ic=typeof l.icon==='string'&&l.icon?l.icon:lMedal(l).icon;
       const act=l.id?`data-open="${esc(l.id)}"`:'data-act="crssoon"'; // id у неопубликованного урока есть только в списке автора курса
       const sub=c==='now'?`<small class="lv-isn">${T.crsNow}</small>`:c==='done'?`<small class="lv-isd">${T.crsDone}</small>`:soon?`<small class="lv-iss">${T.crsSoon}</small>`:'';
