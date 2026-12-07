@@ -48,9 +48,10 @@ const STATUSES = ['draft', 'review', 'approved'];
 const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code', 'video', 'open', ...PERSONAL_TYPES];
 const FREE_TYPES = ['number', 'formula', 'text', 'code'];
 const SLUG = /^[0-9]{2}-[a-z0-9-]+$/;
+export const LEVELS_NOTE_MAX = 120; // строка под «≈ N мин» в шапке урока эксперта: «2 уровня: <levels_note>»
 export const SUMMARY_MAX = 600; // краткое содержание урока (summary) для Тьютора: 6 уроков × 600 ≈ предел courseText в api/_lib/tutor.ts
 export const TRANSCRIPT_MAX = 20000; // текст видео уходит тьютору (api/_lib/tutor.ts, videoText — тот же предел); МК на 16 минут — больше 8000
-const VIDEO_KEYS = ['url', 'minutes', 'transcript', 'part'];
+const VIDEO_KEYS = ['url', 'minutes', 'transcript', 'part', 'duration'];
 // У шага «видео» ответа нет: студент отмечает «посмотрел». Всё, что относится к проверке ответа, — ошибка.
 const NOT_FOR_VIDEO = ['options', 'expected', 'variants', 'number_part', 'common_mistakes', 'free_input', 'lab', 'tests', 'checks', 'starter_code', 'solution'];
 
@@ -232,6 +233,10 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
   for (const k of ['approved_by', 'material', 'variable']) if (k in c && typeof c[k] !== 'string') errors.push(`${k}: строка`);
   // краткое содержание урока для Тьютора (п. 4 плана 07.12): уходит в каждый запрос к ИИ, поэтому коротко
   if ('summary' in c && !(isStr(c.summary) && Array.from(c.summary as string).length <= SUMMARY_MAX)) errors.push(`summary: непустая строка до ${SUMMARY_MAX} знаков`);
+  // из чего уровни урока (макет 07.12): участник видит в шапке «N уровня: …», N считает приложение
+  if ('levels_note' in c && !(isStr(c.levels_note) && !/[\r\n]/.test(c.levels_note) && Array.from(c.levels_note).length <= LEVELS_NOTE_MAX)) {
+    errors.push(`levels_note: непустая строка в одну строку, до ${LEVELS_NOTE_MAX} знаков`);
+  }
 
   if ('terms' in c) {
     if (!Array.isArray(c.terms)) errors.push('terms: массив');
@@ -465,6 +470,10 @@ function checkVideo(s: Obj, at: string, errors: string[], inherits = false) {
   // часть без ссылки после части с роликом играет его (partSources); первой части урока ролик нужен свой
   if (!('url' in v) && !inherits && !isExpert()) errors.push(`${at}.video.url: нужна ссылка на видео (загрузка в кабинете есть только в режиме «эксперт»)`);
   if ('url' in v && !videoUrl(v.url)) errors.push(`${at}.video.url: ссылка https://… без пробелов, не длиннее ${VIDEO_URL_MAX} знаков`);
+  // длительность ролика в секундах — для «Видео 1:20» в карточке уровня, когда части (part) нет
+  if ('duration' in v && !(typeof v.duration === 'number' && Number.isFinite(v.duration) && v.duration > 0 && v.duration <= PART_MAX_SEC)) {
+    errors.push(`${at}.video.duration: длительность в секундах, больше 0 и не больше ${PART_MAX_SEC}`);
+  }
   if ('minutes' in v && !(Number.isInteger(v.minutes) && (v.minutes as number) >= 1 && (v.minutes as number) <= 600)) {
     errors.push(`${at}.video.minutes: целое число минут, 1…600`);
   }

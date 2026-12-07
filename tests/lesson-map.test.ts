@@ -32,10 +32,10 @@ const esc = (x: unknown) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) =
 const T: Any = {
   levelOf: (a: number, b: number) => `Уровень ${a} из ${b}`, starsAria: (n: number) => `Звёзд: ${n}`, here: 'вы здесь', locked: (n: number) => `Сначала пройдите уровень ${n}`,
   psStaleMap: 'обновить', mapVideo: (n: number) => `Видео ${n}`, mapShots: (n: number) => `${n} выстр.`, mapMedal: 'Медаль получена', mapGet: 'Открыть медаль',
-  mapAll: 'Все уровни пройдены', mapLeft: (n: number) => `осталось ${n}`, go: 'Начать уровень', lukName: (n: number) => `Тир: ${n}`,
+  mapAll: 'Все уровни пройдены', mapLeft: (n: number) => `осталось ${n}`, mapDur: (t: string) => `видео ${t}`, go: 'Начать уровень', lukName: (n: number) => `Тир: ${n}`,
 };
 
-const v = (id: string, stage?: string, extra: Any = {}): Any => ({ id, title: `Часть ${id}`, prompt: 'p', answer_type: 'video', hints: [], video: { part: [0, 10] }, ...(stage ? { stage } : {}), ...extra });
+const v = (id: string, stage?: string, extra: Any = {}): Any => ({ id, title: `Часть ${id}`, prompt: 'p', answer_type: 'video', hints: [], video: {} /* без длительности: в карточке «осталось N» */, ...(stage ? { stage } : {}), ...extra });
 const l = (id: string, stage?: string): Any => ({ id, title: 'Вопрос', prompt: 'p', answer_type: 'choice', game: 'luk', options: ['а', 'б'], hints: [], ...(stage ? { stage } : {}) });
 const o = (id: string, extra: Any = {}): Any => ({ id, title: `Задание ${id}`, prompt: 'p', answer_type: 'open', hints: [], ...extra });
 // Уровни: v1 | l1 | v2 | l2 | v3 | l3 | t1 → этапы карты: [v1 l1] [v2 l2] [v3 l3] [t1]
@@ -47,7 +47,7 @@ const steps = [
 ];
 
 type Run = { html: string; ctx: Any; timers: Map<number, { f: () => void; ms: number; kind: string }>; cleared: number[]; images: string[] };
-function client(o2: { solved?: string[]; justDone?: number | null; reduce?: boolean; tg?: Any; prev?: boolean; minutes?: number; files?: Any[]; list?: Any[] } = {}): Run {
+function client(o2: { solved?: string[]; justDone?: number | null; reduce?: boolean; tg?: Any; prev?: boolean; minutes?: number; files?: Any[]; list?: Any[]; note?: unknown; steps?: Any[] } = {}): Run {
   const solved = o2.solved || [];
   const timers = new Map<number, { f: () => void; ms: number; kind: string }>(), cleared: number[] = [], images: string[] = [];
   let id = 0;
@@ -55,11 +55,11 @@ function client(o2: { solved?: string[]; justDone?: number | null; reduce?: bool
   const scene: Any = { getBoundingClientRect: () => ({ top: 0 }), offsetHeight: 600, style: { setProperty() {} }, querySelector: () => hero };
   const ctx: Any = {
     S: {
-      game: true, lesson: { id: 'L2', subject: 'mk', title: 'Урок-практикум', skill: 'Навык <b>', minutes: o2.minutes ?? 10, steps, ...(o2.files ? { files: o2.files } : {}) },
+      game: true, lesson: { id: 'L2', subject: 'mk', title: 'Урок-практикум', skill: 'Навык <b>', minutes: o2.minutes ?? 10, steps: o2.steps ?? steps, ...(o2.note !== undefined ? { levels_note: o2.note } : {}), ...(o2.files ? { files: o2.files } : {}) },
       list: o2.list ?? [{ id: 'L1', subject: 'mk' }, { id: 'L2', subject: 'mk' }, { id: 'X', subject: 'other' }, { id: 'L3', subject: 'mk' }], idx: 0, lukSum: false, result: {}, solved: new Set(solved), neutral: new Set(), miss: {}, hints: {},
       progress: null, canSave: false, first: Object.fromEntries(solved.map((x) => [x, true])), lukAnim: null, justDone: o2.justDone ?? null, helpOpen: null, sel: {}, mapT: [],
     },
-    T: { ...T, lessonOf: (a: number, b: number) => `Урок ${a} из ${b}`, aboutMin: (n: number) => `≈ ${n} мин`, mapMatsLater: 'Материалы можно открыть позже' }, esc, tg: o2.tg || { initData: 'подпись', BackButton: {}, isVersionAtLeast: () => true },
+    T: { ...T, lessonOf: (a: number, b: number) => `Урок ${a} из ${b}`, aboutMin: (n: number) => `≈ ${n} мин`, mapMatsLater: 'Материалы можно открыть позже', levelsNote: (n: number, t: string) => `${n} ${n === 1 ? 'уровень' : n < 5 ? 'уровня' : 'уровней'}: ${t}` }, esc, tg: o2.tg || { initData: 'подпись', BackButton: {}, isVersionAtLeast: () => true },
     root: { innerHTML: '', querySelector: (q: string) => (q === '.lv-hud' ? null : q === '.lv-mcard' ? { offsetHeight: 120 } : scene) },
     header: () => '', back: () => {},
     // «‹ Предыдущий урок» (карта курса, решение Светланы 06.12): есть прошлый опубликованный урок — кнопка, нет — пусто
@@ -70,7 +70,7 @@ function client(o2: { solved?: string[]; justDone?: number | null; reduce?: bool
     setInterval: (f: () => void, ms: number) => { timers.set(++id, { f, ms, kind: 'interval' }); return id; },
     clearTimeout: (t: number) => { cleared.push(t); timers.delete(t); }, clearInterval: (t: number) => { cleared.push(t); timers.delete(t); },
   };
-  const consts = ['TI', 'passed', 'lvSteps', 'stageOf', 'stOfLv', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'curLv', 'MAPW', 'mx', 'IC_PLAY', 'IC_TIR', 'nwOf', 'stopMap'];
+  const consts = ['TI', 'passed', 'lvSteps', 'stageOf', 'stOfLv', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'curLv', 'MAPW', 'mx', 'IC_PLAY', 'IC_TIR', 'vidDur', 'mmss', 'nwOf', 'stopMap'];
   vm.runInNewContext(`${consts.map(constSrc).join('\n')}
     ${['starsFor', 'levels', 'stations', 'mapGeo', 'trail', 'mountain', 'coverHtml', 'showMap', 'addRestart'].map(fnSrc).join('\n')}
     this.map=()=>{showMap(true);return root.innerHTML};this.stopMap=stopMap;`, ctx);
@@ -223,6 +223,34 @@ test('шапка урока тёмно-синей карточкой: «Урок
   const h2 = client({ list: [], minutes: 0 }).html;
   assert.match(h2, /<div class="lv-cover"><h1>/);
   assert.doesNotMatch(c(h2), /kick|≈/);
+});
+
+test('шапка: «N уровня: <levels_note>» рядом с «≈ мин», N — число остановок; поля нет или пустое — строки нет; экранировано', () => {
+  const row = (h: string) => /<div class="row">.*?<\/div>/s.exec(h)?.[0] ?? '';
+  assert.equal(row(client({ note: 'короткое видео, затем <b>тир</b>' }).html), '<div class="row"><b>≈ 10 мин</b><span>4 уровня: короткое видео, затем &lt;b&gt;тир&lt;/b&gt;</span></div>');
+  assert.equal(row(client().html), '<div class="row"><b>≈ 10 мин</b></div>');
+  assert.equal(row(client({ note: '   ' }).html), '<div class="row"><b>≈ 10 мин</b></div>');
+  assert.equal(row(client({ note: 'видео', minutes: 0 }).html), '<div class="row"><span>4 уровня: видео</span></div>'); // без минут — только уровни
+  // склонение по-русски: 1 уровень, 2–4 уровня, 5+ и 11–14 уровней (в приложении — plural)
+  assert.match(learn, /levelsNote:\(n,t\)=>`\$\{n\} \$\{plural\(n,\['уровень','уровня','уровней'\]\)\}: \$\{t\}`/);
+  const plural = vm.runInNewContext(`${/const plural=[^\n]*/.exec(learn)![0]};plural`) as (n: number, f: string[]) => string;
+  const f = ['уровень', 'уровня', 'уровней'];
+  assert.deepEqual([1, 2, 4, 5, 8, 11, 12, 14, 21, 22, 25].map((n) => `${n} ${plural(n, f)}`),
+    ['1 уровень', '2 уровня', '4 уровня', '5 уровней', '8 уровней', '11 уровней', '12 уровней', '14 уровней', '21 уровень', '22 уровня', '25 уровней']);
+  assert.match(learn, /levelsNote:\(n,t\)=>`\$\{n\} деңгей: \$\{t\}`/); // kk — без склонения (вычитать)
+});
+
+test('карточка уровня: видео с длительностью — «видео М:СС» вместо «осталось N»; часть [61,82] → 0:21, duration 80 → 1:20, без данных — как раньше', () => {
+  const k = (h: string) => /<div class="lv-mcard"><div class="k">(.*?)<\/div>/.exec(h)?.[1];
+  const withVid = (video: Any) => steps.map((x) => (x.id === 'v1' ? { ...x, video } : x));
+  assert.equal(k(client({ steps: withVid({ part: [61, 82] }) }).html), 'Уровень 1 из 4 · видео 0:21');
+  assert.equal(k(client({ steps: withVid({ duration: 80 }) }).html), 'Уровень 1 из 4 · видео 1:20');
+  assert.equal(k(client({ steps: withVid({ part: [0, 80.9] }) }).html), 'Уровень 1 из 4 · видео 1:20'); // вниз до секунды
+  assert.equal(k(client({ steps: withVid({ part: [10, 30], duration: 80 }) }).html), 'Уровень 1 из 4 · видео 0:20'); // часть важнее длительности ролика
+  assert.equal(k(client({ steps: withVid({}) }).html), 'Уровень 1 из 4 · осталось 4');
+  assert.equal(k(client({ steps: withVid({ duration: 0 }) }).html), 'Уровень 1 из 4 · осталось 4');
+  // уровень без видео (задание) — «осталось N»
+  assert.equal(k(client({ solved: ['v1', 'l1', 'v2', 'l2', 'v3', 'l3'] }).html), 'Уровень 4 из 4 · осталось 1');
 });
 
 test('строка «Материалы можно открыть позже» в карточке — только если у урока есть файлы', () => {

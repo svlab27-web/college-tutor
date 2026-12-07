@@ -65,7 +65,7 @@
     awMedals:(a,b)=>`Медали уроков · ${a} из ${b}`,awAch:(a,b)=>`Достижения · ${a} из ${b}`,awNb:'Тетрадь',awMedalTip:t=>`Медаль урока «${t}»: пройдите все уровни урока.`,awNbWait:'Результат появится после урока',
     awLuk:'Точно в цель',awLukTip:'Все выстрелы по части видео с первого раза.',awStreak:'Серия 3 дня',awStreakTip:'Заходите в урок 3 дня подряд.',resTopics:'Ваши темы',
     resReady:'Готовность',resReadyYes:'твёрдое «да»',lmMeta:(a,b,n)=>`${a} ⭐ из ${b} · ${n} ${plural(n,['уровень','уровня','уровней'])}`,
-    prevLv:'‹ Предыдущий уровень',mapLeft:n=>`осталось ${n}`,mapVideo:n=>`Видео ${n}`,mapShots:n=>`${n} ${plural(n,['выстрел','выстрела','выстрелов'])}`,mapMedal:'Медаль получена',mapGet:'Открыть медаль',lessonOf:(a,b)=>`Урок ${a} из ${b}`,aboutMin:n=>`≈ ${n} мин`,mapMatsLater:'Материалы можно открыть позже, начинать с них не обязательно',
+    prevLv:'‹ Предыдущий уровень',mapLeft:n=>`осталось ${n}`,mapVideo:n=>`Видео ${n}`,mapShots:n=>`${n} ${plural(n,['выстрел','выстрела','выстрелов'])}`,mapMedal:'Медаль получена',mapGet:'Открыть медаль',lessonOf:(a,b)=>`Урок ${a} из ${b}`,aboutMin:n=>`≈ ${n} мин`,levelsNote:(n,t)=>`${n} ${plural(n,['уровень','уровня','уровней'])}: ${t}`,mapDur:t=>`видео ${t}`,mapMatsLater:'Материалы можно открыть позже, начинать с них не обязательно',
     starsHow:'Звёзды: ★★★ с первой попытки без подсказок, ★★ с первой попытки с подсказкой, ★ не с первой попытки.',starsCount:(a,b)=>`⭐ ${a} из ${b}`,endLevels:(a,b)=>`Уровней пройдено: ${a} из ${b}`,starsAria:n=>`Звёзд: ${n} из 3`,
     // A14 «Лук»: серия вопросов-мишеней, звёзды уровня по попаданиям с первого выстрела
     lukName:n=>`🎯 Тир: ${n} ${plural(n,['вопрос','вопроса','вопросов'])}`,lukShot:(a,b)=>`Выстрел ${a} из ${b}`,
@@ -142,7 +142,7 @@
     awMedals:(a,b)=>`Сабақ медальдары · ${a}/${b}`,awAch:(a,b)=>`Жетістіктер · ${a}/${b}`,awNb:'Дәптер',awMedalTip:t=>`«${t}» сабағының медалі: сабақтың барлық деңгейін өтіңіз.`,awNbWait:'Нәтиже сабақтан кейін шығады',
     awLuk:'Дәл нысанаға',awLukTip:'Бейне бөлігі бойынша барлық атыс бірінші реттен.',awStreak:'3 күн қатарынан',awStreakTip:'Сабаққа 3 күн қатарынан кіріңіз.',resTopics:'Сіздің тақырыптарыңыз',
     resReady:'Дайындық',resReadyYes:'нық «иә»',lmMeta:(a,b,n)=>`${a} ⭐ / ${b} · ${n} деңгей`,
-    prevLv:'‹ Алдыңғы деңгей',mapLeft:n=>`${n} қалды`,mapVideo:n=>`${n}-бейне`,mapShots:n=>`${n} атыс`,mapMedal:'Медаль алынды',mapGet:'Медальді ашу',lessonOf:(a,b)=>`${b} сабақтың ${a}-сі`,aboutMin:n=>`≈ ${n} мин`,mapMatsLater:'Материалдарды кейін ашуға болады, олардан бастау міндетті емес',
+    prevLv:'‹ Алдыңғы деңгей',mapLeft:n=>`${n} қалды`,mapVideo:n=>`${n}-бейне`,mapShots:n=>`${n} атыс`,mapMedal:'Медаль алынды',mapGet:'Медальді ашу',lessonOf:(a,b)=>`${b} сабақтың ${a}-сі`,aboutMin:n=>`≈ ${n} мин`,levelsNote:(n,t)=>`${n} деңгей: ${t}`,mapDur:t=>`бейне ${t}`,mapMatsLater:'Материалдарды кейін ашуға болады, олардан бастау міндетті емес',
     starsHow:'Жұлдыздар: ★★★ бірінші әрекеттен кеңессіз, ★★ бірінші әрекеттен кеңеспен, ★ бірінші әрекеттен емес.',starsCount:(a,b)=>`⭐ ${a}/${b}`,endLevels:(a,b)=>`Өтілген деңгейлер: ${a}/${b}`,starsAria:n=>`Жұлдыз: ${n}/3`,
     lukName:n=>`🏹 Садақ: ${n} сұрақ`,lukShot:(a,b)=>`Атыс ${a}/${b}`,
     lukHow:'Дұрыс жауабы бар нысананы басыңыз. Деңгей жұлдыздары бірінші атыстан дәл тигендер бойынша есептеледі. Тимесе, кеңес шығады, қайта атыңыз.',
@@ -641,9 +641,12 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const IC_PLAY='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4 L16 10 L6 16 Z" fill="currentColor"/></svg>';
   const IC_TIR='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="8"/><circle cx="10" cy="10" r="4.5"/><circle cx="10" cy="10" r="1.3" fill="currentColor"/></svg>';
   // Шапка урока, как в макете: «Урок N из M» (по списку уроков курса), название, золотая черта, чему научится (skill), ≈ минут
+  // длительность видео уровня (карточка «Уровень 1 из 2 · видео 1:20»): часть ролика [с, по] → по − с, иначе video.duration; секунды вниз
+  const vidDur=x=>{const v=x&&x.video,p=v&&v.part,d=!v?0:Array.isArray(p)&&p.length===2&&p[1]>p[0]?p[1]-p[0]:typeof v.duration==='number'&&v.duration>0?v.duration:0;return Math.floor(d)};
   const nwOf=t=>esc(t).replace(/\S+-\S+/g,w=>`<span class="nw">${w}</span>`); // слово через дефис не рвём, как в макете
-  function coverHtml(L){const ls=(Array.isArray(S.list)?S.list:[]).filter(l=>l.subject===L.subject),k=ls.findIndex(l=>l.id===L.id),m=Number(L.minutes)|0;
-    return `<div class="lv-cover">${k>=0?`<div class="kick">${T.lessonOf(k+1,ls.length)}</div>`:''}<h1>${nwOf(L.title)}</h1><div class="gl"></div>${L.skill?`<p class="goal">${esc(L.skill)}</p>`:''}${m>0?`<div class="row"><b>${T.aboutMin(m)}</b></div>`:''}</div>`}
+  // строка под навыком, как в макете: «≈ 10 мин» и «2 уровня: <levels_note>» (число — остановки карты); нет поля — только минуты
+  function coverHtml(L,sn){const ls=(Array.isArray(S.list)?S.list:[]).filter(l=>l.subject===L.subject),k=ls.findIndex(l=>l.id===L.id),m=Number(L.minutes)|0,nt=typeof L.levels_note==='string'&&L.levels_note.trim();
+    return `<div class="lv-cover">${k>=0?`<div class="kick">${T.lessonOf(k+1,ls.length)}</div>`:''}<h1>${nwOf(L.title)}</h1><div class="gl"></div>${L.skill?`<p class="goal">${esc(L.skill)}</p>`:''}${m>0||nt?`<div class="row">${m>0?`<b>${T.aboutMin(m)}</b>`:''}${nt?`<span>${esc(T.levelsNote(sn,nt))}</span>`:''}</div>`:''}</div>`}
   function showMap(toTop){
     stopMap();
     const L=S.lesson,steps=L.steps,ls=levels(),n=ls.length,ci=curLv(ls),all=ci>=n;
@@ -672,11 +675,12 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     // Нижняя карточка: «Уровень N из M · осталось K», полное название уровня (часть видео — «+ N выстрела»), «Начать уровень»;
     // есть материалы урока — под кнопкой строка из макета, что начинать с них не обязательно
     const cs=all?null:ss[sci],clv=cs&&ls[cs.lv[0]],cx=clv&&steps[clv.idx[0]],shots=cs?cs.lv.filter(j=>ls[j].luk).reduce((a,j)=>a+ls[j].idx.length,0):0;
+    const dur=cs?(cs.lv.flatMap(j=>ls[j].idx).map(q=>vidDur(steps[q])).find(t=>t>0)||0):0;
     const title=all?T.mapMedal:`${cs.g?esc(cs.g):clv.luk?T.lukName(clv.idx.length):esc(cx.title)}${cx.video&&shots?` + ${T.mapShots(shots)}`:''}`;
     const later=!all&&Array.isArray(L.files)&&L.files.length?`<p class="note">${T.mapMatsLater}</p>`:'';
-    const card=`<div class="lv-mcard"><div class="k">${all?T.mapAll:`${T.levelOf(sci+1,sn)} · ${T.mapLeft(sn-sci)}`}</div><div class="tt">${title}</div>${all?`<button type="button" class="lv-start" data-act="end">${T.mapGet}</button>`:`<button type="button" class="lv-start" data-lvl="${ci}">${T.go}</button>`}${later}${prevLessonBtn(L)}</div>`;
+    const card=`<div class="lv-mcard"><div class="k">${all?T.mapAll:`${T.levelOf(sci+1,sn)} · ${dur?T.mapDur(mmss(dur)):T.mapLeft(sn-sci)}`}</div><div class="tt">${title}</div>${all?`<button type="button" class="lv-start" data-act="end">${T.mapGet}</button>`:`<button type="button" class="lv-start" data-lvl="${ci}">${T.go}</button>`}${later}${prevLessonBtn(L)}</div>`;
     // header() на карте отдаёт только верхнюю панель и плашку демо-режима; шапка урока — тёмно-синей карточкой над сценой
-    root.innerHTML=header()+`<div class="lv-mapscr">${coverHtml(L)}${scene}${card}</div>`+matsHtml()+nbHtml();
+    root.innerHTML=header()+`<div class="lv-mapscr">${coverHtml(L,sn)}${scene}${card}</div>`+matsHtml()+nbHtml();
     if(all)addRestart('.lv-mcard','lrestart'); // урок пройден — «↺ Пройти урок заново» (п. 17)
     S.justDone=null;
     back(true);

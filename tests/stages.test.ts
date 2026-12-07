@@ -149,13 +149,13 @@ test('приложение участника: этап не закончен �
   assert.match(learn, /<span class="nm"(?: aria-hidden="true")?>\$\{nwOf\(names\[i\]\)\}\$\{sub\}<\/span>/);
   // нижняя карточка: «Уровень N из M · осталось K», полное название этапа (+ выстрелы у части видео), «Начать уровень»
   assert.match(learn, /const title=all\?T\.mapMedal:`\$\{cs\.g\?esc\(cs\.g\):clv\.luk\?T\.lukName\(clv\.idx\.length\):esc\(cx\.title\)\}\$\{cx\.video&&shots\?` \+ \$\{T\.mapShots\(shots\)\}`:''\}`;/);
-  assert.match(learn, /`\$\{T\.levelOf\(sci\+1,sn\)\} · \$\{T\.mapLeft\(sn-sci\)\}`/);
+  assert.match(learn, /`\$\{T\.levelOf\(sci\+1,sn\)\} · \$\{dur\?T\.mapDur\(mmss\(dur\)\):T\.mapLeft\(sn-sci\)\}`/); // есть длительность видео уровня — «видео 1:20»
   assert.match(learn, /<button type="button" class="lv-start" data-lvl="\$\{ci\}">\$\{T\.go\}<\/button>/);
   // всё пройдено: «Медаль получена» (медаль урока дают за пройденный урок), кнопка — на финал
   assert.match(learn, /mapMedal:'Медаль получена',mapGet:'Открыть медаль',/);
   assert.match(learn, /<button type="button" class="lv-start" data-act="end">\$\{T\.mapGet\}<\/button>/);
   // экран карты в фирменном стиле: тёмная карточка урока, сцена на всю ширину, без карточки медали; карточка уровня закреплена снизу
-  assert.match(learn, /root\.innerHTML=header\(\)\+`<div class="lv-mapscr">\$\{coverHtml\(L\)\}\$\{scene\}\$\{card\}<\/div>`\+matsHtml\(\)\+nbHtml\(\);/);
+  assert.match(learn, /root\.innerHTML=header\(\)\+`<div class="lv-mapscr">\$\{coverHtml\(L,sn\)\}\$\{scene\}\$\{card\}<\/div>`\+matsHtml\(\)\+nbHtml\(\);/);
   assert.match(learn, /return `\$\{S\.game\?'':`<header class="lv-top">/);
   assert.match(learn, /\.lv-mapscr\{margin:0 -16px\}/);
   assert.match(learn, /\.lv-scene\{position:relative;overflow:hidden;line-height:normal;height:var\(--h\);background:#FBF8F1\}/); // высота сцены — по числу остановок, как в макете

@@ -230,7 +230,7 @@ export const inlineOk = (f: Pick<LessonFile, 'kind' | 'size'>) => f.kind !== 'li
 // Видео шага: файл (до 20 МБ — плеер по ссылке, больше — кнопка «прислать в чат») или ссылка автора вместо ссылки из урока.
 export function stepVideoFrom(f: LessonFile, viewerTg: number, base: Obj): Obj {
   const part = partOf(base.part);
-  const keep = { ...(base.minutes !== undefined ? { minutes: base.minutes } : {}), transcript: base.transcript ?? '', ...(part ? { part } : {}) };
+  const keep = { ...(base.minutes !== undefined ? { minutes: base.minutes } : {}), ...(base.duration !== undefined ? { duration: base.duration } : {}), transcript: base.transcript ?? '', ...(part ? { part } : {}) };
   if (f.kind === 'link') return { ...embedPart(videoEmbed(f.url), part), url: videoUrl(f.url)?.href ?? null, ...keep };
   const src = inlineOk(f) ? signFileUrl(viewerTg, f.id) : null;
   return { kind: 'tg', src, url: null, file: f.id, chat: !src, ...keep };
