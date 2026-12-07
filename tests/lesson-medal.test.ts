@@ -207,7 +207,7 @@ test('финал эксперта: медаль с лучами и конфет�
   // колледж: прежний финал со своим значком, без медали эксперта
   assert.match(learn, /root\.innerHTML=header\(\)\+`<section class="card lv-end">\$\{medal\|\|'<div class="badge" aria-hidden="true">🏁<\/div>'\}<h1>\$\{T\.endTitle\}<\/h1>/);
   // лучи не крутятся по настройке «меньше движения» (конфетти уже прячется); тёмная тема — своя подложка
-  assert.match(learn, /@media \(prefers-reduced-motion:reduce\)\{\.lv-mdl \.rays\{animation:none\}\}/);
+  assert.doesNotMatch(learn, /prefers-reduced-motion/); // Светлана 08.12: анимация игры всегда, и при «Уменьшении движения»
   assert.match(learn, /html\[data-theme=dark\] \.lv-win\{background:/);
   assert.match(learn, /\.lv-resi p\{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere\}/);
 });

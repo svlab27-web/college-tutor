@@ -43,7 +43,7 @@ test('задание как разговор: вступление, «Ваши �
   // «печатает»: три точки у эксперта, без анимации по настройке; в колледже — как раньше «Тьютор думает…»
   assert.match(js, /const typingHtml=\(\)=>S\.game\?`<div class="lv-msg ai lv-typing" role="status" aria-label="\$\{T\.askTyping\}">/);
   assert.match(js, /:`<div class="lv-msg note">\$\{T\.thinking\}<\/div>`;/);
-  assert.match(js, /@media \(prefers-reduced-motion:reduce\)\{\.lv-typing i\{animation:none\}\}/);
+  assert.doesNotMatch(js, /prefers-reduced-motion/); // Светлана 08.12: анимация игры всегда, и при «Уменьшении движения»
   assert.match(js, /html\[data-theme=dark\] \.lv-typing i\{/);
   for (const k of ['askScores', 'askTyping']) assert.equal((js.match(new RegExp(`[\\s,{]${k}:`, 'g')) ?? []).length, 2, k);
 });

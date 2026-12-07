@@ -238,18 +238,15 @@ test('стрела (макет 06.12): от лука в центр кольца 
   assert.deepEqual([hl.sounds, hl.added.length, hl.stuck.cls], [[], 0, []]);
   const ml = shoot(true); ml.sc.isConnected = false; ml.timers[0]();
   assert.deepEqual([ml.sounds, ml.added.length], [[], 0]);
-  // без движения по настройке системы: стрела не летит, стрела в мишени видна сразу, звук есть
-  const r = shoot(false, true);
-  assert.equal(r.anims.length, 0);
-  assert.deepEqual(r.sounds, ['hit']);
-  assert.deepEqual(r.stuck.cls, ['in']);
-  assert.deepEqual(shoot(true, true).sounds, ['miss']);
+  // «Уменьшение движения» на телефоне (Светлана 08.12): стрела всё равно летит, и в цель, и мимо
+  assert.equal(shoot(false, true).anims.length, 1);
+  assert.equal(shoot(true, true).anims.length, 1);
   // разметка: стрела после ответа сервера, у промаха тоже; попадание — стрела в кольце (и при пересмотре)
   assert.match(learn, /if\(res\.correct!==null\)S\.lukAnim=s\.id\}/);
   assert.match(learn, /if\(shoot\)lukShoot\(\);\n {2}\}/);
   assert.match(learn, /<span class="ring" aria-hidden="true">\$\{isHit\?'<i class="lv-stuck lv-arw"><\/i>':''\}<\/span>/);
-  assert.match(learn, /@media \(prefers-reduced-motion:no-preference\)\{\.lv-target\.fly \.lv-stuck:not\(\.in\)\{opacity:0\}/);
-  assert.match(learn, /@media \(prefers-reduced-motion:reduce\)\{[^}]*\}\.lv-confw,\.lv-arrow,\.lv-spark,\.lv-flash\{display:none\}\}/);
+  assert.match(learn, /\.lv-target\.fly \.lv-stuck:not\(\.in\)\{opacity:0\}\.lv-target\.fly \.t\{animation:lvlate \.5s step-end\}/);
+  assert.doesNotMatch(learn, /prefers-reduced-motion/); // Светлана 08.12: анимация игры всегда, и при «Уменьшении движения»
 });
 
 test('итог серии: Тьютор в прыжке, ✓/💡 по выстрелам, реплика о части видео, «До медали урока» по этапам', () => {

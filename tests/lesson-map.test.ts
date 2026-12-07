@@ -143,12 +143,9 @@ test('прыжок Тьютора: кадры заранее, все тайме�
   assert.equal(r2.ctx.S.mapT.length, 1);
 });
 
-test('без движения по настройке системы: ни таймеров, ни загрузки кадров; Тьютор сразу на текущей платформе', () => {
+test('«Уменьшение движения» на телефоне прыжок Тьютора не отключает (Светлана 08.12); без пройденного этапа — без прыжка', () => {
   const r = client({ solved: ['v1', 'l1'], justDone: 1, reduce: true });
-  assert.equal(r.timers.size, 0);
-  assert.equal(r.ctx.S.mapT.length, 0); // массив из песочницы — сравниваем длину
-  assert.deepEqual(r.images, []);
-  assert.equal(r.ctx.S.justDone, null);
+  assert.ok(r.timers.size > 0); // прыжок идёт, как без настройки
   // и без «только что пройденного» этапа прыжка нет
   const r2 = client({ solved: ['v1', 'l1'] });
   assert.equal(r2.timers.size, 0);
