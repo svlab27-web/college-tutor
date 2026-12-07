@@ -177,15 +177,17 @@ test('«Ваш результат в тетради»: тема с пьедес�
   assert.equal(sandbox({ steps }, { q1: '   ' }).resultHtml(), '');
 });
 
-test('финал эксперта: медаль с лучами и конфетти, «Поздравляю, {имя}!», результат из тетради; колледж — как был', () => {
+test('финал эксперта: медаль с лучами и конфетти, «Поздравляю!» без имени, результат из тетради; колледж — как был', () => {
   assert.match(learn, /if\(S\.game\)\{back\(true\);S\.view='end';S\.justDone=null;root\.innerHTML=header\(\)\+winHtml\(indepHtml\)\+nbHtml\(\);/);
   // «Ошибка в ФИО?» у эксперта нет нигде (Светлана 06.12): ни на финале, ни в шапке; шапки приложения у эксперта нет вовсе
-  assert.match(learn, /<p class="lv-hi">\$\{esc\(T\.lmHi\(nm\)\)\}<\/p><h1>/);
+  assert.match(learn, /<p class="lv-hi">\$\{esc\(T\.lmHi\(''\)\)\}<\/p><h1>/);
   assert.ok(!learn.includes('lv-nameerr'));
   assert.match(learn, /const nameBtn=me\.registered&&!S\.game\?nameErrBtn\(\):'';\n    const nameForm=S\.helpOpen==='__name'&&!S\.game\?nameErrForm\(\):'';\n    return `\$\{S\.game\?'':`<header class="lv-top">/);
   assert.match(learn, /<section class="card lv-end lv-win">\$\{confetti\(\)\}<div class="lv-mdl" aria-hidden="true"><i class="rays"><\/i><i class="rib"><\/i><span class="coin">\$\{esc\(lm\.icon\)\}<\/span><\/div>/);
   assert.match(learn, /<\/p><h1>\$\{esc\(lm\.own\?T\.lmName\(lm\.title\):lm\.title\)\}<\/h1>/);
-  assert.match(learn, /nm=String\(u\.first_name\|\|''\)\.trim\(\)\.slice\(0,40\)/); // имя — из Telegram, не ФИО из анкеты
+  // имени на медали нет: из Telegram оно приходило латиницей («Поздравляю, Svetlana!»), п. 6 генпрогона, решение Светланы 07.12
+  const win = learn.slice(learn.indexOf('function winHtml('), learn.indexOf('<p class="lv-hi">'));
+  assert.ok(win.length > 0 && !/first_name|full_name|initDataUnsafe/.test(win));
   assert.match(learn, /\$\{extra\}\$\{resultHtml\(\)\}\$\{collectionHtml\(true\)\}/);
   // колледж: прежний финал со своим значком, без медали эксперта
   assert.match(learn, /root\.innerHTML=header\(\)\+`<section class="card lv-end">\$\{medal\|\|'<div class="badge" aria-hidden="true">🏁<\/div>'\}<h1>\$\{T\.endTitle\}<\/h1>/);

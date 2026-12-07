@@ -44,6 +44,7 @@ import { consentVersion, cleanLanguage, profileStatus, todayInKazakhstan } from 
 import { readJson, requireIdentity } from '../session';
 import { say } from '../terms';
 import { tutorAllowed } from '../tutorAccess';
+import type { CourseLesson } from '../tutor';
 import { consentFlags, findUser, type UserRow } from '../users';
 
 type Sql = postgres.Sql | postgres.TransactionSql;
@@ -169,6 +170,23 @@ async function soonLessons(sql: Sql, v: Viewer, only: string[] | null): Promise<
 
 export function contentOf(row: LessonRow): { content: Obj; language: Lang } {
   return row.translation ? { content: row.translation, language: 'kk' } : { content: row.content, language: 'ru' };
+}
+
+/**
+ * Краткое содержание курса для Тьютора (п. 4 плана 07.12): опубликованные уроки предмета этого урока по порядку
+ * плана, у каждого поле summary от автора курса. Участнику не показываем, уходит только в запрос к ИИ (tutor.ts,
+ * courseText). Перевод без summary — берём из основного файла. Ни у одного урока нет summary — пустой список.
+ */
+export async function courseOutline(sql: Sql, row: Pick<LessonRow, 'subject_id' | 'slug'>, lang: Lang): Promise<CourseLesson[]> {
+  const only = { telegramUserId: 0, user: undefined, staff: false, canSave: false };
+  const rows = await loadLessons(sql, only, lang, undefined, [row.subject_id]);
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  return rows
+    .map((r) => {
+      const { content } = contentOf(r);
+      return { title: text(content.title) || r.title, summary: text(content.summary) || text(r.content.summary), current: r.slug === row.slug };
+    })
+    .filter((l) => l.summary);
 }
 
 async function solvedSteps(sql: Sql, userId: string, lessonId: string): Promise<Set<string>> {

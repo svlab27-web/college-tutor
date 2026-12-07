@@ -42,7 +42,7 @@ const key = (s: string) => clean(s).toLowerCase();
 
 export interface TopicsCfg { min: number; max: number }
 export interface ScoreCfg { from: string | null; criteria: string[]; min: number; max: number; title: string | null; showSum: boolean }
-export interface PodiumCfg { from: string | null; questions: string[]; title: string | null; yes: string | null; no: string | null; onNo: string | null; back: string | null }
+export interface PodiumCfg { from: string | null; questions: string[]; title: string | null; yes: string | null; no: string | null; onNo: string | null; back: string | string[] | null }
 
 /** Необязательная строка настроек: нет поля — null; есть, но не строка или длиннее max — undefined (ошибка). */
 function optStr(c: Obj, k: string, max: number): string | null | undefined {
@@ -76,7 +76,9 @@ export function podiumCfg(s: Obj): PodiumCfg | null {
   const q = c.questions;
   if (q.length < 1 || q.length > QUESTIONS_LIMIT || !q.every((x) => isStr(x) && x.length <= QUESTION_MAX)) return null;
   const title = optStr(c, 'title', TITLE_MAX), yes = optStr(c, 'yes', BUTTON_MAX), no = optStr(c, 'no', BUTTON_MAX);
-  const onNo = optStr(c, 'on_no', ON_NO_MAX), back = optStr(c, 'back', 200);
+  const onNo = optStr(c, 'on_no', ON_NO_MAX);
+  // back — шаг, к которому ведёт «нет»: один на все вопросы или список, по шагу на каждый вопрос (п. 14 генпрогона 06.12)
+  const back = Array.isArray(c.back) ? (c.back.length === q.length && c.back.every((x) => isStr(x) && x.length <= 200) ? (c.back as string[]) : undefined) : optStr(c, 'back', 200);
   if (title === undefined || yes === undefined || no === undefined || onNo === undefined || back === undefined) return null;
   return { from: isStr(c.from) ? c.from : null, questions: q as string[], title, yes, no, onNo, back };
 }
@@ -229,7 +231,7 @@ export function personalErrors(s: Obj, at: string, earlier: Obj[]): string[] {
     }
   }
   if (type === 'podium') {
-    if (!podiumCfg(s)) e.push(`${at}.podium: { from?, questions (1–${QUESTIONS_LIMIT} вопросов да/нет до ${QUESTION_MAX} знаков); title? до ${TITLE_MAX}, yes?/no? до ${BUTTON_MAX}, on_no? до ${ON_NO_MAX} знаков; back? id шага }`);
+    if (!podiumCfg(s)) e.push(`${at}.podium: { from?, questions (1–${QUESTIONS_LIMIT} вопросов да/нет до ${QUESTION_MAX} знаков); title? до ${TITLE_MAX}, yes?/no? до ${BUTTON_MAX}, on_no? до ${ON_NO_MAX} знаков; back? id шага или список id, по одному на вопрос }`);
     from('score');
     const c = isObj(s.podium) ? s.podium : null;
     if (c) for (const k of Object.keys(c)) if (!PODIUM_KEYS.includes(k)) e.push(`${at}.podium.${k}: неизвестное поле (есть ${PODIUM_KEYS.join(', ')})`);
@@ -237,8 +239,14 @@ export function personalErrors(s: Obj, at: string, earlier: Obj[]): string[] {
     const src = c && isStr(c.from) ? earlier.find((x) => x.id === c.from) : null;
     if (src && src.answer_type === 'score' && isObj(src.score) && !isStr(src.score.from)) e.push(`${at}.podium.from: «${c!.from}» — самооценка без тем, пьедестал строится только по оценке тем`);
     if (c && 'back' in c) {
-      if (!isStr(c.back) || !earlier.some((x) => x.id === c.back)) e.push(`${at}.podium.back: id шага выше в уроке — туда ведёт кнопка после «нет»`);
-      else if (isStr(c.from)) e.push(`${at}.podium.back: только у самопроверки без from (у пьедестала тем «нет» ведёт к оценке)`);
+      const many = Array.isArray(c.back), ids: unknown[] = many ? (c.back as unknown[]) : [c.back];
+      const qn = Array.isArray(c.questions) ? c.questions.length : 0;
+      if (many && ids.length !== qn) e.push(`${at}.podium.back: список — по одному id шага на каждый вопрос (вопросов ${qn}, в списке ${ids.length})`);
+      ids.forEach((id, k) => {
+        const where = many ? `${at}.podium.back[${k}]` : `${at}.podium.back`;
+        if (!isStr(id) || !earlier.some((x) => x.id === id)) e.push(`${where}: id шага выше в уроке — туда ведёт кнопка после «нет»`);
+      });
+      if (isStr(c.from)) e.push(`${at}.podium.back: только у самопроверки без from (у пьедестала тем «нет» ведёт к оценке)`);
     }
   }
   return e;

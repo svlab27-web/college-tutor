@@ -97,8 +97,9 @@ test('карта: пройденный этап со звёздами, теку�
   const p = plats(html);
   assert.match(p[0], /^<button type="button" class="lv-pl done" [^>]*data-lvl="0"[^>]*><span class="n" aria-hidden="true">✓<\/span><span class="st">⭐⭐⭐<\/span>/);
   assert.match(p[1], /^<button type="button" class="lv-pl hr l" [^>]*data-lvl="2" aria-label="Уровень 2 из 4\. Видео 2\. вы здесь">/);
+  assert.match(p[3], /class="lv-pl lock s[rl]"/); // п. 7а: Тьютор на 2-й площадке закрывает подпись 4-й — она сбоку
   for (const [i, lv] of [[2, 4], [3, 6]] as const) {
-    assert.match(p[i], new RegExp(`^<button type="button" class="lv-pl lock" [^>]*data-lvl="${lv}" aria-label="Уровень ${i + 1} из 4\\. [^"]*\\. Сначала пройдите уровень 2" aria-disabled="true">`));
+    assert.match(p[i], new RegExp(`^<button type="button" class="lv-pl lock(?: s[rl])?" [^>]*data-lvl="${lv}" aria-label="Уровень ${i + 1} из 4\\. [^"]*\\. Сначала пройдите уровень 2" aria-disabled="true">`));
   }
   // карточка: полное название этапа (экранировано) и число выстрелов, кнопка ведёт на текущий уровень
   assert.match(html, /<div class="lv-mcard"><div class="k">Уровень 2 из 4 · осталось 3<\/div><div class="tt">Часть &lt;b&gt;2&lt;\/b&gt; \+ 1 выстр\.<\/div><button type="button" class="lv-start" data-lvl="2">Начать уровень<\/button><\/div>/);
