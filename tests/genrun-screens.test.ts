@@ -109,11 +109,11 @@ test('п. 6: медаль эксперта — «Поздравляю!» без 
   assert.ok(!/first_name|full_name|initDataUnsafe/.test(w));
 });
 
-test('п. 7а: подпись острова, который закрывает Тьютор, уходит вбок', () => {
-  const side = constSrc('side');
-  assert.match(side, /i===hi\+2&&Math\.abs\(pos\(i\)\[0\]-hx\)<80/);
-  assert.match(learn, /\.lv-pl\.sr \.nm\{left:calc\(100% \+ 6px\)\}/);
-  assert.match(learn, /\.lv-pl\.sl \.nm\{left:auto;right:calc\(100% \+ 6px\)\}/);
+test('п. 7а: подпись остановки над Тьютором не заходит на него (карта в фирменном виде, 07.12)', () => {
+  // Тьютор у правой остановки — подпись левой остановки над ним уже; подписи справа от остановок всегда узкие
+  assert.match(learn, /\$\{i===hi\+1&&x<200&&hx>=200\?' t':''\}/);
+  assert.match(learn, /\.lv-st\.t \.nm\{max-width:140px\}/);
+  assert.match(learn, /\.lv-st\.r \.nm\{right:calc\(100% \+ 12px\);max-width:120px;text-align:right\}/);
 });
 
 test('п. 7б: под картой курса место для подписи последнего острова, текущий остров над нижней карточкой', () => {

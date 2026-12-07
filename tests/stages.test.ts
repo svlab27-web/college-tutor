@@ -140,28 +140,28 @@ test('приложение участника: этап не закончен �
   assert.match(learn, /if\(a==='lend'&&S\.lesson\)\{leaveLevel\(b\.dataset\.map==='1'\);return\}/);
   // устаревший личный шаг этапа открывается с карты сразу; пройденная платформа — свой уровень (повтор)
   assert.match(learn, /stale=st\.lv\.find\(j=>ls\[j\]\.idx\.some\(q=>isStale\(steps\[q\]\)\)\),go=stale!==undefined\?stale:cur\?ci:st\.lv\[0\]/);
-  assert.match(learn, /const plats=ss\.map\(\(st,i\)=>\{/);
+  assert.match(learn, /const stops=ss\.map\(\(st,i\)=>\{/);
   assert.match(learn, /const k=Math\.min\(\.\.\.lvs\.map\(lvStars\)\)/); // ★★★ у этапа — только если весь этап с первой попытки
   // под платформой, как в закрытой v2: stage_short из файла урока; без неё часть видео с тиром — «Видео N» (номер считается и при
   // своей подписи), иначе название этапа (шага); экранировано
   assert.match(learn, /vn=x\.video&&st\.lv\.some\(j=>ls\[j\]\.luk\)\?\+\+vk:0,sh=typeof x\.stage_short==='string'&&x\.stage_short\.trim\(\);/);
   assert.match(learn, /return sh\|\|\(vn\?T\.mapVideo\(vn\):st\.g\|\|\(lv\.luk\?T\.lukName\(lv\.idx\.length\):x\.title\)\)/);
-  assert.match(learn, /<span class="nm">\$\{esc\(names\[i\]\)\}<\/span>/);
+  assert.match(learn, /<span class="nm"(?: aria-hidden="true")?>\$\{nwOf\(names\[i\]\)\}\$\{sub\}<\/span>/);
   // нижняя карточка: «Уровень N из M · осталось K», полное название этапа (+ выстрелы у части видео), «Начать уровень»
   assert.match(learn, /const title=all\?T\.mapMedal:`\$\{cs\.g\?esc\(cs\.g\):clv\.luk\?T\.lukName\(clv\.idx\.length\):esc\(cx\.title\)\}\$\{cx\.video&&shots\?` \+ \$\{T\.mapShots\(shots\)\}`:''\}`;/);
-  assert.match(learn, /`\$\{T\.levelOf\(sci\+1,sn\)\} · \$\{T\.mapLeft\(sn-sci\)\}`/);
+  assert.match(learn, /`\$\{T\.levelOf\(sci\+1,sn\)\} · \$\{dur\?T\.mapDur\(mmss\(dur\)\):T\.mapLeft\(sn-sci\)\}`/); // есть длительность видео уровня — «видео 1:20»
   assert.match(learn, /<button type="button" class="lv-start" data-lvl="\$\{ci\}">\$\{T\.go\}<\/button>/);
   // всё пройдено: «Медаль получена» (медаль урока дают за пройденный урок), кнопка — на финал
   assert.match(learn, /mapMedal:'Медаль получена',mapGet:'Открыть медаль',/);
   assert.match(learn, /<button type="button" class="lv-start" data-act="end">\$\{T\.mapGet\}<\/button>/);
-  // экран карты как в закрытой: без шапки приложения и урока, без карточки медали; сцена на всю ширину и высоту, карточка закреплена снизу
-  assert.match(learn, /root\.innerHTML=header\(\)\+`<div class="lv-mapscr">\$\{scene\}\$\{card\}<\/div>`\+matsHtml\(\)\+nbHtml\(\);/);
+  // экран карты в фирменном стиле: тёмная карточка урока, сцена на всю ширину, без карточки медали; карточка уровня закреплена снизу
+  assert.match(learn, /root\.innerHTML=header\(\)\+`<div class="lv-mapscr">\$\{coverHtml\(L,sn\)\}\$\{scene\}\$\{card\}<\/div>`\+matsHtml\(\)\+nbHtml\(\);/);
   assert.match(learn, /return `\$\{S\.game\?'':`<header class="lv-top">/);
   assert.match(learn, /\.lv-mapscr\{margin:0 -16px\}/);
-  assert.match(learn, /height:max\(var\(--h\),calc\(100dvh - var\(--mt,0px\) - var\(--mp,0px\)\)\)/);
+  assert.match(learn, /\.lv-scene\{position:relative;overflow:hidden;line-height:normal;height:var\(--h\);background:#FBF8F1\}/); // высота сцены — по числу остановок, как в макете
   assert.match(learn, /\.lv-mcard\{position:sticky;bottom:10px;z-index:4;margin:6px 10px 10px;/);
-  // экран ниже сцены — сразу к Тьютору с соседними платформами, между верхней панелью и карточкой
-  assert.match(learn, /const end=mt\+sc\.offsetHeight,top=end-H,a=Math\.max\(mt,top\+Math\.min\(hy,py\)-125\),b=Math\.min\(end,top\+Math\.max\(hy,py\)\+105\),bt=bar\?bar\.offsetHeight:0,bb=innerHeight-mp;/);
+  // длинная сцена — сразу к Тьютору с соседними остановками, между верхней панелью и карточкой; короткая — наверху, с шапкой урока
+  assert.match(learn, /const a=mt\+Math\.min\(hy,py\)-125,b=mt\+Math\.max\(hy,py\)\+30,bt=bar\?bar\.offsetHeight:0,bb=innerHeight-mp;/);
   assert.match(learn, /if\(b>bb\)window\.scrollTo\(0,Math\.max\(0,Math\.min\(a-bt,\(a\+b\)\/2-\(bt\+bb\)\/2\)\)\)/);
   assert.match(learn, /T\.lmMeta\(total,3\*ss\.length,ss\.length\)/); // итог: уровней — по этапам, как в закрытой «24 ⭐ из 24 · 8 уровней»
   assert.match(learn, /say\(T\.locked\(stOfLv\(ss,ci\)\+1\)\)/);

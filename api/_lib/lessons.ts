@@ -61,7 +61,8 @@ function variantOf(step: Step, index: number): Obj | null {
 
 // ── Урок для браузера ────────────────────────────────────────
 // terms — термины с определениями педагога: студент видит их у «Что значит …?» (docs/ai-dialog.md, разд. 2а)
-const LESSON_FIELDS = ['subject', 'slug', 'title', 'skill', 'minutes', 'week', 'order', 'story', 'material', 'terms'] as const;
+// levels_note — из чего уровни урока, строка под «≈ N мин» в шапке карты (эксперт)
+const LESSON_FIELDS = ['subject', 'slug', 'title', 'skill', 'minutes', 'levels_note', 'week', 'order', 'story', 'material', 'terms'] as const;
 // lab — лаборатория шага (content/lesson.schema.json): только входные значения и формула, ответов в ней нет
 // game: 'luk' — A14: шаг выбора показывается мишенями «Лука» (эксперт); подряд идущие — один уровень на карте
 // result_label — подпись ответа open в «Ваш результат в тетради» на финале (эксперт); без неё — title шага
@@ -97,6 +98,9 @@ export function afterSolved(step: Step, variant = 0): Obj {
   return out;
 }
 
+// длительность ролика в секундах (video.duration): «Видео 1:20» в карточке уровня эксперта
+export const durationOf = (d: unknown): number | null => (typeof d === 'number' && Number.isFinite(d) && d > 0 ? d : null);
+
 export function publicStep(step: Step, variant: number, solved = false): Obj {
   const out = pick(step, STEP_FIELDS);
   if (step.independent) delete out.lab; // в самостоятельной лаборатория подсказала бы ответ (lessons:check её и не пропустит)
@@ -115,6 +119,7 @@ export function publicStep(step: Step, variant: number, solved = false): Obj {
       ...embedPart(videoEmbed(v.url), part),
       url: videoUrl(v.url)?.href ?? null, // разобранная ссылка: «HTTPS://…» браузер принял бы за не-https
       ...(Number.isInteger(v.minutes) ? { minutes: v.minutes } : {}),
+      ...(durationOf(v.duration) ? { duration: v.duration } : {}),
       transcript: typeof v.transcript === 'string' ? v.transcript : '',
       ...(part ? { part } : {}),
     };
