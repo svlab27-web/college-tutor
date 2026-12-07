@@ -118,31 +118,31 @@ test('острова: «скоро» — неопубликованные из s
   assert.match(r.html, /data-act="crsend" data-id="id-02">crsAwards<\/button>/);
   // Тьютор — на тропе к первому «скоро» после пройденных, как в закрытой после медали
   // третий остров — последний, наверху (слева, x 30 из 320): Тьютор справа от него и смотрит на него (отражён) — дальше уроков нет
-  assert.match(r.html, /class="lv-isl soon" style="left:9\.375%;top:14px"/);
-  assert.match(r.html, /<img class="lv-ctut flip" src="img\/tutor\/walk\.webp" style="left:calc\(9\.375% \+ 100px\);top:-4px"/);
+  assert.match(r.html, /class="lv-isl soon" style="left:9\.375%;top:74px"/);
+  assert.match(r.html, /<img class="lv-ctut flip" src="img\/tutor\/walk\.webp" style="left:calc\(9\.375% \+ 80px\);top:6px"/);
 });
 
 test('путь вверх к вершине (Светлана 07.12): первый урок внизу, последний наверху; Тьютор у текущего ниже его диска, лицом к следующему', () => {
   const ls = [lesson('mk', '01', { order: 1, ...done() }), lesson('mk', '02', { order: 2 }), lesson('mk', '03', { order: 3 }), lesson('mk', '04', { order: 4 })];
   const { html } = screen(ls);
   const tops = [...html.matchAll(/class="lv-isl \w+" style="left:([\d.]+)%;top:(\d+)px"/g)].map((m) => [+m[1], +m[2]]);
-  assert.deepEqual(tops.map((t) => t[1]), [374, 254, 134, 14]); // снизу вверх, шаг 120 px
-  assert.match(html, /<section class="lv-course" style="height:502px">/); // под нижним островом — место для подписи
-  // текущий — второй (справа, x 176): Тьютор слева от него, в промежутке между колонками, ступни (y 88 в рамке) ниже центра диска,
+  assert.deepEqual(tops.map((t) => t[1]), [434, 314, 194, 74]); // снизу вверх, шаг 120 px, сверху 74 px под крупного Тьютора
+  assert.match(html, /<section class="lv-course" style="height:562px">/); // под нижним островом — место для подписи
+  // текущий — второй (справа, x 176): Тьютор слева от него, в промежутке между колонками, ступни (y 132 в рамке) ниже центра круга,
   // отражён — смотрит влево, на следующий урок (третий, слева выше)
-  const t = /<img class="lv-ctut( flip)?" src="img\/tutor\/walk\.webp" style="left:calc\(55\.000% - 56px\);top:(\d+)px"/.exec(html)!;
+  const t = /<img class="lv-ctut( flip)?" src="img\/tutor\/walk\.webp" style="left:calc\(55\.000% - 76px\);top:(\d+)px"/.exec(html)!;
   assert.ok(t, 'Тьютор у второго острова');
   assert.equal(!!t[1], true);
-  assert.ok(+t[2] + 88 >= 254 + 24, 'ступни не выше центра диска текущего острова');
+  assert.ok(+t[2] + 132 >= 314 + 23, 'ступни не выше центра круга текущего урока');
   assert.ok(tops[2][0] < tops[1][0] && tops[2][1] < tops[1][1], 'следующий урок левее и выше — туда и смотрит');
   // первый урок текущий (слева) — Тьютор справа, не отражён: следующий урок правее и выше
-  assert.match(screen([lesson('mk', '01', { order: 1 }), lesson('mk', '02', { order: 2 })]).html, /<img class="lv-ctut" src="img\/tutor\/walk\.webp" style="left:calc\(6\.875% \+ 100px\);top:116px"/);
+  assert.match(screen([lesson('mk', '01', { order: 1 }), lesson('mk', '02', { order: 2 })]).html, /<img class="lv-ctut" src="img\/tutor\/walk\.webp" style="left:calc\(6\.875% \+ 80px\);top:126px"/);
   // тропа: до текущего урока — сплошная тёмно-синяя, дальше — золотой пунктир; без серого неба
-  assert.match(html, /<path d="M77 398 C [^"]+" fill="none" stroke="#14213D" stroke-width="3\.5"/);
-  assert.match(html, /<path d="M231 278 C [^"]+" fill="none" stroke="#C9A24A" stroke-width="5" stroke-dasharray="1 11"/);
+  assert.match(html, /<path d="M77 453 C [^"]+" fill="none" stroke="#14213D" stroke-width="3\.5"/);
+  assert.match(html, /<path d="M231 333 C [^"]+" fill="none" stroke="#C9A24A" stroke-width="5" stroke-dasharray="1 11"/);
   assert.doesNotMatch(learn, /#e4e8f1|#C9A879/);
   assert.match(learn, /\.lv-course\{[^}]*background:#FBF8F1;/);
-  assert.match(learn, /\.lv-isl\.now \.disc\{outline:3px solid #B3261E;/);
+  assert.match(learn, /\.lv-isl\.now \.disc\{background:radial-gradient\([^)]*#CC3B30 85%\);[^}]*outline:3px solid #B3261E;/);
   assert.match(learn, /\.lv-ctut\.flip\{scale:-1 1\}/);
 });
 
@@ -205,4 +205,11 @@ test('приложение: «‹ Предыдущий урок» в нижне�
   assert.match(learn, /class="btn secondary lv-tpadd" data-act="tpadd" aria-label="\$\{T\.tpAdd\}">＋<\/button>/);
   assert.match(learn, /\$\{useIslands\(S\.list\.filter\(l=>l\.subject===S\.lesson\.subject\)\)\?T\.crsBack:T\.back\}/);
   assert.match(learn, /crsBack:'К карте курса'/);
+});
+
+test('цвета Бахытжан на карте курса (Светлана 07.12): маленькие объёмные тёмно-синие «таблетки», текущий — ярко-красный, Тьютор крупнее', () => {
+  assert.match(learn, /\.lv-isl \.disc\{display:grid;place-items:center;width:62px;height:38px;[^}]*background:radial-gradient\([^)]*#33498A 85%\);box-shadow:inset 0 -3px 0 #ffffff18,0 4px 0 #22345F,0 9px 0 #14213D,/);
+  assert.match(learn, /\.lv-isl\.now \.disc\{background:radial-gradient\([^)]*#CC3B30 85%\);[^}]*outline:3px solid #B3261E;/);
+  assert.doesNotMatch(learn, /#f1e5c2|#d2b67e|#b39463/); // «пряников» больше нет
+  assert.match(learn, /\.lv-ctut\{position:absolute;width:96px;height:144px;/);
 });

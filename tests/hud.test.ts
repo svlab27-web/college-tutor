@@ -62,36 +62,30 @@ test('панель: «‹ Назад» там, где есть куда верн
   c.S.lukSum = false; c.S.view = 'end'; assert.doesNotMatch(c.render(), /lv-hback/); // финал урока
   const l = client({ lesson: null, view: 'list', canSave: true, stats: { streak_days: 0 } });
   const h = l.render();
-  assert.doesNotMatch(h, /lv-hback|⭐|lv-mmini/); // вне урока: звёзд и кольца урока нет, серия и звук есть
-  assert.match(h, /<span class="lv-pill">🔥 0 дней<\/span><button type="button" class="lv-snd" data-act="snd" aria-label="Выключить звук">🔊<\/button><\/div>$/);
-  // главная курса может передать свои числа (исполнитель главной)
-  assert.match(l.render({ stars: [5, 18], ring: 0.5 }), /<span class="lv-pill">⭐ 5\/18<\/span>.*stroke-dashoffset="47"/);
+  assert.doesNotMatch(h, /lv-hback|⭐|🔥|lv-pill|lv-mmini/); // вне урока: кольца нет, звёзд и серии нет нигде (Светлана 07.12), звук есть
+  assert.match(h, /^<div class="lv-hud"><button type="button" class="lv-snd" data-act="snd" aria-label="Выключить звук">🔊<\/button><\/div>$/);
+  // главная курса может передать своё кольцо; звёзды из o больше не показываются
+  const r = l.render({ stars: [5, 18], ring: 0.5 });
+  assert.match(r, /stroke-dashoffset="47"/); assert.doesNotMatch(r, /⭐/);
   assert.equal(client({ game: false }).render(), ''); // колледж: панели нет
-  // гость и демо (прогресс не сохраняется, серии с сервера нет) — без 🔥, как было
-  assert.doesNotMatch(client({ canSave: false, stats: { streak_days: 3 } }).render(), /🔥/);
-  assert.doesNotMatch(client({ canSave: true, stats: null }).render(), /🔥/);
+  // 🔥 нет ни у кого: ни у гостя, ни у участника с серией (Светлана 07.12)
+  for (const x of [{ canSave: false, stats: { streak_days: 3 } }, { canSave: true, stats: null }, { canSave: true, stats: { streak_days: 2, active_today: true } }])
+    assert.doesNotMatch(client(x).render(), /🔥|lv-pill/);
 });
 
-test('панель: ⭐ — те же звёзды, что на карте (этап = самый слабый уровень), кольцо — доля пройденных этапов', () => {
+test('панель: звёзд «⭐ N/M» в уроке нет (Светлана 07.12), кольцо — доля пройденных этапов', () => {
   const c = client({ solved: new Set(['v1', 'l1', 'l2']), first: { v1: true, l1: true, l2: false } });
-  // этап «Часть 1»: видео 3★, «Лук» 1 из 2 с первого выстрела → round(1.5)=2★; этап = min(3, 2) = 2; второй этап не пройден — 0
-  assert.match(c.render(), /<span class="lv-pill">⭐ 2\/6<\/span>/);
+  assert.doesNotMatch(c.render(), /⭐|lv-pill/);
   assert.match(c.render(), /stroke-dasharray="94" stroke-dashoffset="47"/); // 1 из 2 этапов
   c.S.solved.add('t1'); c.S.first.t1 = true;
-  assert.match(c.render(), /⭐ 5\/6<\/span>.*stroke-dashoffset="0"/);
-  // сохранено — звёзды с сервера (progress.stars), как на карте
-  const s = client({ canSave: true, progress: { stars: { v1: 3, l1: 3, l2: 3, t1: 1 } }, solved: new Set(['v1', 'l1', 'l2', 't1']) });
-  assert.match(s.render(), /⭐ 4\/6<\/span>/);
+  assert.match(c.render(), /stroke-dashoffset="0"/);
+  assert.doesNotMatch(c.render(), /⭐/);
 });
 
-test('панель: 🔥 серия со склонением; первый сохранённый ответ за день продлевает её сразу', () => {
-  for (const [n, w] of [[0, 'дней'], [1, 'день'], [2, 'дня'], [5, 'дней'], [11, 'дней'], [21, 'день'], [24, 'дня']] as const) {
-    assert.match(client({ canSave: true, stats: { streak_days: n, active_today: true } }).render(), new RegExp(`🔥 ${n} ${w}<`), String(n));
-  }
-  // чужие числа не ломают панель: серия — целое ≥ 0, звёзды — числа, кольцо без NaN
-  for (const v of ['abc', -3, null, undefined]) assert.match(client({ canSave: true, stats: { streak_days: v } }).render(), /🔥 0 дней</, String(v));
+test('серия дней считается по-прежнему (в панели её нет): первый сохранённый ответ за день продлевает её сразу', () => {
+  // чужие числа не ломают панель: кольцо без NaN
   const g = client({ lesson: null }).render({ stars: ['2', 'x'], ring: NaN });
-  assert.match(g, /⭐ 2\/0<\/span>.*stroke-dashoffset="94"/);
+  assert.match(g, /stroke-dashoffset="94"/);
   const c = client({ canSave: true, stats: { streak_days: 2, active_today: false } });
   c.day(); assert.deepEqual({ ...c.S.stats }, { streak_days: 3, active_today: true });
   c.day(); assert.equal(c.S.stats.streak_days, 3); // второй ответ за день — без изменений
@@ -164,4 +158,11 @@ test('звуки как SND закрытой v2: тоны без файлов, �
   assert.match(learn, /else\{S\.lukSum=true;SND\('win'\)\}showLuk\(true\)/);
   assert.match(learn, /SND\.mute\(mute\);if\(!mute\)SND\('step'\);return\}/);
   assert.match(learn, /if\(expert\)SND\.arm\(\);/);
+});
+
+test('вход в уровень с карты: видео этапа показываем всегда, даже просмотренное (Светлана 07.12)', () => {
+  assert.match(learn, /const isVidLv=lv=>!!lv&&!lv\.luk&&S\.lesson\.steps\[lv\.idx\[0\]\]\.answer_type==='video';/);
+  // кнопка этапа ведёт на первый уровень этапа, если это видео; после видео — тир с первого непройденного выстрела (enterLvl)
+  assert.match(learn, /const st=ss\[stOfLv\(ss,i\)\],j=st\?st\.lv\[0\]:i;if\(j<i&&isVidLv\(ls\[j\]\)\)i=j;\n      enterLvl\(i\);return\}/);
+  assert.match(learn, /if\(lv\.luk\)\{const j=lv\.idx\.find\(k=>!passed\(S\.lesson\.steps\[k\]\)\);S\.idx=j===undefined\?lv\.idx\[0\]:j;showLuk\(true\);return\}/);
 });

@@ -397,15 +397,15 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 .lv-hud~.lv-head>.btn.plain[data-act]{display:none}
 @media(max-width:360px){.lv-hud{gap:6px;padding:8px 10px}.lv-pill{padding:5px 8px}}`;
     // Эксперт: карта курса (острова), как в закрытой v2; трава островов — песок фирменного вида (зелёного у эксперта нет, A2).
-    // Цвета — как на карте урока (07.12): кремовый фон, тропа золотым пунктиром, пройденное — тёмно-синим, текущий урок — красное кольцо
+    // Цвета Бахытжан (Светлана 07.12): уроки — маленькие объёмные синие «таблетки» (вариант C: крышка светлее, бортик в два слоя темнее), текущий — ярко-красный с кольцом, между ними золотой пунктир
     st.textContent+=`.lv-course{position:relative;max-width:420px;margin:12px auto 0;border-radius:16px;background:#FBF8F1;border:1px solid #E6E0D2}.lv-course svg{position:absolute;left:0;top:0;width:100%;height:100%}
 .lv-isl{position:absolute;width:110px;padding:0;border:0;background:none;text-align:center;font-family:inherit;font-size:12px;font-weight:600;line-height:1.25;color:var(--ink);cursor:pointer;overflow-wrap:anywhere;z-index:1}
-.lv-isl .disc{display:grid;place-items:center;width:72px;height:48px;margin:0 auto 4px;border-radius:50%;font-size:20px;background:radial-gradient(60% 60% at 50% 35%,#f1e5c2,#d2b67e);box-shadow:0 8px 0 #b39463,0 12px 14px #0002}
-.lv-isl.soon{color:var(--muted)}.lv-isl.soon .disc{background:radial-gradient(60% 60% at 50% 35%,#e5e0d4,#c9c2b2);box-shadow:0 8px 0 #b7ae9b}
-.lv-isl.now .disc{outline:3px solid #B3261E;outline-offset:3px;animation:lvcpulse 1.6s infinite}@keyframes lvcpulse{50%{outline-offset:7px}}
+.lv-isl .disc{display:grid;place-items:center;width:62px;height:38px;margin:0 auto 13px;border-radius:50%;font-size:18px;background:radial-gradient(70% 70% at 50% 30%,#5A71A8,#33498A 85%);box-shadow:inset 0 -3px 0 #ffffff18,0 4px 0 #22345F,0 9px 0 #14213D,0 13px 12px #14213D40}
+.lv-isl.soon{color:var(--muted)}.lv-isl.soon .disc{background:radial-gradient(70% 70% at 50% 30%,#EEEAE0,#D2CCBE 85%);box-shadow:0 4px 0 #BDB6A6,0 9px 0 #A39C8C}
+.lv-isl.now .disc{background:radial-gradient(70% 70% at 50% 30%,#EF7268,#CC3B30 85%);box-shadow:inset 0 -3px 0 #ffffff22,0 4px 0 #A12119,0 9px 0 #7A1610,0 13px 12px #B3261E40;outline:3px solid #B3261E;outline-offset:3px;animation:lvcpulse 1.6s infinite}@keyframes lvcpulse{50%{outline-offset:7px}}
 .lv-isl small{display:block;font-size:11px;font-weight:600}.lv-isn{color:#b3261e}.lv-isd{color:#14213d}.lv-iss{color:#1e2f55}
 .lv-isl:focus-visible{outline:2px solid #c9a24a;outline-offset:4px;border-radius:12px}
-@media (max-width:351px){.lv-course{margin-left:-16px;margin-right:-16px;border-radius:0;border-width:1px 0}}.lv-ctut{position:absolute;width:64px;height:96px;object-fit:contain;pointer-events:none;z-index:2}.lv-ctut.flip{scale:-1 1}.lv-ctut.go{transition:left .7s ease-in-out,top .7s ease-in-out;animation:lvchop .7s ease-in-out}@keyframes lvchop{50%{transform:translateY(-26px)}}
+@media (max-width:351px){.lv-course{margin-left:-16px;margin-right:-16px;border-radius:0;border-width:1px 0}}.lv-ctut{position:absolute;width:96px;height:144px;object-fit:contain;pointer-events:none;z-index:2}.lv-ctut.flip{scale:-1 1}.lv-ctut.go{transition:left .7s ease-in-out,top .7s ease-in-out;animation:lvchop .7s ease-in-out}@keyframes lvchop{50%{transform:translateY(-26px)}}
 .lv-ccard{position:sticky;bottom:10px;z-index:4;max-width:420px;margin:6px auto 10px;padding:12px;border-radius:20px;background:var(--white);box-shadow:0 6px 18px #0002}
 .lv-ccard .k{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}.lv-ccard .tt{font-family:var(--brand-h,inherit);font-weight:700;font-size:15px;margin:2px 0 8px}.lv-ccard .btn{width:100%}
 .lv-mcard .lv-prevl{display:block;margin:6px auto 0}.lv-tpadd{flex:0 0 auto;align-self:stretch;min-width:48px;min-height:44px;padding:0 12px;font-size:22px;line-height:1}.lv-podhero{display:block;width:64px;height:96px;object-fit:contain;margin:0 auto -6px}
@@ -463,20 +463,20 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const canHelp=()=>!!(S.me&&S.me.registered&&S.canSave);
 
   // Эксперт: верхняя панель на всех экранах участника, как hud() в закрытой v2 (п. 4 списка 63614): «‹ Назад», где есть куда
-  // вернуться; ⭐ звёзды урока — те же, что на карте (этап = самый слабый уровень, из 3 на этап); 🔥 серия дней с сервера;
-  // 🔊/🔇; мини-медаль — кольцо доли пройденных этапов урока. Вне урока (список, главная курса) звёзд и кольца урока нет:
-  // их можно передать в o ({stars:[n,m],ring:доля}). Назад из итога серии «Лука» и с финала урока нет — как в закрытой
+  // вернуться; 🔊/🔇; мини-медаль урока. Звёзд «⭐ 3/6» и серии «🔥 2 дня» в панели нет (Светлана 07.12: читаются как номер
+  // страницы и непонятны новичку); звёзды уровней остаются на карте урока, серия дней по-прежнему считается сервером.
+  // Мини-медаль — кольцо доли пройденных этапов урока; вне урока (список, главная курса) кольца нет,
+  // его можно передать в o ({ring:доля}). Назад из итога серии «Лука» и с финала урока нет — как в закрытой
   function hud(o){
     if(!S.game)return '';o=o||{};
     const v=S.view,inLv=v==='step'||v==='luk'&&!S.lukSum;
     const bk=o.back!==undefined?o.back:v==='awards'?(S.awFrom?'awback':'list'):S.lesson?(v==='map'?'list':inLv?'map':null):null; // «Награды» — назад к карте курса, как hud('course')
-    let st=o.stars,ring=o.ring;
-    if(S.lesson&&st===undefined){const ls=levels(),ss=stations(ls);
-      st=[ss.reduce((a,x)=>a+Math.min(...x.lv.map(j=>lvStars(ls[j]))),0),3*ss.length];
+    let ring=o.ring;
+    if(S.lesson&&ring===undefined){const ls=levels(),ss=stations(ls);
       ring=ss.filter(x=>x.lv.every(j=>lvPassed(ls[j]))).length/(ss.length||1)}
-    const hasRing=ring!==undefined,days=Math.max(0,Number(S.stats&&S.stats.streak_days)|0);
-    if(st)st=st.map(n=>Math.max(0,Number(n)|0));ring=Number.isFinite(ring)?ring:0;const off=Math.round(94*(1-Math.min(1,Math.max(0,ring))));
-    return `<div class="lv-hud">${bk?`<button type="button" class="lv-hback" data-act="${bk}">${T.hudBack}</button>`:''}${st?`<span class="lv-pill">⭐ ${st[0]}/${st[1]}</span>`:''}${S.canSave&&S.stats?`<span class="lv-pill">${T.hudDays(days)}</span>`:''}<button type="button" class="lv-snd" data-act="snd" aria-label="${mute?T.sndOn:T.sndOff}">${mute?'🔇':'🔊'}</button>${hasRing?`<span class="lv-mmini" title="${T.medalLesson}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#E6E0D2" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="#C9A24A" stroke-width="4" stroke-dasharray="94" stroke-dashoffset="${off}" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><span aria-hidden="true">🏅</span></span>`:''}</div>`;
+    const hasRing=ring!==undefined;
+    ring=Number.isFinite(ring)?ring:0;const off=Math.round(94*(1-Math.min(1,Math.max(0,ring))));
+    return `<div class="lv-hud">${bk?`<button type="button" class="lv-hback" data-act="${bk}">${T.hudBack}</button>`:''}<button type="button" class="lv-snd" data-act="snd" aria-label="${mute?T.sndOn:T.sndOff}">${mute?'🔇':'🔊'}</button>${hasRing?`<span class="lv-mmini" title="${T.medalLesson}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#E6E0D2" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="#C9A24A" stroke-width="4" stroke-dasharray="94" stroke-dashoffset="${off}" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><span aria-hidden="true">🏅</span></span>`:''}</div>`;
   }
 
   // ── Список уроков ─────────────────────────────────────────
@@ -525,19 +525,19 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Острова: колонки (x) — из закрытой v2 (поле 320 px), дальше шестого — тем же зигзагом. Путь идёт ВВЕРХ к вершине (решение Светланы
   // 07.12): первый урок внизу, последний наверху; шаг CSTEP — между островами соседних колонок у Тьютора своя полоса. x — в %, чтобы на 320 px не налезали
   const ISL=[22,176,30,182,34,176],CSTEP=120;
-  const islXY=(i,n)=>[i<ISL.length?ISL[i]:i%2?176:30,14+(n-1-i)*CSTEP];
+  const islXY=(i,n)=>[i<ISL.length?ISL[i]:i%2?176:30,74+(n-1-i)*CSTEP]; // сверху 74 px — место под крупного Тьютора у последнего урока
   const pct=x=>`${(x/320*100).toFixed(3)}%`;
-  // Тьютор (64×96, фигура — x 14…51, ступни — y 88) поднимается к следующему уроку: стоит у текущего острова со стороны следующего,
-  // в промежутке между колонками, ступни на 70 px ниже верха острова (ниже центра диска); у левого острова смотрит вправо, у правого — отражён.
+  // Тьютор (96×144, крупнее по просьбе Светланы 07.12; фигура — x 21…77, ступни — y 132) поднимается к следующему уроку: стоит у текущего
+  // острова со стороны следующего, в промежутке между колонками, ступни на 64 px ниже верха острова (ниже круга); у левого острова смотрит вправо, у правого — отражён.
   // Последний урок (вершина пути, дальше уроков нет) — смотрит на сам остров
-  function tutAt(i,n){const [x,y]=islXY(i,n),right=x>=150;return {left:right?`calc(${pct(x)} - 56px)`:`calc(${pct(x)} + 100px)`,top:`${y+70-88}px`,f:i>=n-1?!right:right}}
+  function tutAt(i,n){const [x,y]=islXY(i,n),right=x>=150;return {left:right?`calc(${pct(x)} - 76px)`:`calc(${pct(x)} + 80px)`,top:`${y+64-132}px`,f:i>=n-1?!right:right}}
   // тропа через центры дисков (Catmull-Rom, как на карте урока): до текущего урока — сплошная тёмно-синяя, дальше — золотой пунктир
   const cpath=P=>P.slice(1).map((q,k)=>{const a=P[Math.max(0,k-1)],p=P[k],c=P[Math.min(P.length-1,k+2)],f=v=>+v.toFixed(1);
     return `C ${f(p[0]+(q[0]-a[0])/6)} ${f(p[1]+(q[1]-a[1])/6)}, ${f(q[0]-(c[0]-p[0])/6)} ${f(q[1]-(c[1]-p[1])/6)}, ${q[0]} ${q[1]}`});
   function courseMap(ls,tabs){
     S.view='list';
     const {all,now,st}=islandsOf(ls),n=all.length,done=all.filter(l=>st(l)==='done').length,key=l=>l.id||l.slug;
-    const pts=all.map((_,i)=>{const [x,y]=islXY(i,n);return [x+55,y+24]}),h=islXY(0,n)[1]+128,seg=cpath(pts); // п. 7б: место под подписью нижнего острова
+    const pts=all.map((_,i)=>{const [x,y]=islXY(i,n);return [x+55,y+19]}),h=islXY(0,n)[1]+128,seg=cpath(pts); // п. 7б: место под подписью нижнего острова
     const isl=all.map((l,i)=>{const c=st(l),[x,y]=islXY(i,n),soon=c==='soon',ic=typeof l.icon==='string'&&l.icon?l.icon:lMedal(l).icon;
       const act=l.id?`data-open="${esc(l.id)}"`:'data-act="crssoon"'; // id у неопубликованного урока есть только в списке автора курса
       const sub=c==='now'?`<small class="lv-isn">${T.crsNow}</small>`:c==='done'?`<small class="lv-isd">${T.crsDone}</small>`:soon?`<small class="lv-iss">${T.crsSoon}</small>`:'';
@@ -795,6 +795,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function nextLvl(play){const ls=levels(),li=lvOf(ls,S.idx),nx=li+1;
     if(li>=0&&nx<ls.length&&lvPassed(ls[li])&&(lvPassed(ls[nx])||nx===curLv(ls)))enterLvl(nx,play);else leaveLevel()}
   // уровень-часть видео сразу перед уровнем i (для «Смотреть дальше» и «Пересмотреть часть»)
+  const isVidLv=lv=>!!lv&&!lv.luk&&S.lesson.steps[lv.idx[0]].answer_type==='video';
   const isPartLv=lv=>!!lv&&!lv.luk&&partOf(S.lesson.steps[lv.idx[0]].video)!==null&&S.lesson.steps[lv.idx[0]].answer_type==='video';
   // Конец части: один раз за просмотр. Не отмечена — отмечаем «посмотрел»; отмечена (пересмотр) — сразу к вопросам
   async function partEnd(s,tries=0){
@@ -1087,7 +1088,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(b.dataset.open){open(b.dataset.open);return}
     if(b.dataset.run){runCode(b.dataset.run,b);return}
     if(b.dataset.lvl!==undefined&&S.lesson){const ls=levels(),i=+b.dataset.lvl,lv=ls[i],ci=curLv(ls);
-      if(!lv)return;if(!lvPassed(lv)&&i!==ci){const ss=stations(ls);say(T.locked(stOfLv(ss,ci)+1));return}
+      if(!lv)return;const ss=stations(ls);if(!lvPassed(lv)&&i!==ci){say(T.locked(stOfLv(ss,ci)+1));return}
+      // Светлана 07.12: вернулся в уровень — видео показываем всегда, даже просмотренное; после него — тир с первого непройденного выстрела
+      const st=ss[stOfLv(ss,i)],j=st?st.lv[0]:i;if(j<i&&isVidLv(ls[j]))i=j;
       enterLvl(i);return}
     const s=S.lesson&&S.lesson.steps[S.idx];
     if(b.dataset.shot!==undefined&&s&&S.view==='luk'){if(passed(s)||S.busy)return;S.sel[s.id]={choice:+b.dataset.shot};check(s,b);return}
