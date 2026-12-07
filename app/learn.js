@@ -39,7 +39,7 @@
     medalWhy:{gold:'Все шаги с первой попытки и без подсказок.',silver:'Самостоятельная задача — с первой попытки.',bronze:'Урок пройден.'},
     medalNext:{silver:'До золота: все шаги с первой попытки и без подсказок.',bronze:'До серебра: самостоятельную задачу — с первой попытки.'},
     // Эксперт: одна медаль урока (название и значок — из файла урока), за пройденный урок; без поля в уроке — общий вариант
-    lmDone:'Урок пройден',lmGot:'Медаль получена.',lmHow:'Чтобы её получить, пройдите все уровни.',lmName:t=>`Медаль «${t}»`,lmHi:n=>n?`Поздравляю, ${n}!`:'Поздравляю!',lmCount:(a,b)=>`Медали уроков: ${a} из ${b}`,
+    lmDone:'Урок пройден',lmGot:'Медаль получена.',lmHow:'Чтобы её получить, пройдите все шаги.',lmName:t=>`Медаль «${t}»`,lmHi:n=>n?`Поздравляю, ${n}!`:'Поздравляю!',lmCount:(a,b)=>`Медали уроков: ${a} из ${b}`,
     resTitle:'Ваш результат в тетради',resTopic:'Моя тема',resPts:(n,m)=>`${n} из ${m} ${plural(m,['балла','баллов','баллов'])}`,
     streak:n=>`🔥 ${n} ${plural(n,['день','дня','дней'])} подряд`,streakStart:'🔥 Начни серию сегодня',streakToday:'сегодня уже занимался(ась) ✓',streakKeep:'позанимайся сегодня, чтобы не прервать',
     skills:(a,b)=>`Навыков освоено: ${a} из ${b}`,demoMedal:'В демо значок не сохраняется.',
@@ -48,15 +48,15 @@
     terms:'Термины урока',whatIs:x=>`Что значит «${x}»?`,thinking:'Тьютор думает…',tutorPh:'Пиши только вопрос по уроку — без имён и личного',
     left:n=>`Ещё вопросов по этому шагу сегодня: ${n}`,tutorFail:'Тьютор не ответил. Проверь интернет и спроси ещё раз.',
     vOpen:'▶ Смотреть видео ↗',vOut:'Не показывается видео? Смотреть видео ↗',vText:'Текст видео',vDone:'Видео просмотрено — дальше',
-    mapBack:'‹ К карте урока',levelOf:(a,b)=>`Уровень ${a} из ${b}`,go:'Начать уровень',goOn:'Продолжить уровень',goEnd:'Итог урока',
+    mapBack:'‹ К карте урока',levelOf:(a,b)=>`Шаг ${a} из ${b}`,go:'Начать шаг',goOn:'Продолжить шаг',goEnd:'Итог урока',
     askSend:'Ответить',askPh:'Ответьте своими словами. Без имён, телефонов и других личных данных',askWait:'Ответ пока готовится. Нажмите «Ответить» ещё раз через минуту.',askSaved:'📓 Записано в тетрадь',askEdit:'Изменить ответ',
     askScores:'Ваши баллы',askTyping:'Тьютор печатает…',
     tpAdd:'Добавить тему',tpPh:'Впишите тему',tpNeed:n=>`Нужно ещё ${n}`,tpDone:n=>`Готово: ${n} ${plural(n,['тема','темы','тем'])}`,tpDel:'Убрать тему',tpDup:'Такая тема уже есть.',tpFull:n=>`Не больше ${n} ${plural(n,['темы','тем','тем'])}.`,psEdit:'Изменить',psStaleSc:'Темы изменились. Оцените их заново, чтобы таблица в тетради совпадала с темами.',psStalePod:'Оценка изменилась. Проверьте тему на пьедестале заново.',psStaleMap:'нужно обновить',
-    scOf:(k,n)=>`Оценка · тема ${k} из ${n}`,scHow:(a,b)=>`Оцените от ${a} до ${b} по каждому критерию. Сумму посчитаю сам.`,scSum:'Сумма баллов',scPrev:'‹ Прошлая тема',scNext:'Следующая тема',scDone:'Готово',scNoTopics:'Сначала запишите свои темы на предыдущем уровне.',scSelf:'Самооценка',scHow1:(a,b)=>`Оцените от ${a} до ${b} по каждому критерию.`,
+    scOf:(k,n)=>`Оценка · тема ${k} из ${n}`,scHow:(a,b)=>`Оцените от ${a} до ${b} по каждому критерию. Сумму посчитаю сам.`,scSum:'Сумма баллов',scPrev:'‹ Прошлая тема',scNext:'Следующая тема',scDone:'Готово',scNoTopics:'Сначала запишите свои темы на предыдущем шаге.',scSelf:'Самооценка',scHow1:(a,b)=>`Оцените от ${a} до ${b} по каждому критерию.`,
     podTitle:'Ваш пьедестал тем',podPts:(n,m)=>`${n} из ${m}`,podCheck:t=>`Проверим тему «${t}». Отвечайте честно, как чувствуете.`,podQ:(k,n)=>`Самопроверка · вопрос ${k} из ${n}`,psYes:'Да',psNo:'Нет',
-    podNo:'Спасибо за честный ответ, так и задумано. Если есть хотя бы одно «нет», пересмотрите оценку или проверьте другую тему: нужна тема, где на все четыре вопроса твёрдое «да».',podRescore:'Пересмотреть оценку',podOther:t=>`Проверить тему «${t}»`,podNoRows:'Сначала оцените темы на предыдущем уровне.',podChosen:t=>`Ваша тема: «${t}»`,nbLegend:(a,b,m)=>`Баллы от ${a} до ${b}, Σ: сумма из ${m}.`,nbLegend1:(a,b)=>`Баллы от ${a} до ${b}.`,selfQ:(k,n)=>`Вопрос ${k} из ${n}`,selfNo:'Спасибо за честный ответ. Доработайте то, где ответили «нет», и проверьте себя ещё раз.',selfAgain:'Проверить себя ещё раз',selfBack:t=>`‹ Вернуться к шагу «${t}»`,selfDone:'На все вопросы самопроверки вы ответили «да».',nbTopic:'Тема',lowCap:'С чего начать именно вам',
+    podNo:'Спасибо за честный ответ, так и задумано. Если есть хотя бы одно «нет», пересмотрите оценку или проверьте другую тему: нужна тема, где на все четыре вопроса твёрдое «да».',podRescore:'Пересмотреть оценку',podOther:t=>`Проверить тему «${t}»`,podNoRows:'Сначала оцените темы на предыдущем шаге.',podChosen:t=>`Ваша тема: «${t}»`,nbLegend:(a,b,m)=>`Баллы от ${a} до ${b}, Σ: сумма из ${m}.`,nbLegend1:(a,b)=>`Баллы от ${a} до ${b}.`,selfQ:(k,n)=>`Вопрос ${k} из ${n}`,selfNo:'Спасибо за честный ответ. Доработайте то, где ответили «нет», и проверьте себя ещё раз.',selfAgain:'Проверить себя ещё раз',selfBack:t=>`‹ Вернуться к шагу «${t}»`,selfDone:'На все вопросы самопроверки вы ответили «да».',nbTopic:'Тема',lowCap:'С чего начать именно вам',
     nbTitle:'📓 Моя тетрадь',nbCopy:'Скопировать тетрадь',nbCopied:'Тетрадь скопирована.',nbCopyFail:'Не удалось скопировать. Выделите текст и скопируйте вручную.',collection:'Коллекция медалей',
-    medalLesson:'Медаль урока',mapAll:'Все уровни пройдены',locked:n=>`Сначала пройдите уровень ${n}`,here:'вы здесь',
+    medalLesson:'Медаль урока',mapAll:'Все шаги пройдены',locked:n=>`Сначала пройдите уровень ${n}`,here:'вы здесь',
     // Эксперт: карта курса (острова уроков), как SCREENS.course в закрытой v2; «Предыдущий урок» — решение Светланы 06.12
     // приветствие перед картой курса (из закрытой версии, одобрено; Светлана 07.12: «хотя бы приветственное слово»)
     helloWho:'Тьютор',helloText:'Здравствуйте! Я Тьютор, проведу вас по мастер-классу. Буду спрашивать, подсказывать и радоваться вашим находкам. Ошибиться здесь не страшно: я подскажу, и вы попробуете ещё раз.',
@@ -66,14 +66,14 @@
     crsAwards:'Мои награды и тетрадь',crsBack:'К карте курса',crsNow:'идёте сейчас',crsDone:'пройдено',crsSoon:'скоро',crsSoonTip:'Скоро откроется',prevLesson:'‹ Предыдущий урок',
     tpVoice:'Можно голосом: нажмите 🎤 на клавиатуре телефона.',resWhy:'Почему она',
     // Эксперт: экран «Награды» (п. 1 генпрогона 06.12), как SCREENS.awards в закрытой v2; «Ваши темы» на медали — как SCREENS.final
-    awMedals:(a,b)=>`Медали уроков · ${a} из ${b}`,awAch:(a,b)=>`Достижения · ${a} из ${b}`,awNb:'Тетрадь',awMedalTip:t=>`Медаль урока «${t}»: пройдите все уровни урока.`,awNbWait:'Результат появится после урока',
+    awMedals:(a,b)=>`Медали уроков · ${a} из ${b}`,awAch:(a,b)=>`Достижения · ${a} из ${b}`,awNb:'Тетрадь',awMedalTip:t=>`Медаль урока «${t}»: пройдите все шаги урока.`,awNbWait:'Результат появится после урока',
     awLuk:'Точно в цель',awLukTip:'Все выстрелы по части видео с первого раза.',awStreak:'Серия 3 дня',awStreakTip:'Заходите в урок 3 дня подряд.',resTopics:'Ваши темы',
-    resReady:'Готовность',resReadyYes:'твёрдое «да»',lmMeta:(a,b,n)=>`${a} ⭐ из ${b} · ${n} ${plural(n,['уровень','уровня','уровней'])}`,
-    prevLv:'‹ Предыдущий уровень',mapLeft:n=>`осталось ${n}`,mapVideo:n=>`Видео ${n}`,mapShots:n=>`${n} ${plural(n,['выстрел','выстрела','выстрелов'])}`,mapMedal:'Медаль получена',mapGet:'Открыть медаль',lessonOf:(a,b)=>`Урок ${a} из ${b}`,aboutMin:n=>`≈ ${n} мин`,levelsNote:(n,t)=>`${n} ${plural(n,['уровень','уровня','уровней'])}: ${t}`,mapDur:t=>`видео ${t}`,mapMatsLater:'Материалы можно открыть позже, начинать с них не обязательно',
-    starsHow:'Звёзды: ★★★ с первой попытки без подсказок, ★★ с первой попытки с подсказкой, ★ не с первой попытки.',starsCount:(a,b)=>`⭐ ${a} из ${b}`,endLevels:(a,b)=>`Уровней пройдено: ${a} из ${b}`,starsAria:n=>`Звёзд: ${n} из 3`,
+    resReady:'Готовность',resReadyYes:'твёрдое «да»',lmMeta:(a,b,n)=>`${a} ⭐ из ${b} · ${n} ${plural(n,['шаг','шага','шагов'])}`,
+    prevLv:'‹ Предыдущий шаг',mapLeft:n=>`осталось ${n}`,mapVideo:n=>`Видео ${n}`,mapShots:n=>`${n} ${plural(n,['выстрел','выстрела','выстрелов'])}`,mapMedal:'Медаль получена',mapGet:'Открыть медаль',lessonOf:(a,b)=>`Урок ${a} из ${b}`,aboutMin:n=>`≈ ${n} мин`,levelsNote:(n,t)=>t,mapDur:t=>`видео ${t}`,mapMatsLater:'Материалы можно открыть позже, начинать с них не обязательно',mapWatch:'Смотреть видео',mapAsk:n=>`Потом я задам ${n} ${plural(n,['вопрос','вопроса','вопросов'])}. Попадёте в верный ответ с первого выстрела, получите звезду.`,
+    starsHow:'Звёзды: ★★★ с первой попытки без подсказок, ★★ с первой попытки с подсказкой, ★ не с первой попытки.',starsCount:(a,b)=>`⭐ ${a} из ${b}`,endLevels:(a,b)=>`Шагов пройдено: ${a} из ${b}`,starsAria:n=>`Звёзд: ${n} из 3`,
     // A14 «Лук»: серия вопросов-мишеней, звёзды уровня по попаданиям с первого выстрела
     lukName:n=>`🎯 Тир: ${n} ${plural(n,['вопрос','вопроса','вопросов'])}`,lukShot:(a,b)=>`Выстрел ${a} из ${b}`,
-    lukHow:'Цельтесь в правильный ответ. Звёзды уровня считаются по попаданиям с первого выстрела. Промах: появится подсказка, стреляйте ещё раз.',
+    lukHow:'Цельтесь в правильный ответ. Звёзды шага считаются по попаданиям с первого выстрела. Промах: появится подсказка, стреляйте ещё раз.',
     // A12: реакции Тьютора у эксперта
     rOk:'Верно!',rOkLate:'Верно! Разобрались.',rMiss:'Пока не так, это не страшно.',lukAim:'Цельтесь в правильный ответ.',
     rSeries:n=>`🔥 ${n} ${plural(n,['верный ответ','верных ответа','верных ответов'])} подряд с первой попытки`,
@@ -149,7 +149,7 @@
     awMedals:(a,b)=>`Сабақ медальдары · ${a}/${b}`,awAch:(a,b)=>`Жетістіктер · ${a}/${b}`,awNb:'Дәптер',awMedalTip:t=>`«${t}» сабағының медалі: сабақтың барлық деңгейін өтіңіз.`,awNbWait:'Нәтиже сабақтан кейін шығады',
     awLuk:'Дәл нысанаға',awLukTip:'Бейне бөлігі бойынша барлық атыс бірінші реттен.',awStreak:'3 күн қатарынан',awStreakTip:'Сабаққа 3 күн қатарынан кіріңіз.',resTopics:'Сіздің тақырыптарыңыз',
     resReady:'Дайындық',resReadyYes:'нық «иә»',lmMeta:(a,b,n)=>`${a} ⭐ / ${b} · ${n} деңгей`,
-    prevLv:'‹ Алдыңғы деңгей',mapLeft:n=>`${n} қалды`,mapVideo:n=>`${n}-бейне`,mapShots:n=>`${n} атыс`,mapMedal:'Медаль алынды',mapGet:'Медальді ашу',lessonOf:(a,b)=>`${b} сабақтың ${a}-сі`,aboutMin:n=>`≈ ${n} мин`,levelsNote:(n,t)=>`${n} деңгей: ${t}`,mapDur:t=>`бейне ${t}`,mapMatsLater:'Материалдарды кейін ашуға болады, олардан бастау міндетті емес',
+    prevLv:'‹ Алдыңғы деңгей',mapLeft:n=>`${n} қалды`,mapVideo:n=>`${n}-бейне`,mapShots:n=>`${n} атыс`,mapMedal:'Медаль алынды',mapGet:'Медальді ашу',lessonOf:(a,b)=>`${b} сабақтың ${a}-сі`,aboutMin:n=>`≈ ${n} мин`,levelsNote:(n,t)=>t,mapDur:t=>`бейне ${t}`,mapMatsLater:'Материалдарды кейін ашуға болады, олардан бастау міндетті емес',mapWatch:'Бейнені көру',mapAsk:n=>`Содан кейін ${n} сұрақ қоямын. Бірінші атыстан дұрыс жауапқа тисеңіз, жұлдыз аласыз.`,
     starsHow:'Жұлдыздар: ★★★ бірінші әрекеттен кеңессіз, ★★ бірінші әрекеттен кеңеспен, ★ бірінші әрекеттен емес.',starsCount:(a,b)=>`⭐ ${a}/${b}`,endLevels:(a,b)=>`Өтілген деңгейлер: ${a}/${b}`,starsAria:n=>`Жұлдыз: ${n}/3`,
     lukName:n=>`🏹 Садақ: ${n} сұрақ`,lukShot:(a,b)=>`Атыс ${a}/${b}`,
     lukHow:'Дұрыс жауабы бар нысананы басыңыз. Деңгей жұлдыздары бірінші атыстан дәл тигендер бойынша есептеледі. Тимесе, кеңес шығады, қайта атыңыз.',
@@ -334,7 +334,7 @@ html[data-theme=dark] .lv-win{background:radial-gradient(90% 60% at 50% 18%,#3a3
 .lv-st.l .nm{left:calc(100% + 12px);max-width:180px}.lv-st.t .nm{max-width:140px}.lv-st.r .nm{right:calc(100% + 12px);max-width:120px;text-align:right}
 .lv-st.now .nm{font-family:var(--brand-h,inherit);font-weight:700;font-size:13.5px;color:#14213D}.lv-st.lock .nm{color:#5B6478}
 .lv-st .nm small{display:block;margin-top:3px;font-family:var(--brand-b,inherit);font-size:11.5px;font-weight:600;color:#B3261E;letter-spacing:0}.lv-st .nm .st{color:#C9A24A;letter-spacing:1px;font-size:11px}
-.lv-mcard{position:sticky;bottom:10px;z-index:4;margin:6px 10px 10px;padding:12px;border-radius:20px;background:#fff;border:1px solid #E6E0D2;box-shadow:0 6px 18px #14213d14}.lv-mcard .note{margin:10px 4px 2px;font-size:12px;line-height:1.35;color:#5B6478;text-align:center}.lv-mcard .k{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}.lv-mcard .tt{font-family:var(--brand-h,inherit);font-weight:700;font-size:15px;line-height:1.3;margin:2px 0 8px}
+.lv-mcard .sub{margin:4px 4px 10px;font-size:13px;line-height:1.4;color:#3A4560}.lv-mcard{position:sticky;bottom:10px;z-index:4;margin:6px 10px 10px;padding:12px;border-radius:20px;background:#fff;border:1px solid #E6E0D2;box-shadow:0 6px 18px #14213d14}.lv-mcard .note{margin:10px 4px 2px;font-size:12px;line-height:1.35;color:#5B6478;text-align:center}.lv-mcard .k{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}.lv-mcard .tt{font-family:var(--brand-h,inherit);font-weight:700;font-size:15px;line-height:1.3;margin:2px 0 8px}
 .lv-start{display:block;width:100%;border:0;border-radius:16px;padding:14px;font:inherit;font-weight:700;font-size:15px;background:#c9a24a;color:#1b2540;box-shadow:0 4px 0 #9a7a30;cursor:pointer;touch-action:manipulation}.lv-start:active{transform:translateY(2px);box-shadow:0 2px 0 #9a7a30}
 .lv-stars{letter-spacing:1px;font-size:13px;color:#c9a24a}.lv-stars i{font-style:normal;color:var(--line)}
 .lv-tsay{display:flex;gap:6px;align-items:flex-end;margin-top:10px}.lv-msgs>.lv-tsay{margin-top:0}.lv-tsay .lv-pose{width:88px;height:132px;object-fit:contain;flex:0 0 auto}.lv-tsay .lv-msg{max-width:none;flex:1;min-width:0}
@@ -695,7 +695,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const nwOf=t=>esc(t).replace(/\S+-\S+/g,w=>`<span class="nw">${w}</span>`); // слово через дефис не рвём, как в макете
   // строка под навыком, как в макете: «≈ 10 мин» и «2 уровня: <levels_note>» (число — остановки карты); нет поля — только минуты
   function coverHtml(L,sn){const ls=(Array.isArray(S.list)?S.list:[]).filter(l=>l.subject===L.subject),k=ls.findIndex(l=>l.id===L.id),m=Number(L.minutes)|0,nt=typeof L.levels_note==='string'&&L.levels_note.trim();
-    return `<div class="lv-cover">${k>=0?`<div class="kick">${T.lessonOf(k+1,ls.length)}</div>`:''}<h1>${nwOf(L.title)}</h1><div class="gl"></div>${L.skill?`<p class="goal">${esc(L.skill)}</p>`:''}${m>0||nt?`<div class="row">${m>0?`<b>${T.aboutMin(m)}</b>`:''}${nt?`<span>${esc(T.levelsNote(sn,nt))}</span>`:''}</div>`:''}</div>`}
+    return `<div class="lv-cover">${k>=0?`<div class="kick">${T.lessonOf(k+1,ls.length)}</div>`:''}<h1>${nwOf(L.title)}</h1><div class="gl"></div>${nt||L.skill?`<p class="goal">${esc(nt?T.levelsNote(sn,nt):L.skill)}</p>`:''}${m>0?`<div class="row"><b>${T.aboutMin(m)}</b></div>`:''}</div>`}
   function showMap(toTop){
     stopMap();
     const L=S.lesson,steps=L.steps,ls=levels(),n=ls.length,ci=curLv(ls),all=ci>=n;
@@ -729,9 +729,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     // есть материалы урока — под кнопкой строка из макета, что начинать с них не обязательно
     const cs=all?null:ss[sci],clv=cs&&ls[cs.lv[0]],cx=clv&&steps[clv.idx[0]],shots=cs?cs.lv.filter(j=>ls[j].luk).reduce((a,j)=>a+ls[j].idx.length,0):0;
     const dur=cs?(cs.lv.flatMap(j=>ls[j].idx).map(q=>vidDur(steps[q])).find(t=>t>0)||0):0;
-    const title=all?T.mapMedal:`${cs.g?esc(cs.g):clv.luk?T.lukName(clv.idx.length):esc(cx.title)}${cx.video&&shots?` + ${T.mapShots(shots)}`:''}`;
-    const later=!all&&Array.isArray(L.files)&&L.files.length?`<p class="note">${T.mapMatsLater}</p>`:'';
-    const card=`<div class="lv-mcard"><div class="k">${all?T.mapAll:`${T.levelOf(sci+1,sn)} · ${dur?T.mapDur(mmss(dur)):T.mapLeft(sn-sci)}`}</div><div class="tt">${title}</div>${all?`<button type="button" class="lv-start" data-act="end">${T.mapGet}</button>`:`<button type="button" class="lv-start" data-lvl="${ci}">${T.go}</button>`}${later}${prevLessonBtn(L)}</div>`;
+    const title=all?T.mapMedal:(cs.g?esc(cs.g):clv.luk?T.lukName(clv.idx.length):esc(cx.title));
+    const later=!all&&cx.video&&shots?`<p class="sub">${T.mapAsk(shots)}</p>`:''; // Светлана 07.12: строку «Материалы можно открыть позже» убрали
+    const card=`<div class="lv-mcard"><div class="k">${all?T.mapAll:`${T.levelOf(sci+1,sn)}${dur?` · ${T.mapDur(mmss(dur))}`:''}`}</div><div class="tt">${title}</div>${later}${all?`<button type="button" class="lv-start" data-act="end">${T.mapGet}</button>`:`<button type="button" class="lv-start" data-lvl="${ci}">${cx.video?T.mapWatch:T.go}</button>`}${prevLessonBtn(L)}</div>`;
     // header() на карте отдаёт только верхнюю панель и плашку демо-режима; шапка урока — тёмно-синей карточкой над сценой
     root.innerHTML=header()+`<div class="lv-mapscr">${coverHtml(L,sn)}${scene}${card}</div>`+matsHtml()+nbHtml();
     if(all)addRestart('.lv-mcard','lrestart'); // урок пройден — «↺ Пройти урок заново» (п. 17)
