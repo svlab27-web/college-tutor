@@ -118,7 +118,7 @@ function sandbox(lesson: Any, notebook: Any): Any {
   const ctx: Any = {
     S: { lesson, notebook },
     T: {
-      lmDone: 'Урок пройден', resTitle: 'Ваш результат в тетради', resTopic: 'Ваша тема',
+      lmDone: 'Урок пройден', resTitle: 'Ваш результат в тетради', resTopic: 'Ваша тема', resTopics: 'Ваши темы',
       resPts: (n: number, m: number) => `${n} из ${m} баллов`,
     },
     esc: (x: unknown) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
@@ -168,7 +168,10 @@ test('«Ваш результат в тетради»: тема с пьедес�
   assert.match(lb, /<b>Задание, вопрос 5<\/b><p>Пост<\/p>/);
   assert.doesNotMatch(h, /Вопрос &lt;2&gt;/); // без ответа — пункта нет
   assert.ok(h.indexOf('Ваша тема') < h.indexOf('Вопрос 1') && h.indexOf('Вопрос 1') < h.indexOf('Вопрос 3'));
-  assert.doesNotMatch(h, /Мои темы|Оценка/); // темы и таблица — в тетради ниже, не здесь
+  assert.doesNotMatch(h, /Мои темы|Оценка/); // таблица оценки — в тетради на экране «Награды», не здесь
+  // «Ваши темы» с суммой — последней строкой, как в SCREENS.final закрытой v2 (п. 8а генпрогона 06.12)
+  assert.match(h, /<b>Ваши темы<\/b><p>Альфа 34 · Бета 24<\/p><\/div><\/div>$/);
+  assert.doesNotMatch(sandbox({ steps }, { q1: 'да' }).resultHtml(), /Ваши темы/); // без пьедестала — строки нет
   // заголовок шага — из урока, экранирован
   assert.match(sandbox({ steps }, { q2: 'да' }).resultHtml(), /<b>Вопрос &lt;2&gt;<\/b><p>да<\/p>/);
   // тема есть, оценки нет (или тема не из оценки) — без баллов
@@ -178,7 +181,8 @@ test('«Ваш результат в тетради»: тема с пьедес�
 });
 
 test('финал эксперта: медаль с лучами и конфетти, «Поздравляю, {имя}!», результат из тетради; колледж — как был', () => {
-  assert.match(learn, /if\(S\.game\)\{back\(true\);S\.view='end';S\.justDone=null;root\.innerHTML=header\(\)\+winHtml\(indepHtml\)\+nbHtml\(\);/);
+  // «Моя тетрадь» под медалью не дублирует результат: тетрадь — на экране «Награды» (п. 8а генпрогона 06.12)
+  assert.match(learn, /if\(S\.game\)\{back\(true\);S\.view='end';S\.justDone=null;root\.innerHTML=header\(\)\+winHtml\(indepHtml\);/);
   // «Ошибка в ФИО?» у эксперта нет нигде (Светлана 06.12): ни на финале, ни в шапке; шапки приложения у эксперта нет вовсе
   assert.match(learn, /<p class="lv-hi">\$\{esc\(T\.lmHi\(nm\)\)\}<\/p><h1>/);
   assert.ok(!learn.includes('lv-nameerr'));
@@ -186,7 +190,9 @@ test('финал эксперта: медаль с лучами и конфет�
   assert.match(learn, /<section class="card lv-end lv-win">\$\{confetti\(\)\}<div class="lv-mdl" aria-hidden="true"><i class="rays"><\/i><i class="rib"><\/i><span class="coin">\$\{esc\(lm\.icon\)\}<\/span><\/div>/);
   assert.match(learn, /<\/p><h1>\$\{esc\(lm\.own\?T\.lmName\(lm\.title\):lm\.title\)\}<\/h1>/);
   assert.match(learn, /nm=String\(u\.first_name\|\|''\)\.trim\(\)\.slice\(0,40\)/); // имя — из Telegram, не ФИО из анкеты
-  assert.match(learn, /\$\{extra\}\$\{resultHtml\(\)\}\$\{collectionHtml\(true\)\}/);
+  // под результатом, как в SCREENS.final: «Тетрадь» (экран «Награды») и «К карте курса»; коллекции медалей тут нет — она на «Наградах»
+  assert.match(learn, /\$\{extra\}\$\{resultHtml\(\)\}<div class="lv-row2"><button type="button" class="btn secondary" data-act="awards">\$\{T\.awNb\}<\/button><button type="button" class="btn primary" data-act="list">/);
+  assert.doesNotMatch(fnSrc(learn, 'winHtml'), /collectionHtml|data-act="map"/);
   // колледж: прежний финал со своим значком, без медали эксперта
   assert.match(learn, /root\.innerHTML=header\(\)\+`<section class="card lv-end">\$\{medal\|\|'<div class="badge" aria-hidden="true">🏁<\/div>'\}<h1>\$\{T\.endTitle\}<\/h1>/);
   // лучи не крутятся по настройке «меньше движения» (конфетти уже прячется); тёмная тема — своя подложка
