@@ -558,14 +558,16 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     return `C ${f(p[0]+(q[0]-a[0])/6)} ${f(p[1]+(q[1]-a[1])/6)}, ${f(q[0]-(c[0]-p[0])/6)} ${f(q[1]-(c[1]-p[1])/6)}, ${q[0]} ${q[1]}`});
   // Приветствие (эксперт): первый вход в курс — Тьютор машет рукой, кто он и как всё устроено, название курса, «Начнём!» → карта курса.
   // Показываем, пока в курсе нет ни одного начатого урока и участник не нажимал «Начнём!» на этом устройстве.
-  const HELLO='lv-hello:';
-  function needHello(ls){if(!S.game||ls.some(l=>l.progress&&(l.progress.completed_steps||l.progress.current_step||l.progress.completed_at)))return false;
-    try{return localStorage.getItem(HELLO+S.subject)!=='1'}catch(e){return false}}
+  // Светлана 07.12: приветствие при каждом открытии курса, и у новичка, и у вернувшегося; внутри одного открытия
+  // (вернулся из урока на карту) второй раз не показываем
+  const helloSeen=new Set();
+  function needHello(ls){return S.game&&!helloSeen.has(S.subject)}
   function hello(ls){
     S.view='hello';
     // вариант A (Светлана 07.12): синяя плашка «Приветствие» + название курса + время всего курса; Тьютор машет, реплика (закрытая версия);
     // звёзды и медаль; «Что впереди» свёрнуто: видна строка урока 1, нажатие раскрывает остальные; «Начнём!» — в урок 1
-    const {all}=islandsOf(ls),title=(ls[0]&&ls[0].subject_title)||'',mins=all.reduce((m,l)=>m+(Number(l.minutes)||0),0);
+    const {all}=islandsOf(ls),title=(ls[0]&&ls[0].subject_title)||'',mins=all.reduce((m,l)=>m+(Number(l.minutes)||0),0),
+      nx=all.find(l=>!(l.progress&&l.progress.completed_at)); // «Начнём!»: новичок — урок 1, вернулся — первый непройденный урок, всё пройдено — карта курса
     const row=(l,i)=>`<span class="n">${i+1}</span><span class="tt"><small>${T.helloLsn(i+1)} · </small>${nwOf(l.title)}</span>${Number(l.minutes)?`<span class="m">${T.helloDur(Number(l.minutes))}</span>`:''}`;
     root.innerHTML=header()+`<section class="lv-hello"><div class="lv-cover"><div class="kick">${T.helloKick}</div>${title?`<h1>${nwOf(title)}</h1>`:''}<div class="gl"></div>`
       +(mins?`<div class="row"><b>${T.helloDur(mins)}</b></div>`:'')+`</div>`
@@ -573,7 +575,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       +`<div class="lv-hellokeys"><span><i>⭐</i>${T.helloStar}</span><span><i>🏅</i>${T.helloMedal}</span></div>`
       +(all.length?`<div class="lv-hellosect">${T.helloAhead}</div><details class="lv-ahead"><summary>${row(all[0],0)}<span class="chev" aria-hidden="true">▾</span></summary>`
         +`<ol>${all.slice(1).map((l,i)=>`<li>${row(l,i+1)}</li>`).join('')}</ol></details>`:'')
-      +`<button type="button" class="lv-start lv-hellogo" data-act="hellogo"${all[0]&&all[0].id?` data-id="${esc(all[0].id)}"`:''}>${T.helloGo}</button></section>`;
+      +`<button type="button" class="lv-start lv-hellogo" data-act="hellogo"${nx&&nx.id?` data-id="${esc(nx.id)}"`:''}>${T.helloGo}</button></section>`;
     window.scrollTo(0,0)}
   function courseMap(ls,tabs){
     S.view='list';
@@ -1152,7 +1154,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(a==='map'&&S.lesson){S.helpOpen=null;showMap(true);return}
     if(a==='prevlv'&&S.lesson){const st=prevSt();if(st){S.helpOpen=null;enterLvl(st.lv[0])}return}
     if(a==='sback'&&S.lesson&&(S.view==='step'||S.view==='luk')){stepBack();return}
-    if(a==='hellogo'){try{localStorage.setItem(HELLO+S.subject,'1')}catch(err){}SND('step');if(b.dataset.id)open(b.dataset.id);else list();return} // «Начнём!» — в урок 1
+    if(a==='hellogo'){helloSeen.add(S.subject);SND('step');if(b.dataset.id)open(b.dataset.id);else list();return} // «Начнём!» — в первый непройденный урок (всё пройдено — карта курса)
     if(a==='lrestart'||a==='crestart'){restart(a,b);return}
     if(a==='end'&&S.lesson){end();return}
     if(a==='lnext'&&S.lesson&&S.view==='luk'){const ls=levels(),nx=nextShot(ls[lvOf(ls,S.idx)]);
