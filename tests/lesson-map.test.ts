@@ -1,4 +1,5 @@
-// Карта урока эксперта (showMap в app/learn.js) в песочнице: подписи платформ (stage_short, «Видео N», этап, шаг),
+// Карта урока эксперта (showMap в app/learn.js) в песочнице: фирменный вид по макету страницы 1 (07.12) — шапка урока, гора
+// с красным флажком, тропа, остановки этапов; подписи остановок (stage_short, «Видео N», этап, шаг),
 // закрытые уровни, экранирование, «‹ Все уроки» без кнопки «Назад» Telegram, таймеры прыжка Тьютора
 // (снимаются при уходе с карты, без движения по настройке их нет), S.justDone после финала. Без базы и без браузера.
 
@@ -46,7 +47,7 @@ const steps = [
 ];
 
 type Run = { html: string; ctx: Any; timers: Map<number, { f: () => void; ms: number; kind: string }>; cleared: number[]; images: string[] };
-function client(o2: { solved?: string[]; justDone?: number | null; reduce?: boolean; tg?: Any; prev?: boolean } = {}): Run {
+function client(o2: { solved?: string[]; justDone?: number | null; reduce?: boolean; tg?: Any; prev?: boolean; minutes?: number; files?: Any[]; list?: Any[] } = {}): Run {
   const solved = o2.solved || [];
   const timers = new Map<number, { f: () => void; ms: number; kind: string }>(), cleared: number[] = [], images: string[] = [];
   let id = 0;
@@ -54,10 +55,11 @@ function client(o2: { solved?: string[]; justDone?: number | null; reduce?: bool
   const scene: Any = { getBoundingClientRect: () => ({ top: 0 }), offsetHeight: 600, style: { setProperty() {} }, querySelector: () => hero };
   const ctx: Any = {
     S: {
-      game: true, lesson: { title: 'Урок', skill: 'Навык', steps }, idx: 0, lukSum: false, result: {}, solved: new Set(solved), neutral: new Set(), miss: {}, hints: {},
+      game: true, lesson: { id: 'L2', subject: 'mk', title: 'Урок-практикум', skill: 'Навык <b>', minutes: o2.minutes ?? 10, steps, ...(o2.files ? { files: o2.files } : {}) },
+      list: o2.list ?? [{ id: 'L1', subject: 'mk' }, { id: 'L2', subject: 'mk' }, { id: 'X', subject: 'other' }, { id: 'L3', subject: 'mk' }], idx: 0, lukSum: false, result: {}, solved: new Set(solved), neutral: new Set(), miss: {}, hints: {},
       progress: null, canSave: false, first: Object.fromEntries(solved.map((x) => [x, true])), lukAnim: null, justDone: o2.justDone ?? null, helpOpen: null, sel: {}, mapT: [],
     },
-    T, esc, tg: o2.tg || { initData: 'подпись', BackButton: {}, isVersionAtLeast: () => true },
+    T: { ...T, lessonOf: (a: number, b: number) => `Урок ${a} из ${b}`, aboutMin: (n: number) => `≈ ${n} мин`, mapMatsLater: 'Материалы можно открыть позже' }, esc, tg: o2.tg || { initData: 'подпись', BackButton: {}, isVersionAtLeast: () => true },
     root: { innerHTML: '', querySelector: (q: string) => (q === '.lv-hud' ? null : q === '.lv-mcard' ? { offsetHeight: 120 } : scene) },
     header: () => '', back: () => {},
     // «‹ Предыдущий урок» (карта курса, решение Светланы 06.12): есть прошлый опубликованный урок — кнопка, нет — пусто
@@ -68,38 +70,38 @@ function client(o2: { solved?: string[]; justDone?: number | null; reduce?: bool
     setInterval: (f: () => void, ms: number) => { timers.set(++id, { f, ms, kind: 'interval' }); return id; },
     clearTimeout: (t: number) => { cleared.push(t); timers.delete(t); }, clearInterval: (t: number) => { cleared.push(t); timers.delete(t); },
   };
-  const consts = ['TI', 'passed', 'lvSteps', 'stageOf', 'stOfLv', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'curLv', 'MAPX', 'mx', 'stopMap'];
+  const consts = ['TI', 'passed', 'lvSteps', 'stageOf', 'stOfLv', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'curLv', 'MAPW', 'mx', 'IC_PLAY', 'IC_TIR', 'nwOf', 'stopMap'];
   vm.runInNewContext(`${consts.map(constSrc).join('\n')}
-    ${['starsFor', 'levels', 'stations', 'showMap', 'addRestart'].map(fnSrc).join('\n')}
+    ${['starsFor', 'levels', 'stations', 'mapGeo', 'trail', 'mountain', 'coverHtml', 'showMap', 'addRestart'].map(fnSrc).join('\n')}
     this.map=()=>{showMap(true);return root.innerHTML};this.stopMap=stopMap;`, ctx);
   return { html: ctx.map(), ctx, timers, cleared, images };
 }
-const plats = (h: string) => [...h.matchAll(/<button type="button" class="lv-pl[^"]*"[^>]*>.*?<\/button>/g)].map((m) => m[0]);
+const plats = (h: string) => [...h.matchAll(/<button type="button" class="lv-st(?: [^"]*)?"[^>]*>.*?<\/button>/g)].map((m) => m[0]);
 
-test('карта: подписи платформ — stage_short, «Видео N» по счёту частей видео, название шага; всё экранировано', () => {
+test('карта: подписи остановок — stage_short, «Видео N» по счёту частей видео, название шага; всё экранировано', () => {
   const { html } = client();
   const p = plats(html);
   assert.equal(p.length, 4);
   // stage_short первого шага этапа: экранирован и в подписи, и в aria-label
-  assert.match(p[0], /<span class="nm">&quot;&gt;&lt;img src=x onerror=alert\(1\)&gt;<\/span>/);
+  assert.match(p[0], /<span class="nm" aria-hidden="true">&quot;&gt;&lt;img src=x onerror=alert\(1\)&gt;<small>вы здесь<\/small><\/span>/);
   assert.match(p[0], /aria-label="Уровень 1 из 4\. &quot;&gt;&lt;img src=x onerror=alert\(1\)&gt;\. вы здесь"/);
   // без stage_short часть видео с тиром — «Видео N»: номер по счёту таких этапов (первый ушёл на этап с stage_short)
-  assert.match(p[1], /<span class="nm">Видео 2<\/span>/);
-  assert.match(p[2], /<span class="nm">Видео 3<\/span>/);
+  assert.match(p[1], /<span class="nm" aria-hidden="true">Видео 2<\/span>/);
+  assert.match(p[2], /<span class="nm" aria-hidden="true">Видео 3<\/span>/);
   // шаг без этапа и без видео — его название, экранированное
-  assert.match(p[3], /<span class="nm">&lt;i&gt;x&lt;\/i&gt;<\/span>/);
+  assert.match(p[3], /<span class="nm" aria-hidden="true">&lt;i&gt;x&lt;\/i&gt;<\/span>/);
   assert.equal(html.match(/<img/g)!.length, 1); // единственная картинка — Тьютор
-  assert.match(html, /<img class="lv-hero" src="img\/tutor\/walk\.webp"/);
+  assert.match(html, /<img class="lv-hero" src="img\/tutor\/walk\.webp" style="left:8\.72%;top:\d+px"/); // у первой остановки слева, как в макете (34 px из 390)
 });
 
 test('карта: пройденный этап со звёздами, текущий открыт, дальше закрыто; в карточке полное название этапа', () => {
   const { html } = client({ solved: ['v1', 'l1'] });
   const p = plats(html);
-  assert.match(p[0], /^<button type="button" class="lv-pl done" [^>]*data-lvl="0"[^>]*><span class="n" aria-hidden="true">✓<\/span><span class="st">⭐⭐⭐<\/span>/);
-  assert.match(p[1], /^<button type="button" class="lv-pl hr l" [^>]*data-lvl="2" aria-label="Уровень 2 из 4\. Видео 2\. вы здесь">/);
-  assert.match(p[3], /class="lv-pl lock s[rl]"/); // п. 7а: Тьютор на 2-й площадке закрывает подпись 4-й — она сбоку
+  assert.match(p[0], /^<button type="button" class="lv-st done l" [^>]*data-lvl="0"[^>]*><span class="ic" aria-hidden="true">✓<\/span><span class="nm" aria-hidden="true">[^<]*<small class="st">⭐⭐⭐<\/small>/);
+  assert.match(p[1], /^<button type="button" class="lv-st now r" [^>]*data-lvl="2" aria-label="Уровень 2 из 4\. Видео 2\. вы здесь">/);
+  assert.match(p[2], /class="lv-st lock l t"/); // остановка над Тьютором (он справа) — подпись уже, не заходит на него (п. 7а)
   for (const [i, lv] of [[2, 4], [3, 6]] as const) {
-    assert.match(p[i], new RegExp(`^<button type="button" class="lv-pl lock(?: s[rl])?" [^>]*data-lvl="${lv}" aria-label="Уровень ${i + 1} из 4\\. [^"]*\\. Сначала пройдите уровень 2" aria-disabled="true">`));
+    assert.match(p[i], new RegExp(`^<button type="button" class="lv-st lock [lr](?: t)?" [^>]*data-lvl="${lv}" aria-label="Уровень ${i + 1} из 4\\. [^"]*\\. Сначала пройдите уровень 2" aria-disabled="true">`));
   }
   // карточка: полное название этапа (экранировано) и число выстрелов, кнопка ведёт на текущий уровень
   assert.match(html, /<div class="lv-mcard"><div class="k">Уровень 2 из 4 · осталось 3<\/div><div class="tt">Часть &lt;b&gt;2&lt;\/b&gt; \+ 1 выстр\.<\/div><button type="button" class="lv-start" data-lvl="2">Начать уровень<\/button><\/div>/);
@@ -108,7 +110,7 @@ test('карта: пройденный этап со звёздами, теку�
 test('карта: всё пройдено — «Медаль получена» и «Открыть медаль»', () => {
   const { html } = client({ solved: steps.map((x) => x.id) });
   assert.match(html, /<div class="tt">Медаль получена<\/div><button type="button" class="lv-start" data-act="end">Открыть медаль<\/button>/);
-  assert.equal(plats(html).filter((x) => x.includes('lv-pl done')).length, 4);
+  assert.equal(plats(html).filter((x) => x.includes('lv-st done')).length, 4);
 });
 
 test('карта: «‹ Все уроки» над сценой больше нет — назад ведёт кнопка «‹ Назад» верхней панели', () => {
@@ -166,14 +168,49 @@ test('«‹ Предыдущий урок» — в нижней карточке
   assert.doesNotMatch(client().html, /lv-prevl/);
 });
 
-test('кружок номера у платформы с Тьютором — сбоку, а не под ним (Светлана 06.12)', () => {
-  // начало: Тьютор на 1-й платформе (x=14, слева) — кружок справа от неё; остальные — как были, над серединой
-  const a = plats(client().html);
-  assert.match(a[0], /class="lv-pl hr r"/);
-  assert.ok(a.slice(1).every((p) => !/ hr /.test(p)));
-  // всё пройдено: Тьютор на последней (x=130) — кружок слева, флаг 🏁 справа не задевает
-  const b = plats(client({ solved: steps.map((x) => x.id) }).html);
-  assert.match(b[3], /class="lv-pl done hr l"/);
-  assert.equal(b.filter((p) => / hr /.test(p)).length, 1);
-  assert.match(learn, /\.lv-pl\.hr \.n\{top:-4px;transform:none\}\.lv-pl\.hr\.r \.n\{left:calc\(100% \+ 6px\)\}\.lv-pl\.hr\.l \.n\{left:auto;right:calc\(100% \+ 6px\)\}/);
+test('Тьютор у текущей остановки со стороны края и смотрит на вершину; значки остановок; гора с красным флажком без 🏁', () => {
+  // начало: первая остановка внизу слева (x=112) — Тьютор слева от неё, не отражён
+  const a = client().html;
+  assert.match(a, /<img class="lv-hero" src="img\/tutor\/walk\.webp" style="left:8\.72%;top:\d+px"/);
+  // вторая остановка справа (x=262) — Тьютор справа от неё (296 из 390) и отражён: смотрит влево, на вершину
+  assert.match(client({ solved: ['v1', 'l1'] }).html, /<img class="lv-hero flip" src="img\/tutor\/walk\.webp" style="left:75\.90%;top:\d+px"/);
+  // значки: видео — ▶, тир — мишень; ни того ни другого — номер этапа
+  const p = plats(a);
+  assert.match(p[0], /<span class="ic" aria-hidden="true"><svg[^>]*><path d="M6 4 L16 10 L6 16 Z"[^>]*\/><\/svg><svg[^>]*><circle/);
+  assert.match(p[3], /<span class="ic" aria-hidden="true">4<\/span>/);
+  // вершина: красный флажок бренда; чёрно-белого 🏁 нет; тропа к вершине — пунктир золотом, пройденное — тёмно-синим
+  assert.match(a, /<path d="M201,12 L230,21 L201,30 Z" fill="#B3261E"\/>/);
+  assert.doesNotMatch(a, /🏁|lv-cloud|lv-hill|lv-flag/);
+  assert.match(a, /stroke="#C9A24A" stroke-width="5" stroke-dasharray="1 11"/);
+  assert.match(a, /stroke="#14213D" stroke-width="3\.5"/);
+  // всё пройдено: тропа целиком тёмно-синяя, пунктира нет; медали на карте нет — она сюрприз (экран медали)
+  const d = client({ solved: steps.map((x) => x.id) }).html;
+  assert.doesNotMatch(d, /stroke-dasharray/);
+  assert.doesNotMatch(d, /🏅|lv-medal/);
+});
+
+test('сцена растёт вниз с числом этапов: две верхние остановки как в макете, остальные ниже через 96 px', () => {
+  const { html } = client();
+  assert.match(html, /<div class="lv-scene" style="--h:592px">/); // 4 этапа: 400 + 2×96
+  const p = plats(html);
+  assert.match(p[3], /style="left:67\.18%;top:196px"/); // верхняя — (262, 196), как «Перед стартом» в макете
+  assert.match(p[2], /style="left:28\.72%;top:318px"/); // (112, 318), нижняя остановка макета
+  assert.match(p[1], /style="left:67\.18%;top:414px"/);
+  assert.match(p[0], /style="left:28\.72%;top:510px"/); // нижняя: 592 − 82
+});
+
+test('шапка урока тёмно-синей карточкой: «Урок N из M» по урокам курса, название, чему научится, ≈ минут; без данных — без строки', () => {
+  const c = (h: string) => /<div class="lv-cover">.*?<\/div><\/div>|<div class="lv-cover">.*?<\/div>(?=<div class="lv-scene")/s.exec(h)?.[0] ?? '';
+  const h = client().html;
+  assert.match(h, /<div class="lv-mapscr"><div class="lv-cover"><div class="kick">Урок 2 из 3<\/div><h1><span class="nw">Урок-практикум<\/span><\/h1><div class="gl"><\/div><p class="goal">Навык &lt;b&gt;<\/p><div class="row"><b>≈ 10 мин<\/b><\/div><\/div><div class="lv-scene"/);
+  // урока нет в списке курса — без «Урок N из M»; без минут — без плашки времени
+  const h2 = client({ list: [], minutes: 0 }).html;
+  assert.match(h2, /<div class="lv-cover"><h1>/);
+  assert.doesNotMatch(c(h2), /kick|≈/);
+});
+
+test('строка «Материалы можно открыть позже» в карточке — только если у урока есть файлы', () => {
+  assert.doesNotMatch(client().html, /Материалы можно открыть позже/);
+  assert.match(client({ files: [{ id: 'f1' }] }).html, /data-lvl="0">Начать уровень<\/button><p class="note">Материалы можно открыть позже<\/p><\/div>/);
+  assert.doesNotMatch(client({ files: [{ id: 'f1' }], solved: steps.map((x) => x.id) }).html, /Материалы можно открыть позже/); // урок пройден
 });

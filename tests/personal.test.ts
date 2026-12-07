@@ -100,7 +100,8 @@ test('приложение участника: три экрана, сохран
   // ревью: оценка — только по записанным темам; изменили темы или оценку — зависимые шаги снова к правке; пока идёт запись — ничего не меняем
   assert.match(js, /const topicsFor=s=>\{if\(s\.score&&!s\.score\.from\)return \[''\];const src=s\.score&&S\.lesson\.steps\.find\(x=>x\.id===s\.score\.from\);return src&&\(nbOf\(src\.id\)\|\|\{\}\)\.items\|\|\[\]\}/);
   assert.match(js, /if\(before!=='null'&&before!==JSON\.stringify\(S\.notebook\[s\.id\]\)&&staleAfter\(s\)\)/);
-  assert.match(js, /old=ix\.some\(j=>isStale\(steps\[j\]\)\),sub=old\?`<span class="nm">↻ \$\{T\.psStaleMap\}<\/span>`/); // на карте — «нужно обновить» под платформой (по всем шагам этапа)
+  assert.match(js, /const old=ix\.some\(j=>isStale\(steps\[j\]\)\),vid=/); // на карте — «нужно обновить» у остановки (по всем шагам этапа)
+  assert.match(js, /const sub=old\?`<small>↻ \$\{T\.psStaleMap\}<\/small>`/);
   assert.match(js, /if\(!s\|\|!isPers\(s\)\|\|S\.busy\)return/);
   assert.match(js, /S\.busy=false;if\(S\.lesson!==L\)return;\n    if\(!r\)say\(T\.fail\)/);
   assert.match(js, /s\.answer_type!=='open'&&!isPers\(s\)\)btns\.push\(`<button type="button" class="btn secondary" data-act="task"/); // «Спросить тьютора» — нет, как у open

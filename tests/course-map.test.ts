@@ -167,7 +167,7 @@ test('«‹ Предыдущий урок»: со 2-го опубликован�
 
 test('приложение: «‹ Предыдущий урок» в нижней карточке карты урока, Тьютор в прыжке на пьедестале, «Можно голосом»', () => {
   // карта урока как в закрытой (#147): шапки нет, кнопка — в карточке под «Начать уровень»
-  assert.match(learn, /data-lvl="\$\{ci\}">\$\{T\.go\}<\/button>`\}\$\{prevLessonBtn\(L\)\}<\/div>`;/);
+  assert.match(learn, /data-lvl="\$\{ci\}">\$\{T\.go\}<\/button>`\}\$\{later\}\$\{prevLessonBtn\(L\)\}<\/div>`;/); // later — строка о материалах (макет страницы 1)
   // карта курса: верхняя панель только из header(), своей строки серии и медалей нет
   assert.match(learn, /root\.innerHTML=header\(\)\+\(tabs\|\|''\)\+`<section class="lv-course"/);
   assert.match(learn, /no===1&&S\.game\?`<img class="lv-podhero" src="\$\{TI\('jump'\)\}"/);
