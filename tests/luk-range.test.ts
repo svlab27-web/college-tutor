@@ -79,9 +79,18 @@ test('сервер: why выдаёт ответ — участник получ�
   const s = steps[1] as Step;
   assert.equal(publicStep(s, 0).why, undefined); // в уроке до ответа пояснения нет
   assert.equal(publicStep(s, 0, true).why, 'Потому что <b>так</b> в видео.'); // шаг пройден — пояснение в уроке
-  assert.deepEqual(afterSolved(s), { why: 'Потому что <b>так</b> в видео.' }); // POST /api/answer, correct: true → reveal.why
-  assert.deepEqual(afterSolved(steps[2] as Step), {}); // без why — как раньше
+  assert.deepEqual(afterSolved(s), { why: 'Потому что <b>так</b> в видео.', hit: 0 }); // POST /api/answer, correct: true → reveal.why
+  assert.deepEqual(afterSolved(steps[2] as Step), { hit: 0 }); // без why — только мишень попадания
   assert.deepEqual(afterSolved({ ...open('x'), why: 'Не «Лук»' } as unknown as Step), {});
+});
+
+test('сервер: мишень попадания (hit) — только у пройденного выстрела «Лука», с учётом варианта (план 07.12, п. 18)', () => {
+  const s = steps[1] as Step;
+  assert.equal(publicStep(s, 0).hit, undefined); // до попадания номер мишени не уходит
+  assert.equal(publicStep(s, 0, true).hit, 0);
+  assert.equal(publicStep({ ...s, expected: 2 } as Step, 0, true).hit, 2);
+  assert.equal(afterSolved({ ...s, variants: [{ options: ['X', 'Y', 'Z'], expected: 1 }] } as unknown as Step, 1).hit, 1);
+  assert.equal(afterSolved({ ...open('x') } as unknown as Step).hit, undefined); // не «Лук» — без hit
 });
 
 const T: Any = {
@@ -102,10 +111,26 @@ function client(solved: string[], extra: Any = {}): Any {
   };
   const consts = ['TI', 'passed', 'starsHtml', 'lvSteps', 'stageOf', 'stOfLv', 'lvNoOf', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'lukPlus', 'curLv', 'partOf', 'isPartLv', 'confetti', 'prevSt', 'prevBtn'];
   vm.runInNewContext(`${consts.map(constSrc).join('\n')}
-    ${['starsFor', 'levels', 'stations', 'tSay', 'reactHtml', 'nextShot', 'lukShoot', 'showLuk'].map(fnSrc).join('\n')}
+    ${['starsFor', 'levels', 'stations', 'tSay', 'reactHtml', 'nextShot', 'lukShoot', 'showLuk', 'backBtn', 'withBack'].map(fnSrc).join('\n')}
     this.render=()=>{showLuk();return root.innerHTML};`, ctx);
   return ctx;
 }
+
+test('тир (план 07.12, п. 18): пройденный в другой день выстрел — мишень попадания видна (hit с сервера), стрела в ней, стрелять нельзя; «←» у выстрела', () => {
+  const withHit = steps.map((x) => (x.id === 'l12' ? { ...x, hit: 1 } : x));
+  const c = client(['v1', 'l11', 'l12'], { idx: 2, lesson: { title: 'Урок', skill: 'Навык', steps: withHit } });
+  const html = c.render();
+  assert.match(html, /<button type="button" class="lv-target hit" data-shot="1" aria-label="Б, в цель"\s+disabled><span class="ring" aria-hidden="true"><i class="lv-stuck lv-arw"><\/i>/);
+  assert.doesNotMatch(html, /data-shot="0"[^>]*aria-label/); // другая мишень без отметки
+  assert.doesNotMatch(html, /\+1 ⭐/); // звёзды за повтор не начисляются
+  assert.match(html, /<div class="actions"><button type="button" class="btn secondary lv-back1" data-act="sback"[^>]*>←<\/button><button type="button" class="btn primary" data-act="lnext">/);
+  // в этом же сеансе — по своему результату, как раньше
+  const same = client(['v1', 'l11', 'l12'], { idx: 2, lesson: { title: 'Урок', skill: 'Навык', steps: withHit }, result: { l12: { correct: true, answered: 0 } } });
+  assert.match(same.render(), /class="lv-target hit" data-shot="0"/);
+  // не пройден — номера мишени нет и в уроке (сервер его не отдаёт), стрелять можно
+  const open1 = client(['v1', 'l11'], { idx: 2 });
+  assert.doesNotMatch(open1.render(), /lv-target hit/);
+});
 
 test('тир: Тьютор с луком стоит на земле под мишенями, его слова без второй фигуры', () => {
   const c = client(['v1'], { idx: 1 });

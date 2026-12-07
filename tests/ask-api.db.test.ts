@@ -9,6 +9,7 @@ import { closeDb, db } from '../api/_lib/db';
 import { resetPiiDict } from '../api/_lib/piiDict';
 import { consentVersion } from '../api/_lib/profile';
 import { route } from '../api/_lib/router';
+import { restartLessons } from '../api/_lib/restarts';
 
 const url = process.env.TEST_DATABASE_URL;
 const BOT_TOKEN = '123456789:TEST_ONLY_not_a_real_token';
@@ -185,6 +186,29 @@ test('противоречие: ИИ видит «твёрдое да» с пь�
   const r4 = await ask(p.tg, { answer: 'передумала' });
   assert.equal(r4.body.verdict, 'clarify');
   assert.equal(r4.body.clarify_left, 1);
+});
+
+test('«Пройти урок заново» (план 07.12, п. 17): уточнения считаются с нуля, прошлое уточнение ИИ не видит; журнал Тьютора цел', opts, async () => {
+  const p = await participant();
+  replies = ['{"verdict":"clarify","message":"Приведите пример из практики?","text":null}', '{"verdict":"clarify","message":"А конкретнее?","text":null}'];
+  assert.equal((await ask(p.tg, { answer: 'Помогаю людям с бессонницей' })).body.clarify_left, 1);
+  assert.equal((await ask(p.tg, { answer: 'По-разному бывает' })).body.clarify_left, 0);
+  const logged = async () => (await db()<{ n: number }[]>`select count(*)::int as n from ai_messages where user_id = ${p.id}`)[0].n;
+  const before = await logged();
+  await restartLessons(db(), p.id, [lessonId]);
+  assert.equal(await logged(), before); // ai_messages сброс не трогает
+  replies = ['{"verdict":"clarify","message":"Что теперь для вас главное?","text":null}'];
+  const r = await ask(p.tg, { answer: 'Теперь у меня другая тема' });
+  assert.equal(r.body.verdict, 'clarify', JSON.stringify(r.body)); // без сброса счёта было бы «сохранить как есть»
+  assert.equal(r.body.clarify_left, 1);
+  assert.match(sent[2].body.messages[2].content, /Попытка: 0/);
+  assert.doesNotMatch(sent[2].body.messages[3].content, /прошлое уточнение/);
+  // в тетрадь — только ответы после сброса: ответы первого прохода из журнала Тьютора не подмешиваются (clarifiedAnswers)
+  replies = ['{"verdict":"accept","message":"Понятно, тема ясна.","text":null}'];
+  const a = await ask(p.tg, { answer: 'Сон и тревожность у взрослых' });
+  assert.equal(a.body.verdict, 'accept', JSON.stringify(a.body));
+  assert.equal(a.body.text, 'Теперь у меня другая тема. Сон и тревожность у взрослых');
+  assert.deepEqual((await attempts(p.id)).map((x) => x.answer), [{ text: 'Теперь у меня другая тема. Сон и тревожность у взрослых' }]);
 });
 
 test('прошлые ответы open тоже в контексте; ответ другого участника — нет', opts, async () => {

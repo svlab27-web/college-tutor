@@ -39,6 +39,7 @@ import {
   type Step,
 } from '../lessons';
 import { applyFiles, filesOf, missingTable } from '../lessonFiles';
+import { restartDays } from '../restarts';
 import { HIDDEN_TEXT, typedPii } from '../pii';
 import { ASK_PII_MESSAGE, askHelp, followupOf, followupPending, isHelpRequest } from '../ask';
 import { isPersonal, notebookEntry } from '../personal';
@@ -270,6 +271,7 @@ export async function getLessons(req: Request): Promise<Response> {
     days = (await sql<{ d: string }[]>`
       select distinct to_char((created_at at time zone 'UTC') + interval '5 hours', 'YYYY-MM-DD') as d
         from attempts where user_id = ${v.user.id} and created_at > now() - interval '120 days'`).map((r) => r.d);
+    days.push(...(await restartDays(sql, v.user.id))); // «Пройти заново» удаляет ответы, а не дни занятий (019)
   }
   const lessons = rows.map((row) => {
     const { content, language } = contentOf(row);

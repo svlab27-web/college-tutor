@@ -80,11 +80,17 @@ function pick(source: Obj, fields: readonly string[]): Obj {
 // И то и другое выдаёт ответ шага: checks 999→999, 1000→900 однозначно дают «>», эталон free_input
 // в математике s1 — ровно верная формула. Браузер проверяет free_input сам, но уже после того,
 // как шаг засчитан. В самостоятельной free_input не отдаём вовсе (математика s4: эталон 450 —
-// тот же ответ, что и у задачи). why у выстрела «Лука» («почему ответ верный») называет верный ответ.
-export function afterSolved(step: Step): Obj {
+// тот же ответ, что и у задачи). why у выстрела «Лука» («почему ответ верный») называет верный ответ;
+// hit — номер мишени, в которую участник уже попал (выстрел пройден, ответ ему известен).
+export function afterSolved(step: Step, variant = 0): Obj {
   const out: Obj = {};
   if (Array.isArray(step.checks)) out.checks = step.checks;
   if (step.game === 'luk' && typeof step.why === 'string' && step.why.trim()) out.why = step.why;
+  // «Лук», пройденный выстрел (план 07.12, п. 18): мишень, в которую попали, — и при возврате на шаг в другой день
+  if (step.game === 'luk' && step.answer_type === 'choice') {
+    const v = variantOf(step, variant), hit = v && v.expected !== undefined ? v.expected : step.expected;
+    if (Number.isInteger(hit)) out.hit = hit;
+  }
   if (Array.isArray(step.free_input) && !step.independent) {
     out.free_input = step.free_input.filter(isObj).map((f) => pick(f, FREE_INPUT_FIELDS));
   }
@@ -114,7 +120,7 @@ export function publicStep(step: Step, variant: number, solved = false): Obj {
     };
   }
   if (isPersonal(step.answer_type)) Object.assign(out, publicPersonal(step)); // A15б: критерии, вопросы самопроверки — тексты автора
-  return solved ? { ...out, ...afterSolved(step) } : out;
+  return solved ? { ...out, ...afterSolved(step, variant) } : out;
 }
 
 export function publicLesson(content: Obj, variantFor: (step: Step) => number, solved: Set<string> = new Set()): Obj {
