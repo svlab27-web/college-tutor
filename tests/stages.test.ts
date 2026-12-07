@@ -163,7 +163,7 @@ test('приложение участника: этап не закончен �
   // экран ниже сцены — сразу к Тьютору с соседними платформами, между верхней панелью и карточкой
   assert.match(learn, /const end=mt\+sc\.offsetHeight,top=end-H,a=Math\.max\(mt,top\+Math\.min\(hy,py\)-125\),b=Math\.min\(end,top\+Math\.max\(hy,py\)\+105\),bt=bar\?bar\.offsetHeight:0,bb=innerHeight-mp;/);
   assert.match(learn, /if\(b>bb\)window\.scrollTo\(0,Math\.max\(0,Math\.min\(a-bt,\(a\+b\)\/2-\(bt\+bb\)\/2\)\)\)/);
-  assert.match(learn, /T\.endLevels\(ss\.filter\(st=>st\.lv\.every\(j=>lvPassed\(ls\[j\]\)\)\)\.length,ss\.length\)/);
+  assert.match(learn, /T\.lmMeta\(total,3\*ss\.length,ss\.length\)/); // итог: уровней — по этапам, как в закрытой «24 ⭐ из 24 · 8 уровней»
   assert.match(learn, /say\(T\.locked\(stOfLv\(ss,ci\)\+1\)\)/);
 });
 

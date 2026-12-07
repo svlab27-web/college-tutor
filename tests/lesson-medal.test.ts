@@ -118,7 +118,7 @@ function sandbox(lesson: Any, notebook: Any): Any {
   const ctx: Any = {
     S: { lesson, notebook },
     T: {
-      lmDone: 'Урок пройден', resTitle: 'Ваш результат в тетради', resTopic: 'Ваша тема', resTopics: 'Ваши темы',
+      lmDone: 'Урок пройден', resTitle: 'Ваш результат в тетради', resTopic: 'Ваша тема', resTopics: 'Ваши темы', resReady: 'Готовность', resReadyYes: 'твёрдое «да»',
       resPts: (n: number, m: number) => `${n} из ${m} баллов`,
     },
     esc: (x: unknown) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
@@ -170,8 +170,17 @@ test('«Ваш результат в тетради»: тема с пьедес�
   assert.ok(h.indexOf('Ваша тема') < h.indexOf('Вопрос 1') && h.indexOf('Вопрос 1') < h.indexOf('Вопрос 3'));
   assert.doesNotMatch(h, /Мои темы|Оценка/); // таблица оценки — в тетради на экране «Награды», не здесь
   // «Ваши темы» с суммой — последней строкой, как в SCREENS.final закрытой v2 (п. 8а генпрогона 06.12)
-  assert.match(h, /<b>Ваши темы<\/b><p>Альфа 34 · Бета 24<\/p><\/div><\/div>$/);
-  assert.doesNotMatch(sandbox({ steps }, { q1: 'да' }).resultHtml(), /Ваши темы/); // без пьедестала — строки нет
+  // перед ней «Готовность: твёрдое «да»»: тема на пьедестале сохраняется только после «да» на все вопросы (как в закрытой)
+  assert.match(h, /<b>Готовность<\/b><p>твёрдое «да»<\/p><\/div><div class="lv-resi"><b>Ваши темы<\/b><p>Альфа 34 · Бета 24<\/p><\/div><\/div>$/);
+  assert.doesNotMatch(sandbox({ steps }, { q1: 'да' }).resultHtml(), /Ваши темы|Готовность/); // без пьедестала — строк нет
+  // строка под названием медали — как в закрытой: «24 ⭐ из 24 · 8 уровней»; без названия урока и «Уровней пройдено»;
+  // «Не сохраняется (демо)» — только когда прогресс не сохраняется
+  const win = fnSrc(learn, 'winHtml');
+  assert.match(win, /<p class="small">\$\{T\.lmMeta\(total,3\*ss\.length,ss\.length\)\}\$\{S\.canSave\?'':' · '\+T\.notSaved\}<\/p>/);
+  assert.doesNotMatch(win, /esc\(L\.title\)|T\.endLevels|T\.saved/);
+  const meta = new Function('plural', `return (${/lmMeta:(\(a,b,n\)=>`[^`]*`)/.exec(learn)![1]})`)((n: number, f: string[]) => f[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 1 : 2]);
+  assert.equal(meta(24, 24, 8), '24 ⭐ из 24 · 8 уровней');
+  assert.equal(meta(3, 6, 2), '3 ⭐ из 6 · 2 уровня');
   // заголовок шага — из урока, экранирован
   assert.match(sandbox({ steps }, { q2: 'да' }).resultHtml(), /<b>Вопрос &lt;2&gt;<\/b><p>да<\/p>/);
   // тема есть, оценки нет (или тема не из оценки) — без баллов

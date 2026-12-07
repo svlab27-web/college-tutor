@@ -404,8 +404,10 @@ export async function recallOf(sql: Sql, v: Viewer, lang: Lang, row: LessonRow, 
     const nb = await notebookOf(sql, v.user.id, src.id, srcSteps.filter((x) => r.steps.includes(x.id)));
     const items = r.steps.flatMap((id) => {
       const x = srcSteps.find((y) => y.id === id), t = nb[id];
-      if (!x || typeof t !== 'string' || !t.trim()) return [];
-      return [{ label: typeof x.result_label === 'string' && x.result_label.trim() ? x.result_label : x.title, text: t }];
+      // Подпись: название шага («Шаг 1»); текст: только сам ответ, первая строка (ответ на уточнение Тьютора идёт с новой строки)
+      const first = typeof t === 'string' ? t.split('\n').map((z) => z.trim()).find(Boolean) : undefined;
+      if (!x || !first) return [];
+      return [{ label: x.title, text: first }];
     });
     if (items.length) out[s.id] = { title: r.title, items };
   }

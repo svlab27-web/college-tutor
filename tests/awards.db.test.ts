@@ -47,7 +47,7 @@ before(async () => {
   await sql`insert into staff_assignments (user_id, group_id, role, subject_id) values (${authorId}, ${streamId}, 'teacher', ${SUBJECT})`;
   await lesson('p2', lessonOf(P2, 'Урок 2: маршрут', 2, [
     shot('l1'), shot('l2'),
-    open('q1', { result_label: 'Шаг 1' }), open('q2'), open('q3', { result_label: 'Шаг 3 и мой вклад' }),
+    open('q1', { result_label: 'Шаг 1' }), open('q2'), open('q3', { result_label: 'Шаг 3 и мой вклад', followup: { text: 'А где вы нужнее всего?', help: 'Назовите шаг.' } }),
   ], { achievement: { icon: '🗺', title: 'Первый маршрут', tip: 'Пройдите урок 2.' } }));
   await lesson('vy', lessonOf(`04-vy-${run}`, 'Выводы', 4, [
     open('q1'),
@@ -138,17 +138,19 @@ test('список уроков: достижение урока из файла
   }
 });
 
-test('GET урока: recall — шаги участника из Практики 2 с подписями; нет ответов — поля нет', opts, async () => {
+test('GET урока: recall — шаги участника из Практики 2: название шага и первая строка ответа; нет ответов — поля нет', opts, async () => {
   const p = await participant();
   const before = await call('GET', `/api/lessons/${ids.vy}`, p.tg);
   assert.equal(before.status, 200);
   assert.equal('recall' in before.body, false);
   await answer(p.tg, 'p2', 'q1', 'Составить план занятий');
   await answer(p.tg, 'p2', 'q3', 'Пробное занятие');
+  const fu = await call('POST', '/api/answer', p.tg, { lesson_id: ids.p2, step_id: 'q3', answer: 'Нужнее всего на шаге 1', hints_used: 0, followup: true, request_id: `aw-${run}-${++req}` });
+  assert.equal(fu.body.text, 'Пробное занятие\nНужнее всего на шаге 1'); // в тетради ответ на уточнение — второй строкой
   const r = await call('GET', `/api/lessons/${ids.vy}`, p.tg);
   assert.deepEqual(r.body.recall, {
-    q2: { title: 'Ваши шаги из урока 2', items: [{ label: 'Шаг 1', text: 'Составить план занятий' }, { label: 'Шаг 3 и мой вклад', text: 'Пробное занятие' }] },
-  }); // q2 без ответа и несуществующий q9 пропущены; без result_label — заголовок шага
+    q2: { title: 'Ваши шаги из урока 2', items: [{ label: 'Задание, q1', text: 'Составить план занятий' }, { label: 'Задание, q3', text: 'Пробное занятие' }] },
+  }); // подпись — название шага, не result_label; ответ на уточнение (со второй строки) не попадает; q2 без ответа и несуществующий q9 пропущены
   // ответы другого участника сюда не попадают
   const other = await participant();
   assert.equal('recall' in (await call('GET', `/api/lessons/${ids.vy}`, other.tg)).body, false);
