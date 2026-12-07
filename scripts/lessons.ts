@@ -254,6 +254,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
 
   if (Array.isArray(c.terms) && Array.isArray(c.steps)) errors.push(...termLeaks(c));
   if ('medal' in c) errors.push(...medalErrors(c.medal));
+  if ('achievement' in c) errors.push(...achievementErrors(c.achievement));
   errors.push(...courseMapErrors(c)); // остров урока на карте курса (эксперт)
 
   const steps = c.steps;
@@ -306,6 +307,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
     errors.push(...stageErrors(steps as unknown[], i, at));
     errors.push(...stageShortErrors(steps as unknown[], i, at));
     errors.push(...resultLabelErrors(s, at));
+    errors.push(...recallErrors(s, at));
     if (type === 'video') checkVideo(s, at, errors, srcs[i] >= 0);
     else if ('video' in s) errors.push(`${at}.video: только у шага с answer_type video`);
     if (type === 'code' && 'tests' in s) checkTests(s.tests, `${at}.tests`, errors);
@@ -538,6 +540,59 @@ function medalErrors(m: unknown): string[] {
   return e;
 }
 
+// Достижение урока на экране «Награды» (achievement, только эксперт; как SCREENS.awards в закрытой v2): { icon, title, tip }
+// за пройденный урок, с all: true — за весь курс. Подсказка — что сделать, чтобы получить.
+export const ACH_TITLE_MAX = 30;
+export const ACH_TIP_MAX = 120;
+function achievementErrors(a: unknown): string[] {
+  if (!isExpert()) return ['achievement: достижения — только в режиме «эксперт»'];
+  if (!isObj(a)) return ['achievement: { "icon": "🗺", "title": "Путь клиента", "tip": "Пройдите Практику 2." }'];
+  const e: string[] = [];
+  const extra = Object.keys(a).filter((k) => !['icon', 'title', 'tip', 'all'].includes(k));
+  if (extra.length) e.push(`achievement: лишние поля ${extra.join(', ')}`);
+  if (!emojiOk(a.icon)) e.push(`achievement.icon: значок-эмодзи, например «🗺» (без букв и цифр, до ${MEDAL_ICON_MAX} знаков)`);
+  if (!isStr(a.title) || Array.from(a.title as string).length > ACH_TITLE_MAX) e.push(`achievement.title: непустая строка до ${ACH_TITLE_MAX} знаков`);
+  if (!isStr(a.tip) || Array.from(a.tip as string).length > ACH_TIP_MAX) e.push(`achievement.tip: непустая строка до ${ACH_TIP_MAX} знаков`);
+  if ('all' in a && a.all !== true) e.push('achievement.all: true (за весь курс) или без поля (за этот урок)');
+  return e;
+}
+
+// Ответы из другого урока под вопросом (recall, только эксперт, только open; п. 9б генпрогона 06.12):
+// { lesson: slug урока этого курса, steps: [id шагов open того урока], title: подпись над ответами }.
+// Есть ли такой урок и шаги — проверяет loadContent (нужны все уроки курса).
+export const RECALL_TITLE_MAX = 60;
+function recallErrors(s: Obj, at: string): string[] {
+  if (!('recall' in s)) return [];
+  if (!isExpert()) return [`${at}.recall: ответы из другого урока — только в режиме «эксперт»`];
+  if (s.answer_type !== 'open') return [`${at}.recall: только у шага с answer_type open (личный вопрос)`];
+  const r = s.recall;
+  if (!isObj(r)) return [`${at}.recall: { "lesson": "slug урока", "steps": ["q1"], "title": "Ваши шаги из Практики 2" }`];
+  const e: string[] = [];
+  const extra = Object.keys(r).filter((k) => !['lesson', 'steps', 'title'].includes(k));
+  if (extra.length) e.push(`${at}.recall: лишние поля ${extra.join(', ')}`);
+  if (!(typeof r.lesson === 'string' && SLUG.test(r.lesson))) e.push(`${at}.recall.lesson: slug урока этого курса, формат 01-latinica-cherez-defis`);
+  if (!isStrArr(r.steps) || !(r.steps as string[]).length || (r.steps as string[]).length > 5) e.push(`${at}.recall.steps: от 1 до 5 id шагов того урока`);
+  if (!isStr(r.title) || Array.from(r.title as string).length > RECALL_TITLE_MAX) e.push(`${at}.recall.title: непустая строка до ${RECALL_TITLE_MAX} знаков`);
+  return e;
+}
+function recallLinkErrors(pair: LessonPair, bases: Map<string, LessonPair>): string[] {
+  const c = pair.base.content, e: string[] = [];
+  ((Array.isArray(c.steps) ? c.steps : []) as Obj[]).forEach((s, i) => {
+    if (!isObj(s) || !isObj(s.recall) || typeof s.recall.lesson !== 'string' || !isStrArr(s.recall.steps)) return;
+    const src = bases.get(`${c.subject}/${s.recall.lesson}`);
+    const at = `${pair.base.path}: steps[${i}].recall`;
+    if (!src) return e.push(`${at}.lesson: урока ${c.subject}/${s.recall.lesson} нет в content/`);
+    if (src === pair) return e.push(`${at}.lesson: урок ссылается сам на себя`);
+    const srcSteps = (Array.isArray(src.base.content.steps) ? src.base.content.steps : []) as Obj[];
+    for (const id of s.recall.steps as string[]) {
+      const x = srcSteps.find((y) => isObj(y) && y.id === id);
+      if (!x) e.push(`${at}.steps: шага «${id}» нет в уроке ${s.recall.lesson}`);
+      else if (x.answer_type !== 'open') e.push(`${at}.steps: «${id}» — не личный вопрос (answer_type open)`);
+    }
+  });
+  return e;
+}
+
 // Карта курса у эксперта (ТЗ п. 6, 06.12): значок острова, короткое название под островом и оно же для кнопки
 // «Начать …» (кого? что?: «Практику 1»). Всё необязательно: без icon — значок медали, без short — название урока.
 export const SHORT_MAX = 30;
@@ -689,6 +744,7 @@ export function loadContent(root: string): LoadResult {
     }
     pair.translations.push(t);
   }
+  for (const pair of bases.values()) errors.push(...recallLinkErrors(pair, bases)); // recall: урок и шаги есть
   return { subjects, lessons: [...bases.values()], errors };
 }
 

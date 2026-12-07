@@ -68,7 +68,7 @@ test('приложение: «Ваши баллы» — по сумме, тем�
     S: { lesson: { steps: [topics, score, q1, q2] }, notebook: {}, solved: new Set<string>(), ask: {} },
     T: { askScores: 'Ваши баллы', podPts: (n: number, m: number) => `${n} из ${m}` },
   };
-  vm.runInNewContext(`${constSrc(learn, 'esc')}${constSrc(learn, 'nbOf')}${fnSrc(learn, 'askOf')}${constSrc(learn, 'fuOf')}${constSrc(learn, 'fuPend')}${fnSrc(learn, 'askScores')}
+  vm.runInNewContext(`${constSrc(learn, 'esc')}${constSrc(learn, 'nbOf')}${fnSrc(learn, 'askOf')}${constSrc(learn, 'fuOf')}${constSrc(learn, 'fuPend')}${fnSrc(learn, 'askScores')}${fnSrc(learn, 'askRecall')}
     this.askScores=askScores;this.fuPend=fuPend;`, ctx);
   const [, , s1, s2] = ctx.S.lesson.steps;
   assert.equal(ctx.askScores(s2), '', 'оценки ещё нет — списка нет');

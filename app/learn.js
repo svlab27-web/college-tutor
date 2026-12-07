@@ -61,6 +61,10 @@
     crsLessons:n=>`${n} ${plural(n,['урок','урока','уроков'])}`,crsMedals:(a,b)=>`медалей уроков ${a} из ${b}`,crsStart:t=>`Начать ${t}`,crsCont:t=>`Продолжить ${t}`,
     crsAwards:'Мои награды и тетрадь',crsBack:'К карте курса',crsNow:'идёте сейчас',crsDone:'пройдено',crsSoon:'скоро',crsSoonTip:'Скоро откроется',prevLesson:'‹ Предыдущий урок',
     tpVoice:'Можно голосом: нажмите 🎤 на клавиатуре телефона.',resWhy:'Почему она',
+    // Эксперт: экран «Награды» (п. 1 генпрогона 06.12), как SCREENS.awards в закрытой v2; «Ваши темы» на медали — как SCREENS.final
+    awMedals:(a,b)=>`Медали уроков · ${a} из ${b}`,awAch:(a,b)=>`Достижения · ${a} из ${b}`,awNb:'Тетрадь',awMedalTip:t=>`Медаль урока «${t}»: пройдите все уровни урока.`,awNbWait:'Результат появится после урока',
+    awLuk:'Точно в цель',awLukTip:'Все выстрелы по части видео с первого раза.',awStreak:'Серия 3 дня',awStreakTip:'Заходите в урок 3 дня подряд.',resTopics:'Ваши темы',
+    resReady:'Готовность',resReadyYes:'твёрдое «да»',lmMeta:(a,b,n)=>`${a} ⭐ из ${b} · ${n} ${plural(n,['уровень','уровня','уровней'])}`,
     prevLv:'‹ Предыдущий уровень',mapLeft:n=>`осталось ${n}`,mapVideo:n=>`Видео ${n}`,mapShots:n=>`${n} ${plural(n,['выстрел','выстрела','выстрелов'])}`,mapMedal:'Медаль получена',mapGet:'Открыть медаль',
     starsHow:'Звёзды: ★★★ с первой попытки без подсказок, ★★ с первой попытки с подсказкой, ★ не с первой попытки.',starsCount:(a,b)=>`⭐ ${a} из ${b}`,endLevels:(a,b)=>`Уровней пройдено: ${a} из ${b}`,starsAria:n=>`Звёзд: ${n} из 3`,
     // A14 «Лук»: серия вопросов-мишеней, звёзды уровня по попаданиям с первого выстрела
@@ -132,6 +136,9 @@
     crsLessons:n=>`${n} сабақ`,crsMedals:(a,b)=>`сабақ медальдары ${a}/${b}`,crsStart:t=>`${t}: бастау`,crsCont:t=>`${t}: жалғастыру`,
     crsAwards:'Марапаттарым мен дәптер',crsBack:'Курс картасына',crsNow:'қазір осында',crsDone:'өтілді',crsSoon:'жақында',crsSoonTip:'Жақында ашылады',prevLesson:'‹ Алдыңғы сабақ',
     tpVoice:'Дауыспен де болады: телефон пернетақтасындағы 🎤 басыңыз.',resWhy:'Неге осы',
+    awMedals:(a,b)=>`Сабақ медальдары · ${a}/${b}`,awAch:(a,b)=>`Жетістіктер · ${a}/${b}`,awNb:'Дәптер',awMedalTip:t=>`«${t}» сабағының медалі: сабақтың барлық деңгейін өтіңіз.`,awNbWait:'Нәтиже сабақтан кейін шығады',
+    awLuk:'Дәл нысанаға',awLukTip:'Бейне бөлігі бойынша барлық атыс бірінші реттен.',awStreak:'3 күн қатарынан',awStreakTip:'Сабаққа 3 күн қатарынан кіріңіз.',resTopics:'Сіздің тақырыптарыңыз',
+    resReady:'Дайындық',resReadyYes:'нық «иә»',lmMeta:(a,b,n)=>`${a} ⭐ / ${b} · ${n} деңгей`,
     prevLv:'‹ Алдыңғы деңгей',mapLeft:n=>`${n} қалды`,mapVideo:n=>`${n}-бейне`,mapShots:n=>`${n} атыс`,mapMedal:'Медаль алынды',mapGet:'Медальді ашу',
     starsHow:'Жұлдыздар: ★★★ бірінші әрекеттен кеңессіз, ★★ бірінші әрекеттен кеңеспен, ★ бірінші әрекеттен емес.',starsCount:(a,b)=>`⭐ ${a}/${b}`,endLevels:(a,b)=>`Өтілген деңгейлер: ${a}/${b}`,starsAria:n=>`Жұлдыз: ${n}/3`,
     lukName:n=>`🏹 Садақ: ${n} сұрақ`,lukShot:(a,b)=>`Атыс ${a}/${b}`,
@@ -262,6 +269,20 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
 .lv-medal.off{filter:grayscale(1);opacity:.45}
 html[data-theme=dark] .lv-win{background:radial-gradient(90% 60% at 50% 18%,#3a3220,var(--white))}html[data-theme=dark] .lv-hi{color:#a9d6b8}
 @media (prefers-reduced-motion:reduce){.lv-mdl .rays{animation:none}}`;
+    // Эксперт: «Награды» (п. 1 генпрогона 06.12) — сетки медалей и достижений, тетрадь курса; как .grid3, .mcell, .note в закрытой v2.
+    // Под медалью урока — две кнопки в ряд, как .row2 в SCREENS.final
+    st.textContent+=`.lv-aw{padding:14px 0 24px}.lv-awh{font-family:var(--brand-h,inherit);font-weight:700;font-size:17px;letter-spacing:-.3px;margin:16px 0 10px}.lv-aw>.lv-awh:first-child{margin-top:0}
+.lv-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lv-mcell{border:0;cursor:pointer;color:var(--ink);background:var(--white);border-radius:16px;padding:10px 6px;text-align:center;font-family:inherit;font-weight:600;font-size:11.5px;line-height:1.3;overflow-wrap:anywhere}
+.lv-mcell .c{width:54px;height:54px;margin:0 auto 6px;border-radius:50%;display:grid;place-items:center;font-size:24px;background:radial-gradient(circle at 35% 30%,#f1e2b8,#c9a24a 60%,#a8843a);box-shadow:0 4px 0 #8a6c2c}
+.lv-mcell.lock .c{background:#e5e0d4;box-shadow:0 4px 0 #c9c2b2;filter:grayscale(1);opacity:.6}
+.lv-awnote{background:var(--white);border-radius:14px;padding:10px 12px;font-size:13.5px;line-height:1.4;border-left:4px solid #14213d;margin-top:10px;overflow-wrap:anywhere}.lv-awnote.off{opacity:.6}.lv-awnote>b{display:block}
+.lv-awnote .lv-nbi{margin-top:8px}.lv-awnote .lv-nbi>b{font-size:13px}.lv-row2{display:flex;gap:8px;margin-top:12px}.lv-row2 .btn{flex:1;min-width:0}
+.lv-row2 .btn.secondary{background:var(--white);color:#14213d;border:2px solid var(--line);box-shadow:none}.lv-row2 .btn.primary{background:#c9a24a;color:#1b2540;border:0;box-shadow:0 4px 0 #9a7a30}.lv-row2 .btn.primary:hover{background:#d4b05c}
+/* медаль урока, как SCREENS.final: подпись и ответ в одну строку («Моя тема: …») */
+.lv-win .lv-resi b{display:inline;font-size:inherit}.lv-win .lv-resi b::after{content:": "}.lv-win .lv-resi p{display:inline;margin:0}
+/* как .result и .k в закрытой: заголовок блока красный, строки плотно, «Ваши темы» с отступом */
+.lv-win .lv-res{font-size:14.5px;line-height:1.45}.lv-win .lv-res .eyebrow{color:#b3261e;font-size:11px;font-weight:600;letter-spacing:.6px;margin-bottom:4px}.lv-win .lv-resi{margin-top:0}.lv-win .lv-resi.tp{margin-top:8px}`;
     // A11 «Проходка»: карта уровней урока
     st.textContent+=`.lv-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.lv-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--white);border-radius:16px;padding:5px 6px 5px 12px;font-size:14px;overflow-wrap:anywhere}.lv-chip button{border:0;background:none;font-size:16px;line-height:1;padding:2px 6px;cursor:pointer;color:var(--muted)}
 .lv-crit{margin-top:12px}.lv-crit .l{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:6px}.lv-crit .l b{min-width:2ch;text-align:right}.lv-sc{display:flex;flex-wrap:wrap;gap:4px}.lv-sc button{flex:1 0 26px;min-width:26px;height:34px;border:1px solid var(--line);background:var(--white);border-radius:8px;font-family:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;padding:0}.lv-sc button.on{background:var(--green);border-color:var(--green);color:#fff}.lv-sum{display:flex;justify-content:space-between;margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--white);border:1px solid var(--line)}
@@ -423,7 +444,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function hud(o){
     if(!S.game)return '';o=o||{};
     const v=S.view,inLv=v==='step'||v==='luk'&&!S.lukSum;
-    const bk=o.back!==undefined?o.back:S.lesson?(v==='map'?'list':inLv?'map':null):null;
+    const bk=o.back!==undefined?o.back:v==='awards'?'list':S.lesson?(v==='map'?'list':inLv?'map':null):null; // «Награды» — назад к карте курса, как hud('course')
     let st=o.stars,ring=o.ring;
     if(S.lesson&&st===undefined){const ls=levels(),ss=stations(ls);
       st=[ss.reduce((a,x)=>a+Math.min(...x.lv.map(j=>lvStars(ls[j]))),0),3*ss.length];
@@ -520,7 +541,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const r=await api(`/api/lessons/${encodeURIComponent(id)}?lang=${lang}`).catch(()=>null);
     if(!r||!r.ok){say(srvMsg(r));return}
     S.lesson=r.j.lesson;S.progress=r.j.progress;S.canSave=!!r.j.can_save_progress;S.tutorOn=!!r.j.tutor;S.lastAttempt=r.j.last_attempts||{};
-    S.notebook=r.j.notebook&&typeof r.j.notebook==='object'?{...r.j.notebook}:{};S.ask={}; // A15: ответы на личные вопросы — тетрадь участника
+    S.notebook=r.j.notebook&&typeof r.j.notebook==='object'?{...r.j.notebook}:{};S.ask={};S.recall=r.j.recall&&typeof r.j.recall==='object'?r.j.recall:{}; // A15: ответы на личные вопросы — тетрадь участника; recall — из другого урока (п. 9б)
     S.tutor={};S.hints={};S.showSimple={};S.sel={};S.result={};S.reveal={};S.firstTry=null;S.indepTries=0;S.code={};S.out={};S.busy=false;S.labX={};S.first={};S.series=0;
     S.solved=new Set(S.progress&&S.progress.completed||[]);S.trOpen={};S.autoMark={};S.partDone=null;S.flow=false; // id шагов (s1, s2…) повторяются в уроках
     const steps=S.lesson.steps;const cur=S.progress&&S.progress.current_step;
@@ -811,7 +832,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function back(on){const bb=tg.BackButton;if(!bb)return;if(on&&!backOn){bb.onClick(onBack);backOn=true}on?bb.show():bb.hide()}
   function onBack(){
     if(S.game&&S.lesson&&(S.view==='step'||S.view==='luk'||S.view==='end')){S.helpOpen=null;showMap(true);return} // из уровня и с итога — на карту урока
-    if(S.lesson||root.querySelector('.lv-end')){S.helpOpen=null;reloadList()}}
+    if(S.lesson||S.view==='awards'||root.querySelector('.lv-end')){S.helpOpen=null;reloadList()}}
 
   // ── A12: Тьютор в уроке у эксперта (S.game) — позы и реакции, как в тестовой версии; в колледже — как раньше (значок) ──
   // Картинки — app/img/tutor (наш персонаж). Подпись «Тьютор» в пузыре; поза — украшение (alt пустой, текст в пузыре).
@@ -998,7 +1019,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(a==='snd'){mute=!mute;try{localStorage.setItem(MUTE,mute?'1':'0')}catch(err){}b.textContent=mute?'🔇':'🔊';b.setAttribute('aria-label',mute?T.sndOn:T.sndOff);SND.mute(mute);if(!mute)SND('step');return}
     if(a==='list'){S.helpOpen=null;reloadList();return}
     if(a==='crssoon'){say(T.crsSoonTip);return}
-    if(a==='crsend'&&b.dataset.id){open(b.dataset.id,true);return}
+    if(a==='crsend'||a==='awards'){awards();return}if(a==='awtip'){awTip(b);return} // «Мои награды и тетрадь» и «Тетрадь» на медали — экран «Награды» (п. 1)
     if(a==='map'&&S.lesson){S.helpOpen=null;showMap(true);return}
     if(a==='prevlv'&&S.lesson){const st=prevSt();if(st){S.helpOpen=null;enterLvl(st.lv[0])}return}
     if(a==='sback'&&S.lesson&&(S.view==='step'||S.view==='luk')){stepBack();return}
@@ -1113,8 +1134,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     a.fuHint=true;a.typing=true;lesson();
     setTimeout(()=>{a.typing=false;a.msgs.push({who:'ai',text:f.help,pose:'hint'});if(S.view==='step'&&S.lesson&&S.lesson.steps[S.idx]===s)lesson()},S.game?700:0)}
   const askIntro=s=>typeof s.intro==='string'&&s.intro.trim()?`<div class="lv-msgs"><div class="lv-msg ai"><b>${tName()}</b>${esc(s.intro)}</div></div>`:'';
-  // «Ваши баллы» под вопросом: темы шага score (scores.from) из тетради по сумме баллов
-  function askScores(s){const src=s.scores&&S.lesson.steps.find(x=>x.id===s.scores.from),nb=src&&src.score?nbOf(src.id):null;if(!nb||!Array.isArray(nb.rows)||!nb.rows.length)return '';
+  // «Ваши баллы» под вопросом: темы шага score (scores.from) из тетради по сумме баллов; без них — ответы из другого урока (askRecall, п. 9б)
+  function askScores(s){const src=s.scores&&S.lesson.steps.find(x=>x.id===s.scores.from),nb=src&&src.score?nbOf(src.id):null;if(!nb||!Array.isArray(nb.rows)||!nb.rows.length)return askRecall(s);
     if(!src.score.from){const c=src.score,v=nb.rows[0].values||[];return `\n\n<strong>${T.askScores}:</strong>${c.criteria.map((cr,i)=>`\n${esc((c.short||c.criteria)[i])}: ${v[i]==null?'—':T.podPts(v[i],c.max)}`).join('')}`} // самооценка: пункт и балл
     const rs=nb.rows.map(r=>({topic:r.topic,sum:r.values.reduce((x,y)=>x+y,0)})).sort((x,y)=>y.sum-x.sum);
     return `\n\n<strong>${T.askScores}:</strong>${rs.map(r=>`\n${esc(r.topic)}: ${T.podPts(r.sum,nb.max)}`).join('')}`}
@@ -1275,9 +1296,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Тетрадь: ответы участника на личные вопросы урока, по порядку шагов
   // Пункт тетради: текст (для копирования) и разметка; оценка — таблицей
   const winTopic=()=>{const p=S.lesson.steps.find(x=>x.answer_type==='podium'&&typeof (nbOf(x.id)||{}).topic==='string');return p?nbOf(p.id).topic:null}; // самопроверка ({done}) темы не даёт
-  function nbItems(){const out=[];
+  function nbItems(){const out=[],lb=x=>typeof x.result_label==='string'&&x.result_label.trim()?x.result_label:x.title; // ответ — короткой подписью, как в «Ваш результат в тетради» (п. 8б)
     for(const x of S.lesson.steps){const e=S.notebook[x.id];if(!e)continue;
-      if(x.answer_type==='open'&&typeof e==='string')out.push({t:x.title,a:e,h:`<p>${esc(e)}</p>`});
+      if(x.answer_type==='open'&&typeof e==='string')out.push({t:lb(x),a:e,h:`<p>${esc(e)}</p>`});
       else if(x.answer_type==='topics'&&e.items)out.push({t:x.title,a:e.items.map(z=>'• '+z).join('\n'),h:`<p>${esc(e.items.map(z=>'• '+z).join('\n'))}</p>`});
       else if(x.answer_type==='score'&&e.rows&&x.score&&!x.score.from){const c=x.score,v=(e.rows[0]||{}).values||[];
         out.push({t:x.title,a:c.criteria.map((cr,i)=>`${(c.short||c.criteria)[i]}: ${v[i]==null?'—':T.podPts(v[i],c.max)}`).join('\n'),h:scoreTable(x,e,null)})}
@@ -1311,6 +1332,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       else if(x.answer_type==='open'&&typeof e==='string'&&e.trim()){const nl=e.indexOf('\n'),head=nl<0?e:e.slice(0,nl);
         if(x===whyStep&&isTopic(head)){const why=nl<0?'':e.slice(nl+1).trim();if(why)out.push(`<div class="lv-resi"><b>${T.resWhy}</b><p>${esc(why)}</p></div>`);continue}
         out.push(`<div class="lv-resi"><b>${esc(typeof x.result_label==='string'&&x.result_label.trim()?x.result_label:x.title)}</b><p>${esc(e)}</p></div>`)}}
+    if(pod)out.push(`<div class="lv-resi"><b>${T.resReady}</b><p>${T.resReadyYes}</p></div>`); // тема на пьедестале сохраняется только после «да» на все вопросы — как «Готовность: твёрдое «да»» в закрытой
+    const rt=pod&&rowsFor(pod);if(rt)out.push(`<div class="lv-resi tp"><b>${T.resTopics}</b><p>${rt.rows.map(z=>`${esc(z.topic)} ${z.sum}`).join(' · ')}</p></div>`); // «Ваши темы» с суммой, как в SCREENS.final закрытой
     return out.length?`<div class="lv-res"><div class="eyebrow">${T.resTitle}</div>${out.join('')}</div>`:''}
   // Эксперт: финал урока как в закрытой v2 — медаль урока с лучами и конфетти, «Поздравляю!» без имени (решение Светланы 07.12:
   // из Telegram приходило латиницей, п. 6 генпрогона),
@@ -1318,13 +1341,13 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function winHtml(extra){
     const L=S.lesson,ls=levels(),ss=stations(ls),lm=lMedal(L);
     const total=ss.reduce((a,st)=>a+Math.min(...st.lv.map(j=>lvStars(ls[j]))),0);
-    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(''))}</p><h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p>${esc(L.title)}</p><p class="small">${T.starsCount(total,3*ss.length)} · ${T.endLevels(ss.filter(st=>st.lv.every(j=>lvPassed(ls[j]))).length,ss.length)} · ${S.canSave?T.saved:T.notSaved}</p>${extra}${resultHtml()}${collectionHtml(true)}<div class="actions" style="justify-content:center"><button type="button" class="btn secondary" data-act="map">${T.mapBack}</button><button type="button" class="btn primary" data-act="list">${useIslands(S.list.filter(l=>l.subject===S.lesson.subject))?T.crsBack:T.back}</button></div></section>`}
+    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(''))}</p><h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p class="small">${T.lmMeta(total,3*ss.length,ss.length)}${S.canSave?'':' · '+T.notSaved}</p>${extra}${resultHtml()}<div class="lv-row2"><button type="button" class="btn secondary" data-act="awards">${T.awNb}</button><button type="button" class="btn primary" data-act="list">${useIslands(S.list.filter(l=>l.subject===S.lesson.subject))?T.crsBack:T.back}</button></div></section>`}
 
   function end(){
     const L=S.lesson,tot=L.steps.length,n=S.solved.size;const p=S.progress;
     const ft=p&&p.independent?p.independent.first_try:S.firstTry;
     const indepSolved=L.steps.some(s=>s.independent&&S.solved.has(s.id)),indepHtml=indepSolved?`<p>${ft?T.firstTry:T.notFirst}</p>`:'';
-    if(S.game){back(true);S.view='end';S.justDone=null;root.innerHTML=header()+winHtml(indepHtml)+nbHtml();window.scrollTo(0,0);return} // эксперт: одна медаль урока
+    if(S.game){back(true);S.view='end';S.justDone=null;root.innerHTML=header()+winHtml(indepHtml);window.scrollTo(0,0);return} // эксперт: одна медаль урока; тетрадь — на экране «Награды» (п. 8а)
     // Значок колледжа: сохранено — считает сервер; демо — по этой сессии, той же формулой
     let md=p&&p.medal!==undefined?p.medal:null;
     if(!S.canSave&&n===tot){const hints=Object.values(S.hints).reduce((a,b)=>a+b,0),all=L.steps.every(s=>S.first[s.id]===true);
@@ -1335,6 +1358,46 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     S.view='end';
     window.scrollTo(0,0);
   }
+
+  // ── Эксперт: «Награды» — медали уроков, достижения и тетрадь курса, как SCREENS.awards в закрытой v2 (п. 1 генпрогона 06.12) ──
+  // Медали — по урокам курса (без медали и «скоро» — под замком). Достижения: «Точно в цель» (серия «Лука» сбита с первого
+  // выстрела), «Серия 3 дня», достижения уроков из файла (achievement: за урок, с all — за курс); «Ответа голосом» нет
+  // (решение Светланы 07.12). Тетрадь — только пройденные уроки, ответы с короткими подписями. Уроки и тетрадь — свежие (GET /api/notebook).
+  async function awards(){
+    if(S.lesson)S.subject=S.lesson.subject;
+    const v0=S.view,L0=S.lesson;
+    const [rl,rn]=await Promise.all([api('/api/lessons?lang='+lang).catch(()=>null),api('/api/notebook?lang='+lang).catch(()=>null)]);
+    if(S.view!==v0||S.lesson!==L0)return; // пока грузилось, участник ушёл на другой экран
+    const bad=[rl,rn].find(r=>!r||!r.ok);if(bad!==undefined){say(srvMsg(bad));return}
+    S.list=rl.j.lessons;S.canSave=!!rl.j.can_save_progress;S.stats=rl.j.stats||null;S.soon=Array.isArray(rl.j.soon)?rl.j.soon:[];
+    stopMap();S.lesson=null;S.view='awards';S.helpOpen=null;back(true);
+    S.aw={lessons:Array.isArray(rn.j.lessons)?rn.j.lessons:[],luk:typeof rn.j.luk_perfect==='boolean'?rn.j.luk_perfect:null};
+    root.innerHTML=header()+awardsHtml();window.scrollTo(0,0);
+  }
+  function awardsHtml(){
+    const ls=S.list.filter(l=>l.subject===S.subject),{all}=islandsOf(ls),A=S.aw||{lessons:[],luk:null};
+    const cell=(ic,t,on,tip)=>`<button type="button" class="lv-mcell${on?'':' lock'}" data-act="awtip" data-tip="${esc(tip)}"><span class="c" aria-hidden="true">${esc(ic)}</span>${esc(t)}</button>`;
+    const md=all.map(l=>l.soon?cell(typeof l.icon==='string'&&l.icon?l.icon:'🔒',shortOf(l),false,T.crsSoonTip):cell(lMedal(l).icon,lMedal(l).title,isDone(l),T.awMedalTip(shortOf(l))));
+    const days=Math.max(0,Number(S.stats&&S.stats.streak_days)|0),allDone=all.length>0&&all.every(l=>!l.soon&&isDone(l));
+    const ach=[...(A.luk!==null?[['🎯',T.awLuk,A.luk,T.awLukTip]]:[]),['🔥',T.awStreak,days>=3,T.awStreakTip],
+      ...all.filter(l=>!l.soon&&l.achievement).map(l=>{const a=l.achievement;return [a.icon,a.title,a.all?allDone:isDone(l),a.tip]})];
+    const nbOfL=l=>A.lessons.find(x=>x.id===l.id);
+    const nb=all.filter(l=>!l.soon&&isDone(l)&&nbOfL(l)).map(l=>{const it=nbWith(nbOfL(l),nbItems);
+      return it.length?`<div class="lv-awnote"><b>${esc(l.title)}</b>${it.map(x=>`<div class="lv-nbi"><b>${esc(x.t)}</b>${x.h}</div>`).join('')}</div>`:''}).filter(Boolean);
+    const nx=all.find(l=>!l.soon&&!isDone(l)&&nbOfL(l)); // пока пройденных с ответами нет — как в закрытой: «Результат появится после урока»
+    const wait=nx?`<div class="lv-awnote off"><b>${esc(nx.title)}</b>${T.awNbWait}</div>`:'';
+    return `<section class="lv-aw"><h2 class="lv-awh">${T.awMedals(all.filter(isDone).length,all.length)}</h2><div class="lv-grid3">${md.join('')}</div>`
+      +`<h2 class="lv-awh">${T.awAch(ach.filter(x=>x[2]).length,ach.length)}</h2><div class="lv-grid3">${ach.map(x=>cell(...x)).join('')}</div><div class="lv-awnote lv-awtip" role="status" hidden></div>`
+      +`<h2 class="lv-awh">${T.awNb}</h2>${nb.length?nb.join(''):wait}</section>`;
+  }
+  // Подсказка под значком: что сделать, чтобы получить (как data-tip в закрытой), без перерисовки экрана
+  function awTip(b){const t=root.querySelector('.lv-awtip');if(t){t.hidden=false;t.textContent=b.dataset.tip||''}}
+  // Тетрадь другого урока (экран «Награды»): те же nbItems по шагам и тетради урока из GET /api/notebook
+  function nbWith(n,fn){const L=S.lesson,N=S.notebook;S.lesson={steps:Array.isArray(n.steps)?n.steps:[],title:''};S.notebook=n.notebook&&typeof n.notebook==='object'?n.notebook:{};
+    try{return fn()}finally{S.lesson=L;S.notebook=N}}
+  // Ответы из другого урока под вопросом (recall в файле урока, п. 9б): «Ваши шаги из Практики 2» в Выводах, как «Ваши баллы» в П3
+  function askRecall(s){const r=S.recall&&S.recall[s.id];if(!r||!Array.isArray(r.items)||!r.items.length)return '';
+    return `\n\n<strong>${esc(r.title)}:</strong>${r.items.map(x=>`\n${esc(x.label)}: ${esc(x.text)}`).join('')}`}
 
   async function reloadList(){
     const r=await api('/api/lessons?lang='+lang).catch(()=>null);

@@ -23,10 +23,13 @@ import {
   checkAnswer,
   hiddenFeedback,
   kzDate,
+  lessonAchievement,
   lessonMedal,
+  lukSeries,
   medalOf,
   starsOf,
   publicLesson,
+  publicStep,
   stepsOf,
   streakOf,
   summarize,
@@ -278,6 +281,7 @@ export async function getLessons(req: Request): Promise<Response> {
     const hints = sr.reduce((n, x) => n + (x.hints || 0), 0);
     const ind = sr.find((x) => x.independent);
     const medal = lessonMedal(content); // эксперт: название и значок медали урока (главная, коллекция медалей)
+    const achievement = isExpert() ? lessonAchievement(content) : null; // эксперт: достижение урока на экране «Награды»
     return {
       id: row.id,
       subject: row.subject_id,
@@ -293,6 +297,7 @@ export async function getLessons(req: Request): Promise<Response> {
       is_published: row.is_published,
       steps_total: stepsOf(content).length,
       ...(medal ? { medal } : {}),
+      ...(achievement ? { achievement } : {}),
       progress: p
         ? {
             completed_steps: p.completed_steps,
@@ -397,7 +402,69 @@ export async function getLesson(req: Request): Promise<Response> {
     }
   }
   const notebook = v.user && v.canSave ? await notebookOf(sql, v.user.id, row.id, stepsOf(content)) : {};
-  return json(200, { can_save_progress: v.canSave, tutor, lesson, progress, last_attempts: lastAttempts, notebook });
+  const recall = v.user && v.canSave ? await recallOf(sql, v, langOf(req), row, stepsOf(content)) : {};
+  return json(200, { can_save_progress: v.canSave, tutor, lesson, progress, last_attempts: lastAttempts, notebook, ...(Object.keys(recall).length ? { recall } : {}) });
+}
+
+/**
+ * Ответы из другого урока под вопросом (эксперт, п. 9б генпрогона 06.12): шаг open с recall { lesson: slug урока этого
+ * курса, steps: [id шагов open], title } — под вопросом «Какие 3 шага…» в Выводах участник видит свои шаги из Практики 2,
+ * как «Ваши баллы» в Практике 3. По шагу — подпись (result_label, иначе заголовок) и ответ из тетради; ответов нет — пусто.
+ */
+export async function recallOf(sql: Sql, v: Viewer, lang: Lang, row: LessonRow, steps: Step[]): Promise<Record<string, { title: string; items: { label: string; text: string }[] }>> {
+  const want = steps.filter((s) => s.answer_type === 'open' && isRecall(s.recall));
+  if (!want.length || !v.user) return {};
+  const all = await loadLessons(sql, v, lang);
+  const out: Record<string, { title: string; items: { label: string; text: string }[] }> = {};
+  for (const s of want) {
+    const r = s.recall as { lesson: string; steps: string[]; title: string };
+    const src = all.find((l) => l.subject_id === row.subject_id && l.slug === r.lesson && l.id !== row.id);
+    if (!src) continue;
+    const srcSteps = stepsOf(contentOf(src).content);
+    const nb = await notebookOf(sql, v.user.id, src.id, srcSteps.filter((x) => r.steps.includes(x.id)));
+    const items = r.steps.flatMap((id) => {
+      const x = srcSteps.find((y) => y.id === id), t = nb[id];
+      // Подпись: название шага («Шаг 1»); текст: только сам ответ, первая строка (ответ на уточнение Тьютора идёт с новой строки)
+      const first = typeof t === 'string' ? t.split('\n').map((z) => z.trim()).find(Boolean) : undefined;
+      if (!x || !first) return [];
+      return [{ label: x.title, text: first }];
+    });
+    if (items.length) out[s.id] = { title: r.title, items };
+  }
+  return out;
+}
+const isRecall = (r: unknown): boolean =>
+  !!r && typeof r === 'object' && typeof (r as Obj).lesson === 'string' && typeof (r as Obj).title === 'string' &&
+  Array.isArray((r as Obj).steps) && ((r as Obj).steps as unknown[]).every((x) => typeof x === 'string');
+
+/**
+ * Тетрадь курса и награды (эксперт, п. 1 генпрогона 06.12): ответы участника по всем урокам одним запросом — экран
+ * «Награды», как SCREENS.awards в закрытой v2. GET /api/notebook?lang= — { lessons: [{ id, steps, notebook }], luk_perfect }:
+ * по уроку шаги с ответами в тетрадь (open и личные задания, как участник видит их в уроке) и его тетрадь; luk_perfect —
+ * хоть одна серия «Лука» сбита вся с первого выстрела («Точно в цель»), null — в курсе нет «Лука».
+ * Только самому участнику и только с согласиями, как тетрадь в GET урока; демо и без согласий — пусто.
+ */
+export async function getNotebook(req: Request): Promise<Response> {
+  const sql = db();
+  const v = await viewer(sql, req);
+  const rows = await loadLessons(sql, v, langOf(req));
+  const series = rows.map((row) => ({ row, ids: lukSeries(stepsOf(contentOf(row).content)) }));
+  const anyLuk = series.some((x) => x.ids.length > 0);
+  if (!v.user || !v.canSave) return json(200, { lessons: [], luk_perfect: anyLuk ? false : null });
+  const userId = v.user.id;
+  const first = await sql<{ lesson_id: string; step_id: string; first_correct: boolean | null }[]>`
+    select lesson_id, step_id, (array_agg(is_correct order by created_at))[1] as first_correct
+      from attempts where user_id = ${userId} group by lesson_id, step_id`;
+  const hit = (lessonId: string, stepId: string) => first.some((f) => f.lesson_id === lessonId && f.step_id === stepId && f.first_correct === true);
+  const seed = seedOf(v);
+  const lessons: Obj[] = [];
+  for (const row of rows) {
+    const steps = stepsOf(contentOf(row).content).filter((s) => s.answer_type === 'open' || isPersonal(s.answer_type));
+    if (!steps.length) continue;
+    lessons.push({ id: row.id, steps: steps.map((s) => publicStep(s, variantIndex(seed, row.id, s))), notebook: await notebookOf(sql, userId, row.id, steps) });
+  }
+  const perfect = series.some((x) => x.ids.some((ids) => ids.every((id) => hit(x.row.id, id))));
+  return json(200, { lessons, luk_perfect: anyLuk ? perfect : null });
 }
 
 export async function postAnswer(req: Request): Promise<Response> {

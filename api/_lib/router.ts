@@ -46,7 +46,7 @@ import { getEdition } from './routes/edition';
 import { health } from './routes/health';
 import { postHelp } from './routes/help';
 import { postRestart } from './routes/restart';
-import { getLesson, getLessons, postAnswer } from './routes/lessons';
+import { getLesson, getLessons, getNotebook, postAnswer } from './routes/lessons';
 import { getMe, postJoin, postMe } from './routes/me';
 import { deleteLessonFile, getLessonFile, postLessonFiles, postLessonFileSend } from './routes/lessonFiles';
 import { getCuratorProgress } from './routes/progress';
@@ -83,6 +83,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/cron/reports': { GET: getCronReports },
   '/api/curator/help': { GET: getCuratorHelp },
   '/api/lessons': { GET: getLessons },
+  '/api/notebook': { GET: getNotebook }, // эксперт: тетрадь курса и награды (п. 1 генпрогона 06.12)
   '/api/answer': { POST: postAnswer },
   '/api/tutor': { POST: postTutor },
   '/api/admin/ai-cases': { GET: getAiCasesRun, POST: postAiCasesRun },

@@ -504,6 +504,35 @@ export function lessonMedal(content: Obj): LessonMedal | null {
     : null;
 }
 
+// Достижение урока на экране «Награды» у эксперта (поле урока achievement, только expert; как SCREENS.awards в закрытой v2):
+// { icon, title, tip } — за пройденный урок («Путь клиента» за Практику 2), с all: true — за весь курс («Мастер-класс»).
+// Тексты — из файла урока; битое поле — без достижения.
+export interface LessonAchievement {
+  icon: string;
+  title: string;
+  tip: string;
+  all?: true;
+}
+export function lessonAchievement(content: Obj): LessonAchievement | null {
+  const a = content.achievement;
+  if (!isObj(a)) return null;
+  const ok = (v: unknown) => typeof v === 'string' && !!v.trim();
+  if (!ok(a.icon) || !ok(a.title) || !ok(a.tip)) return null;
+  return { icon: a.icon as string, title: a.title as string, tip: a.tip as string, ...(a.all === true ? { all: true as const } : {}) };
+}
+
+// Серии «Лука» урока: подряд идущие выстрелы (game: luk) — один уровень, как levels() в приложении (lessons:check не даёт
+// этапу разделить серию). Для достижения «Точно в цель»: серия сбита вся с первого выстрела.
+export function lukSeries(steps: Step[]): string[][] {
+  const out: string[][] = [];
+  steps.forEach((s, i) => {
+    if (s.game !== 'luk') return;
+    if (i > 0 && steps[i - 1].game === 'luk') out[out.length - 1].push(s.id);
+    else out.push([s.id]);
+  });
+  return out;
+}
+
 // ── Серия дней подряд (по дате Казахстана — kzDate из profile.ts) ──
 export { kzDate } from './profile';
 
