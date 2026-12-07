@@ -142,7 +142,7 @@ test('путь вверх к вершине (Светлана 07.12): первы
   assert.match(html, /<path d="M231 333 C [^"]+" fill="none" stroke="#C9A24A" stroke-width="5" stroke-dasharray="1 11"/);
   assert.doesNotMatch(learn, /#e4e8f1|#C9A879/);
   assert.match(learn, /\.lv-course\{[^}]*background:#FBF8F1;/);
-  assert.match(learn, /\.lv-isl\.now \.disc\{background:radial-gradient\([^)]*#B3261E 75%\);[^}]*outline:3px solid #B3261E;/);
+  assert.match(learn, /\.lv-isl\.now \.disc\{background:radial-gradient\([^)]*#CC3B30 85%\);[^}]*outline:3px solid #B3261E;/);
   assert.match(learn, /\.lv-ctut\.flip\{scale:-1 1\}/);
 });
 
@@ -208,8 +208,8 @@ test('приложение: «‹ Предыдущий урок» в нижне�
 });
 
 test('цвета Бахытжан на карте курса (Светлана 07.12): маленькие объёмные тёмно-синие «таблетки», текущий — ярко-красный, Тьютор крупнее', () => {
-  assert.match(learn, /\.lv-isl \.disc\{display:grid;place-items:center;width:56px;height:38px;[^}]*background:radial-gradient\([^)]*#14213D 75%\);box-shadow:0 6px 0 #0A1228/);
-  assert.match(learn, /\.lv-isl\.now \.disc\{background:radial-gradient\([^)]*#B3261E 75%\);[^}]*outline:3px solid #B3261E;/);
+  assert.match(learn, /\.lv-isl \.disc\{display:grid;place-items:center;width:62px;height:38px;[^}]*background:radial-gradient\([^)]*#33498A 85%\);box-shadow:inset 0 -3px 0 #ffffff18,0 4px 0 #22345F,0 9px 0 #14213D,/);
+  assert.match(learn, /\.lv-isl\.now \.disc\{background:radial-gradient\([^)]*#CC3B30 85%\);[^}]*outline:3px solid #B3261E;/);
   assert.doesNotMatch(learn, /#f1e5c2|#d2b67e|#b39463/); // «пряников» больше нет
   assert.match(learn, /\.lv-ctut\{position:absolute;width:96px;height:144px;/);
 });

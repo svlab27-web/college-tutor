@@ -397,12 +397,12 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 .lv-hud~.lv-head>.btn.plain[data-act]{display:none}
 @media(max-width:360px){.lv-hud{gap:6px;padding:8px 10px}.lv-pill{padding:5px 8px}}`;
     // Эксперт: карта курса (острова), как в закрытой v2; трава островов — песок фирменного вида (зелёного у эксперта нет, A2).
-    // Цвета Бахытжан (Светлана 07.12): уроки — маленькие объёмные тёмно-синие «таблетки» (блик сверху, бортик снизу), текущий — ярко-красный с кольцом, между ними золотой пунктир
+    // Цвета Бахытжан (Светлана 07.12): уроки — маленькие объёмные синие «таблетки» (вариант C: крышка светлее, бортик в два слоя темнее), текущий — ярко-красный с кольцом, между ними золотой пунктир
     st.textContent+=`.lv-course{position:relative;max-width:420px;margin:12px auto 0;border-radius:16px;background:#FBF8F1;border:1px solid #E6E0D2}.lv-course svg{position:absolute;left:0;top:0;width:100%;height:100%}
 .lv-isl{position:absolute;width:110px;padding:0;border:0;background:none;text-align:center;font-family:inherit;font-size:12px;font-weight:600;line-height:1.25;color:var(--ink);cursor:pointer;overflow-wrap:anywhere;z-index:1}
-.lv-isl .disc{display:grid;place-items:center;width:56px;height:38px;margin:0 auto 9px;border-radius:50%;font-size:18px;background:radial-gradient(60% 60% at 50% 30%,#3A4F7E,#14213D 75%);box-shadow:0 6px 0 #0A1228,0 10px 12px #14213D40}
-.lv-isl.soon{color:var(--muted)}.lv-isl.soon .disc{background:radial-gradient(60% 60% at 50% 30%,#E5E0D4,#C9C4B8 75%);box-shadow:0 6px 0 #ADA798}
-.lv-isl.now .disc{background:radial-gradient(60% 60% at 50% 30%,#E0554B,#B3261E 75%);box-shadow:0 6px 0 #7E1A15,0 10px 12px #B3261E40;outline:3px solid #B3261E;outline-offset:3px;animation:lvcpulse 1.6s infinite}@keyframes lvcpulse{50%{outline-offset:7px}}
+.lv-isl .disc{display:grid;place-items:center;width:62px;height:38px;margin:0 auto 13px;border-radius:50%;font-size:18px;background:radial-gradient(70% 70% at 50% 30%,#5A71A8,#33498A 85%);box-shadow:inset 0 -3px 0 #ffffff18,0 4px 0 #22345F,0 9px 0 #14213D,0 13px 12px #14213D40}
+.lv-isl.soon{color:var(--muted)}.lv-isl.soon .disc{background:radial-gradient(70% 70% at 50% 30%,#EEEAE0,#D2CCBE 85%);box-shadow:0 4px 0 #BDB6A6,0 9px 0 #A39C8C}
+.lv-isl.now .disc{background:radial-gradient(70% 70% at 50% 30%,#EF7268,#CC3B30 85%);box-shadow:inset 0 -3px 0 #ffffff22,0 4px 0 #A12119,0 9px 0 #7A1610,0 13px 12px #B3261E40;outline:3px solid #B3261E;outline-offset:3px;animation:lvcpulse 1.6s infinite}@keyframes lvcpulse{50%{outline-offset:7px}}
 .lv-isl small{display:block;font-size:11px;font-weight:600}.lv-isn{color:#b3261e}.lv-isd{color:#14213d}.lv-iss{color:#1e2f55}
 .lv-isl:focus-visible{outline:2px solid #c9a24a;outline-offset:4px;border-radius:12px}
 @media (max-width:351px){.lv-course{margin-left:-16px;margin-right:-16px;border-radius:0;border-width:1px 0}}.lv-ctut{position:absolute;width:96px;height:144px;object-fit:contain;pointer-events:none;z-index:2}.lv-ctut.flip{scale:-1 1}.lv-ctut.go{transition:left .7s ease-in-out,top .7s ease-in-out;animation:lvchop .7s ease-in-out}@keyframes lvchop{50%{transform:translateY(-26px)}}
