@@ -171,6 +171,22 @@ test('кабинет: права автора, ссылка вместо вид�
   const doc = l.files.find((f: any) => f.slot === 'lesson');
   assert.ok(!JSON.stringify(l.files).includes('DOC_')); // file_id Telegram в кабинет не уходит
 
+  // Пояснение к файлу для участников (миграция 020): только автор курса, до 400 знаков, только у файлов «Материалов урока»
+  assert.equal(doc.note, '');
+  const note = (tg: number, file_id: unknown, text: unknown) => call('POST', '/api/curator/lesson-files', tg, { action: 'note', lesson_id: lessonId, file_id, note: text });
+  assert.equal((await note(strangerTg, doc.id, 'Чужое')).status, 403);
+  assert.equal((await note(authorTg, doc.id, 'я'.repeat(401))).status, 400);
+  assert.equal((await note(authorTg, doc.id, 42)).status, 400);
+  assert.equal((await note(authorTg, step.id, 'К видео шага')).status, 404); // у видео шага пояснения нет
+  assert.equal((await note(authorTg, 'не-uuid', 'Текст')).status, 404);
+  const stored = await note(authorTg, doc.id, '  Что внутри.\r\nЗачем оно вам.  ');
+  assert.equal(stored.status, 200);
+  assert.equal(stored.body.note, 'Что внутри.\nЗачем оно вам.');
+  assert.equal((await note(authorTg, doc.id, 'я'.repeat(400))).status, 200); // ровно 400 — можно
+  await note(authorTg, doc.id, 'Что внутри.');
+  const p2 = await call('GET', `/api/curator/progress?group_id=${groupId}`, authorTg);
+  assert.equal(p2.body.lessons.find((x: any) => x.id === lessonId).files.find((f: any) => f.id === doc.id).note, 'Что внутри.');
+
   assert.equal((await call('DELETE', `/api/curator/lesson-files/${doc.id}`, strangerTg)).status, 404);
   assert.equal((await call('DELETE', `/api/curator/lesson-files/${doc.id}`, authorTg)).status, 200);
   const [{ n }] = await db()<{ n: number }[]>`select count(*)::int as n from lesson_files where id = ${doc.id}`;
@@ -207,4 +223,8 @@ test('участник: видео до 20 МБ — плеер по нашей �
   const mats = applyFiles(base, [f({ slot: 'lesson', kind: 'document', title: 'Тетрадь', size: 300_000 })], 7) as any;
   assert.equal(mats.files[0].title, 'Тетрадь');
   assert.match(mats.files[0].src, /^\/api\/lesson-file\?/);
+  assert.ok(!('note' in mats.files[0]), 'без пояснения — поля note нет');
+  const noted = applyFiles(base, [f({ slot: 'lesson', kind: 'document', title: 'Тетрадь', size: 300_000, note: '  Что внутри.  ' })], 7) as any;
+  assert.equal(noted.files[0].note, 'Что внутри.');
+  assert.ok(!('note' in (applyFiles(base, [f({ slot: 'lesson', kind: 'document', note: '   ' })], 7) as any).files[0]));
 });

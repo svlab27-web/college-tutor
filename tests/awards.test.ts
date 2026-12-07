@@ -174,7 +174,7 @@ test('«Ваши шаги из Практики 2» под вопросом: п�
 
 test('переходы: «Мои награды и тетрадь» и «Тетрадь» на медали — «Награды»; назад — к карте курса', () => {
   assert.match(learn, /if\(a==='crsend'\|\|a==='awards'\)\{awards\(\);return\}if\(a==='awtip'\)\{awTip\(b\);return\}/);
-  assert.match(learn, /const bk=o\.back!==undefined\?o\.back:v==='awards'\?'list':/);
+  assert.match(learn, /const bk=o\.back!==undefined\?o\.back:v==='awards'\?\(S\.awFrom\?'awback':'list'\):/); // из «Материалов урока» — к карте урока (lesson-materials.test)
   assert.match(learn, /if\(S\.lesson\|\|S\.view==='awards'\|\|root\.querySelector\('\.lv-end'\)\)\{S\.helpOpen=null;reloadList\(\)\}\}/);
   // свежие уроки и тетрадь с сервера; ушёл с экрана, пока грузилось — экран не подменяем
   const aw = fnSrc(learn, 'awards');

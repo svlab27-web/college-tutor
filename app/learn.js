@@ -87,7 +87,9 @@
     vChat:'▶ Прислать видео в чат',vChatNote:'Видео большое: бот пришлёт его в чат. Посмотрите и вернитесь сюда, чтобы отметить просмотр.',
     vPart:(a,b)=>`Видео урока, часть ${a} из ${b}`,vRange:(a,b)=>`Смотрите с ${a} до ${b}`,vPartHow:'Видео само остановится в конце части, дальше вопросы.',vWatchOn:'▶ Смотреть дальше',vRewatch:'▶ Пересмотреть часть',toMap:'К карте урока',
     vSent:'Видео в чате с ботом. Посмотрите и вернитесь к уроку.',vNone:'Видео появится здесь, когда автор курса его загрузит.',
-    mats:'📎 Материалы урока',matOpen:'Открыть',matChat:'Прислать в чат',matSent:'Файл в чате с ботом.'
+    mats:'📎 Материалы урока',matOpen:'Открыть',matChat:'Прислать в чат',matSent:'Файл в чате с ботом.',
+    matsHint:'Файлы автора курса к этому уроку. Нажмите «Открыть», чтобы посмотреть или скачать файл.',
+    myNbAbout:'Ваши ответы из всех уроков курса. Тьютор записывает их сам, по ходу уроков.',myNbEmpty:'Пока здесь пусто: ответы появятся, когда вы начнёте выполнять задания.'
   },kk:{
     brand:'Менің колледжім',all:'← Барлық сабақтар',week:n=>`${n}-апта`,extra:'Қосымша',min:'мин',
     start:'Бастау',cont:'Жалғастыру',done:'Өтілді ✓',again:'Қайталау',
@@ -156,7 +158,9 @@
     vChat:'▶ Бейнені чатқа жіберу',vChatNote:'Бейне үлкен: бот оны чатқа жібереді. Көріп болған соң, белгі қою үшін осында оралыңыз.',
     vPart:(a,b)=>`Бейнесабақ, ${b} бөлімнің ${a}-бөлімі`,vRange:(a,b)=>`${a} бастап ${b} дейін көріңіз`,vPartHow:'Бөлім соңында бейне өзі тоқтайды, одан кейін сұрақтар.',vWatchOn:'▶ Әрі қарай көру',vRewatch:'▶ Бөлімді қайта көру',toMap:'Сабақ картасына',
     vSent:'Бейне ботпен чатта. Көріп, сабаққа оралыңыз.',vNone:'Бейне курс авторы жүктегенде осында пайда болады.',
-    mats:'📎 Сабақ материалдары',matOpen:'Ашу',matChat:'Чатқа жіберу',matSent:'Файл ботпен чатта.'
+    mats:'📎 Сабақ материалдары',matOpen:'Ашу',matChat:'Чатқа жіберу',matSent:'Файл ботпен чатта.',
+    matsHint:'Курс авторының осы сабаққа арналған файлдары. Файлды көру немесе жүктеп алу үшін «Ашу» батырмасын басыңыз.',
+    myNbAbout:'Курстың барлық сабақтарындағы жауаптарыңыз. Тьютор оларды сабақ барысында өзі жазып отырады.',myNbEmpty:'Әзірге бос: тапсырмаларды орындай бастағанда жауаптар осында пайда болады.'
   }}[lang];
 
   const plural=(n,f)=>{const a=Math.abs(n)%100,b=a%10;return a>10&&a<20?f[2]:b===1?f[0]:b>=2&&b<=4?f[1]:f[2]};
@@ -206,7 +210,7 @@
   wait.textContent='html.lv-wait .app{visibility:hidden}';document.head.appendChild(wait);html.classList.add('lv-wait');
   const showProto=()=>html.classList.remove('lv-wait');setTimeout(()=>(window.EdReady||Promise.resolve()).then(()=>{if(!(window.Ed&&window.Ed.expert))showProto()}),5000); // в expert прототипа колледжа нет — ждём режим
 
-  const S={marked:{},tutor:{},busy:false,code:{},out:{},labX:{},first:{},stats:null,helpOpen:null,me:null,canSave:false,list:[],subject:null,lesson:null,progress:null,idx:0,hints:{},showSimple:{},sel:{},result:{},reveal:{},solved:new Set(),firstTry:null,trOpen:{},autoMark:{},game:false,view:'list',justDone:null,neutral:new Set(),entered:null,miss:{},lukSum:false,lukAnim:null,mapT:[]};
+  const S={marked:{},tutor:{},busy:false,awFrom:null,code:{},out:{},labX:{},first:{},stats:null,helpOpen:null,me:null,canSave:false,list:[],subject:null,lesson:null,progress:null,idx:0,hints:{},showSimple:{},sel:{},result:{},reveal:{},solved:new Set(),firstTry:null,trOpen:{},autoMark:{},game:false,view:'list',justDone:null,neutral:new Set(),entered:null,miss:{},lukSum:false,lukAnim:null,mapT:[]};
   // Таймеры прыжка Тьютора на карте: уходим с карты (уровень, список, новая карта) — снимаем, чтобы старый прыжок не дорисовался
   const stopMap=()=>{for(const t of S.mapT){clearTimeout(t);clearInterval(t)}S.mapT=[]};
   // Кнопка «Назад» Telegram работает в Telegram 6.1+; без неё (браузер, стенд, старый клиент) над картой своя «‹ Все уроки»
@@ -257,7 +261,7 @@ html[data-theme=dark] .lv-hints p{background:#1c2721}.lv-done{color:#39784a;font
 .lv-small{font-size:12px;padding:6px 0}.lv-stats{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}.lv-stats span{border:1px solid var(--line);background:var(--white);border-radius:20px;padding:6px 12px;font-size:12px;font-weight:600}.lv-lab{margin:16px 0 4px;padding:14px;border:1px dashed #9cb98a;border-radius:12px;background:#f6f9ef}html[data-theme=dark] .lv-lab{background:#18221d;border-color:#4f6b48}.lv-lab table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.lv-lab td,.lv-lab th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}.lv-lab th{font-size:11px;color:var(--muted);font-weight:500}.lv-lab .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.lv-lab input{width:140px}.lv-medal{font-size:44px;line-height:1;margin-bottom:8px}.lv-term{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline dotted #5c8f63 2px;text-underline-offset:3px;cursor:help}.lv-tutor{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.lv-tbtns{display:flex;gap:8px;flex-wrap:wrap}.lv-terms{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.lv-terms span{font-size:12px;color:var(--muted)}.lv-terms button{border:1px dashed #9cb98a;background:transparent;color:var(--ink);border-radius:16px;padding:4px 10px;font-size:12px;cursor:pointer}.lv-msgs{display:grid;gap:8px;margin-top:10px}.lv-msg{max-width:88%;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}.lv-msg.me{justify-self:end;background:#eef0ea}.lv-msg.ai{justify-self:start;background:#e6f1df;border:1px solid #cfe2c2}.lv-msg.ai b{display:block;font-size:11px;color:#3a6b4a;margin-bottom:3px}.lv-msg.ai.fb{background:#f4f1e6;border-color:#e2dcc5}.lv-msg.ai.fb b{color:#7a6a3a}html[data-theme=dark] .lv-msg.ai.fb{background:#2a2719;border-color:#4a4430}.lv-msg code{font:12.5px ui-monospace,SFMono-Regular,Consolas,monospace;background:#0000000d;border-radius:4px;padding:0 4px}.lv-msg.note{justify-self:start;background:transparent;border:0;padding:0 4px;font-size:12px;color:var(--muted)}html[data-theme=dark] .lv-msg.me{background:#26302b}html[data-theme=dark] .lv-msg.ai{background:#1c2b22;border-color:#2f4a38}html[data-theme=dark] .lv-msg.ai b{color:#9fcfa9}.lv-ask{margin-top:10px}.lv-ask textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--white);color:var(--ink)}.lv-ask .row{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}.lv-ask .cnt{font-size:12px;color:var(--muted);margin-left:auto}.lv-end{text-align:center;padding:28px 10px}.lv-end .badge{margin:0 auto 16px}`;
     st.textContent+=`.lv-video{margin:14px 0 4px}.lv-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
 .lv-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.lv-video video{display:block;width:100%;max-height:70vh;border-radius:12px;background:#000}
-.lv-video .lv-small{display:inline-block;margin-top:6px}.lv-mats{display:grid;gap:8px;margin-top:8px}.lv-mat{display:flex;gap:10px;align-items:center}.lv-mat .grow{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}.lv-tr{margin:12px 0 0}.lv-tr summary{cursor:pointer;font-size:13px;font-weight:600}.lv-tr p{margin:8px 0 0}`;
+.lv-video .lv-small{display:inline-block;margin-top:6px}.lv-mats{display:grid;gap:8px;margin-top:8px}.lv-matd summary,.lv-mynb summary{cursor:pointer;list-style:none}.lv-matd summary::-webkit-details-marker,.lv-mynb summary::-webkit-details-marker{display:none}.lv-matd summary::before,.lv-mynb summary::before{content:'▸';display:inline-block;width:1.1em;transition:transform .15s}.lv-matd[open] summary::before,.lv-mynb details[open] summary::before{transform:rotate(90deg)}.lv-matd p{margin:6px 0 2px 1.1em;font-size:13px;color:var(--muted);white-space:pre-wrap}.lv-matsh{margin:10px 0 0;color:var(--muted)}.lv-mynb{position:relative;margin-top:10px;padding:11px 12px;border-radius:12px;background:var(--green);color:#fff}.lv-mynb summary{font-weight:700;padding-right:96px}.lv-mynb p{margin:8px 0 0 1.1em;font-size:13px;line-height:1.45;opacity:.9}.lv-mynbgo{position:absolute;right:10px;top:7px;border:0;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;font-weight:700;background:var(--lime);color:var(--green);cursor:pointer}.lv-mat{display:flex;gap:10px;align-items:center}.lv-mat .grow{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}.lv-tr{margin:12px 0 0}.lv-tr summary{cursor:pointer;font-size:13px;font-weight:600}.lv-tr p{margin:8px 0 0}`;
     // Эксперт: медаль урока на финале — монета с лентой и вращающимися лучами, как в закрытой v2; результат из тетради
     st.textContent+=`.lv-win{position:relative;overflow:hidden;padding-top:8px;background:radial-gradient(90% 60% at 50% 18%,#f7edd3,var(--white))}.lv-win>:not(.lv-confw){position:relative;z-index:1}
 .lv-mdl{position:relative;width:150px;height:150px;margin:46px auto 12px}.lv-mdl .rays{position:absolute;inset:-40px;border-radius:50%;background:repeating-conic-gradient(#e3c77e66 0 8deg,transparent 8deg 16deg);animation:lvspin 14s linear infinite}
@@ -444,7 +448,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function hud(o){
     if(!S.game)return '';o=o||{};
     const v=S.view,inLv=v==='step'||v==='luk'&&!S.lukSum;
-    const bk=o.back!==undefined?o.back:v==='awards'?'list':S.lesson?(v==='map'?'list':inLv?'map':null):null; // «Награды» — назад к карте курса, как hud('course')
+    const bk=o.back!==undefined?o.back:v==='awards'?(S.awFrom?'awback':'list'):S.lesson?(v==='map'?'list':inLv?'map':null):null; // «Награды» — назад к карте курса, как hud('course')
     let st=o.stars,ring=o.ring;
     if(S.lesson&&st===undefined){const ls=levels(),ss=stations(ls);
       st=[ss.reduce((a,x)=>a+Math.min(...x.lv.map(j=>lvStars(ls[j]))),0),3*ss.length];
@@ -456,7 +460,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 
   // ── Список уроков ─────────────────────────────────────────
   function list(){
-    stopMap();S.lesson=null;S.view='list';back(false);
+    stopMap();S.lesson=null;S.view='list';S.awFrom=null;back(false);
     const subs=[...new Set(S.list.map(l=>l.subject))];
     const tabs=subs.length>1?`<div class="lv-tabs" role="tablist">${subs.map(s=>`<button type="button" role="tab" data-sub="${esc(s)}" class="${s===S.subject?'on':''}" aria-selected="${s===S.subject}">${esc((S.list.find(l=>l.subject===s)||{}).subject_title||T.subjects[s]||s)}</button>`).join('')}</div>`:'';
     const ls=S.list.filter(l=>l.subject===S.subject);
@@ -806,11 +810,23 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     return `<div class="lv-video">${mins}${body}</div>${tr}`;
   }
   // Материалы урока для участников (тетрадь, файлы): открыть по ссылке или прислать в чат
+  // Колледж: только файлы, как раньше. Эксперт (страница 1 урока, план 07.12): первой строкой «📓 Моя тетрадь» — открывает
+  // экран «Награды» с тетрадью курса, «‹ Назад» оттуда — снова к карте урока; пояснения у тетради и у файлов — по ▸
+  // (пояснение к файлу пишет автор курса в кабинете, миграция 020)
   function matsHtml(){
-    const fs=Array.isArray(S.lesson&&S.lesson.files)?S.lesson.files:[];if(!fs.length)return '';
+    const fs=Array.isArray(S.lesson&&S.lesson.files)?S.lesson.files:[];if(!S.game&&!fs.length)return '';
     const ic={video:'🎬',audio:'🎧',photo:'🖼',document:'📄'};
-    return `<section class="card" style="margin-bottom:12px"><b>${T.mats}</b><div class="lv-mats">${fs.map(f=>{const src=ownSrc(f.src);
-      return `<div class="lv-mat"><span aria-hidden="true">${ic[f.kind]||'📄'}</span><span class="grow">${esc(f.title)}</span>${src?`<a class="btn secondary lv-small" href="${esc(src)}" target="_blank" rel="noopener" data-act="fopen">${T.matOpen}</a>`:`<button type="button" class="btn secondary lv-small" data-act="fsend" data-file="${esc(f.id)}">${T.matChat}</button>`}</div>`}).join('')}</div></section>`;
+    const btn=f=>{const src=ownSrc(f.src);return src?`<a class="btn secondary lv-small" href="${esc(src)}" target="_blank" rel="noopener" data-act="fopen">${T.matOpen}</a>`:`<button type="button" class="btn secondary lv-small" data-act="fsend" data-file="${esc(f.id)}">${T.matChat}</button>`};
+    const nm=f=>`<span aria-hidden="true">${ic[f.kind]||'📄'}</span> ${esc(f.title)}`;
+    const row=f=>S.game&&typeof f.note==='string'&&f.note.trim()
+      ?`<div class="lv-mat"><details class="grow lv-matd"><summary>${nm(f)}</summary><p>${esc(f.note.trim())}</p></details>${btn(f)}</div>`
+      :`<div class="lv-mat"><span aria-hidden="true">${ic[f.kind]||'📄'}</span><span class="grow">${esc(f.title)}</span>${btn(f)}</div>`;
+    const files=fs.length?`<div class="lv-mats">${fs.map(row).join('')}</div>`:'';
+    if(!S.game)return `<section class="card" style="margin-bottom:12px"><b>${T.mats}</b>${files}</section>`;
+    // «Пока здесь пусто»: в этом уроке ответов нет и ни один урок курса, кроме этого, не пройден
+    const empty=!nbItems().length&&!S.list.some(l=>l.subject===S.lesson.subject&&l.id!==S.lesson.id&&isDone(l));
+    const nb=`<div class="lv-mynb"><details><summary>${T.nbTitle}</summary><p>${T.myNbAbout}${empty?` ${T.myNbEmpty}`:''}</p></details><button type="button" class="lv-mynbgo" data-act="mynb">${T.matOpen}</button></div>`;
+    return `<section class="card" style="margin-bottom:12px"><b>${T.mats}</b>${nb}${fs.length?`<p class="small lv-matsh">${T.matsHint}</p>${files}`:''}</section>`;
   }
   async function sendFile(b){
     const id=b.dataset.file;if(!id||!S.lesson)return;b.disabled=true;
@@ -832,6 +848,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function back(on){const bb=tg.BackButton;if(!bb)return;if(on&&!backOn){bb.onClick(onBack);backOn=true}on?bb.show():bb.hide()}
   function onBack(){
     if(S.game&&S.lesson&&(S.view==='step'||S.view==='luk'||S.view==='end')){S.helpOpen=null;showMap(true);return} // из уровня и с итога — на карту урока
+    if(S.view==='awards'&&S.awFrom){awBack();return}
     if(S.lesson||S.view==='awards'||root.querySelector('.lv-end')){S.helpOpen=null;reloadList()}}
 
   // ── A12: Тьютор в уроке у эксперта (S.game) — позы и реакции, как в тестовой версии; в колледже — как раньше (значок) ──
@@ -1019,6 +1036,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(a==='snd'){mute=!mute;try{localStorage.setItem(MUTE,mute?'1':'0')}catch(err){}b.textContent=mute?'🔇':'🔊';b.setAttribute('aria-label',mute?T.sndOn:T.sndOff);SND.mute(mute);if(!mute)SND('step');return}
     if(a==='list'){S.helpOpen=null;reloadList();return}
     if(a==='crssoon'){say(T.crsSoonTip);return}
+    if(a==='mynb'&&S.lesson){S.awFrom=S.lesson;S.helpOpen=null;awards().then(()=>{if(S.view!=='awards')S.awFrom=null});return} // «Моя тетрадь» в «Материалах урока»: назад — к карте этого урока
+    if(a==='awback'){awBack();return}
     if(a==='crsend'||a==='awards'){awards();return}if(a==='awtip'){awTip(b);return} // «Мои награды и тетрадь» и «Тетрадь» на медали — экран «Награды» (п. 1)
     if(a==='map'&&S.lesson){S.helpOpen=null;showMap(true);return}
     if(a==='prevlv'&&S.lesson){const st=prevSt();if(st){S.helpOpen=null;enterLvl(st.lv[0])}return}
@@ -1391,6 +1410,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       +`<h2 class="lv-awh">${T.awNb}</h2>${nb.length?nb.join(''):wait}</section>`;
   }
   // Подсказка под значком: что сделать, чтобы получить (как data-tip в закрытой), без перерисовки экрана
+  // «Награды», открытые из «Материалов урока»: назад — к карте того же урока (ответы и прогресс урока не перезагружаем)
+  function awBack(){const L=S.awFrom;S.awFrom=null;if(!L){reloadList();return}S.lesson=L;S.subject=L.subject;showMap(true)}
   function awTip(b){const t=root.querySelector('.lv-awtip');if(t){t.hidden=false;t.textContent=b.dataset.tip||''}}
   // Тетрадь другого урока (экран «Награды»): те же nbItems по шагам и тетради урока из GET /api/notebook
   function nbWith(n,fn){const L=S.lesson,N=S.notebook;S.lesson={steps:Array.isArray(n.steps)?n.steps:[],title:''};S.notebook=n.notebook&&typeof n.notebook==='object'?n.notebook:{};

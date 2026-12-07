@@ -136,7 +136,7 @@ export async function getCuratorProgress(req: Request): Promise<Response> {
       ...medalOfLesson(l.content), // эксперт: медаль урока из файла урока вместо золота, серебра и бронзы
       can_upload: canUpload.get(l.subject) === true,
       files: files.filter((f) => f.subject_id === l.subject && f.slug === l.slug)
-        .map((f) => ({ id: f.id, slot: f.slot, kind: f.kind, title: f.title, url: f.url, size: f.size, size_text: fmtSize(f.size) })) })),
+        .map((f) => ({ id: f.id, slot: f.slot, kind: f.kind, title: f.title, url: f.url, size: f.size, size_text: fmtSize(f.size), note: f.note ?? '' })) })),
     students: students.map((s) => ({
       id: s.id,
       full_name: s.full_name,

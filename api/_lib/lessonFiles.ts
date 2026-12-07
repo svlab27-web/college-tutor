@@ -42,8 +42,11 @@ export interface LessonFile {
   file_name?: string | null;
   mime: string | null;
   size: number | null;
+  note?: string; // пояснение автора для участников (миграция 020; до неё — пусто)
   created_at: Date;
 }
+
+export const NOTE_MAX = 400;
 
 export const isSlot = (s: unknown): s is string => typeof s === 'string' && (s === 'lesson' || /^step:[A-Za-z0-9_-]{1,40}$/.test(s));
 const stepOfSlot = (slot: string) => (slot.startsWith('step:') ? slot.slice(5) : null);
@@ -71,7 +74,8 @@ export async function filesOf(sql: Sql, lessons: { subject: string; slug: string
   const subj = lessons.map((l) => l.subject),
     slugs = lessons.map((l) => l.slug);
   return sql<LessonFile[]>`
-    select f.id, f.subject_id, f.slug, f.slot, f.kind, f.file_id, f.url, f.title, f.file_name, f.mime, f.size::float8 as size, f.created_at
+    select f.id, f.subject_id, f.slug, f.slot, f.kind, f.file_id, f.url, f.title, f.file_name, f.mime, f.size::float8 as size,
+           coalesce(to_jsonb(f.*)->>'note', '') as note, f.created_at -- to_jsonb: до миграции 020 колонки нет, пояснение пустое
       from lesson_files f
       join unnest(${subj}::text[], ${slugs}::text[]) as l(subject_id, slug) on l.subject_id = f.subject_id and l.slug = f.slug
      order by f.created_at, f.id`;
@@ -240,6 +244,7 @@ export function lessonMaterial(f: LessonFile, viewerTg: number): Obj {
     size: f.size,
     mime: f.mime,
     src: inlineOk(f) ? signFileUrl(viewerTg, f.id) : null, // иначе — «Прислать в чат»
+    ...(f.note && f.note.trim() ? { note: f.note.trim() } : {}), // пояснение автора: участник раскрывает по ▸
   };
 }
 
