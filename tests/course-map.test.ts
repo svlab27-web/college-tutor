@@ -43,7 +43,7 @@ test('перевод: значок острова тот же', () => {
 // ── Экран курса в песочнице: list() и всё до prevLessonBtn из learn.js; вокруг — заглушки приложения ──
 const from = learn.indexOf('  function list(){');
 const to = learn.indexOf('\n', learn.indexOf('  const prevLessonBtn=L=>'));
-const code = learn.slice(from, to) + '\n;globalThis.api={list,useIslands,prevLessonOf,prevLessonBtn};';
+const code = learn.slice(from, to) + '\n;globalThis.api={list,useIslands,prevLessonOf,prevLessonBtn,helloSeen};';
 // T: любой ключ — и строка (имя ключа), и функция (имя ключа с аргументами)
 const T = new Proxy({}, {
   get: (_, k) => {
@@ -78,7 +78,8 @@ function screen(list: L[], opts: { subject?: string; soon?: Rec[]; crsAt?: Rec }
     setTimeout: () => 0,
   };
   vm.runInNewContext(code, ctx);
-  const api = ctx.api as unknown as { list: () => void; useIslands: (ls: L[]) => boolean; prevLessonOf: (l: L) => L | null; prevLessonBtn: (l: L) => string };
+  const api = ctx.api as unknown as { list: () => void; useIslands: (ls: L[]) => boolean; prevLessonOf: (l: L) => L | null; prevLessonBtn: (l: L) => string; helloSeen: Set<unknown> };
+  api.helloSeen.add(S.subject); // приветствие уже показано в этом открытии курса (его проверяет hello.test.ts), здесь — карта
   api.list();
   const html = root.innerHTML;
   // острова по порядку: состояние, подпись, что откроет нажатие
