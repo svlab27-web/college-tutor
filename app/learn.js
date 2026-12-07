@@ -1090,8 +1090,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(b.dataset.lvl!==undefined&&S.lesson){const ls=levels(),i=+b.dataset.lvl,lv=ls[i],ci=curLv(ls);
       if(!lv)return;const ss=stations(ls);if(!lvPassed(lv)&&i!==ci){say(T.locked(stOfLv(ss,ci)+1));return}
       // Светлана 07.12: вернулся в уровень — видео показываем всегда, даже просмотренное; после него — тир с первого непройденного выстрела
-      const st=ss[stOfLv(ss,i)],j=st?st.lv[0]:i;if(j<i&&isVidLv(ls[j]))i=j;
-      enterLvl(i);return}
+      const st=ss[stOfLv(ss,i)],j=st?st.lv[0]:i;
+      enterLvl(j<i&&isVidLv(ls[j])?j:i);return}
     const s=S.lesson&&S.lesson.steps[S.idx];
     if(b.dataset.shot!==undefined&&s&&S.view==='luk'){if(passed(s)||S.busy)return;S.sel[s.id]={choice:+b.dataset.shot};check(s,b);return}
     if(b.dataset.ch!==undefined&&s){if(S.solved.has(s.id)&&!s.lab)return;(S.sel[s.id]=S.sel[s.id]||{}).choice=+b.dataset.ch;keepInputs();lesson();return}
