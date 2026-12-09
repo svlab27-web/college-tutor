@@ -13,6 +13,16 @@
   // ?view=report&period&date — кнопка «Открыть отчёт» из Telegram (docs/teacher-report.md, разд. 4); role и choose кабинету не нужны
   const toTeacher=()=>{const p=new URLSearchParams(location.search);p.delete('role');p.delete('choose');const qs=p.toString();location.replace('teacher.html'+(qs?'?'+qs:'')+location.hash)};
 
+  // Автор открыл свой курс по ссылке («👁 Посмотреть как ученик» в кабинете): полоска сверху и путь обратно в кабинет
+  const pupilBar=()=>{const add=()=>{if(document.getElementById('pupil-bar'))return;const b=document.createElement('div');b.id='pupil-bar';
+    b.style.cssText='position:sticky;top:0;z-index:60;box-sizing:border-box;height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#1d2433;color:#fff;font:600 13px/1.3 system-ui,sans-serif';
+    const s=document.createElement('span');s.textContent='👁 Вы смотрите курс как ученик';const k=document.createElement('button');k.type='button';k.textContent='← В кабинет';
+    k.style.cssText='border:0;border-radius:10px;padding:6px 10px;background:#fff;color:#1d2433;font:600 13px system-ui,sans-serif;cursor:pointer';
+    k.onclick=()=>location.replace('teacher.html'+location.hash);b.append(s,k);document.body.prepend(b);
+    const css=document.createElement('style');css.textContent='.lv-hud{top:44px!important}';document.head.appendChild(css); // панель урока — под полоской
+    // уроки дорисовывают свой экран в начало body — полоску держим первой; она липкая, панель урока прилипает под ней
+    new MutationObserver(()=>{if(document.body.firstElementChild!==b)document.body.prepend(b)}).observe(document.body,{childList:true})};
+    document.body?add():document.addEventListener('DOMContentLoaded',add)};
   const inTg=!!(tg&&tg.initData);
   if(inTg&&window.MeReady&&!q.has('choose')){
     // Пока сервер не ответил, кто вошёл, — не показываем страницу (куратор не увидит мельком экран студента)
@@ -28,7 +38,7 @@
         const staff=me.user&&(me.user.role==='teacher'||me.user.role==='admin');
         set(staff&&!asPupil?'teacher':'student');
         if(staff&&!asPupil){toTeacher();return}
-        if(staff)reveal();
+        if(staff){reveal();pupilBar()}
         window.showJoinNotice&&window.showJoinNotice(me);
         return;
       }
