@@ -66,6 +66,7 @@
     crsAwards:'Мои награды и тетрадь',crsBack:'К карте курса',crsNow:'идёте сейчас',crsDone:'пройдено',crsSoon:'скоро',crsSoonTip:'Скоро откроется',prevLesson:'‹ Предыдущий урок',
     tpVoice:'Можно голосом: нажмите 🎤 на клавиатуре телефона.',resWhy:'Почему она',
     // Эксперт: экран «Награды» (п. 1 генпрогона 06.12), как SCREENS.awards в закрытой v2; «Ваши темы» на медали — как SCREENS.final
+    nbBtn:'Тетрадь',nbSheet:'Моя тетрадь',nbNow:'идёте сейчас',nbClose:'Вернуться к шагу',nbLoading:'Загружаю прошлые уроки…',nbEmpty:'Здесь появятся ваши ответы: темы, баллы, ответы на вопросы.',nbHint:'Забыли, что записали? Ваши ответы — в «📒 Тетради» вверху.',nbHintTp:'Записанные темы останутся в «📒 Тетради» вверху: её можно открыть на любом шаге.',
     awMedals:(a,b)=>`Медали уроков · ${a} из ${b}`,awAch:(a,b)=>`Достижения · ${a} из ${b}`,awNb:'Тетрадь',awMedalTip:t=>`Медаль урока «${t}»: пройдите все шаги урока.`,awNbWait:'Результат появится после урока',
     awLuk:'Точно в цель',awLukTip:'Все выстрелы по части видео с первого раза.',awStreak:'Серия 3 дня',awStreakTip:'Заходите в урок 3 дня подряд.',resTopics:'Ваши темы',
     resReady:'Готовность',resReadyYes:'твёрдое «да»',lmMeta:(a,b,n)=>`${a} ⭐ из ${b} · ${n} ${plural(n,['шаг','шага','шагов'])}`,
@@ -146,6 +147,7 @@
     crsLessons:n=>`${n} сабақ`,crsMedals:(a,b)=>`сабақ медальдары ${a}/${b}`,crsStart:t=>`${t}: бастау`,crsCont:t=>`${t}: жалғастыру`,
     crsAwards:'Марапаттарым мен дәптер',crsBack:'Курс картасына',crsNow:'қазір осында',crsDone:'өтілді',crsSoon:'жақында',crsSoonTip:'Жақында ашылады',prevLesson:'‹ Алдыңғы сабақ',
     tpVoice:'Дауыспен де болады: телефон пернетақтасындағы 🎤 басыңыз.',resWhy:'Неге осы',
+    nbBtn:'Дәптер',nbSheet:'Менің дәптерім',nbNow:'қазір өтіп жатырсыз',nbClose:'Қадамға оралу',nbLoading:'Өткен сабақтар жүктелуде…',nbEmpty:'Мұнда жауаптарыңыз пайда болады.',nbHint:'Не жазғаныңызды ұмыттыңыз ба? Жауаптарыңыз жоғарыдағы «📒 Дәптерде».',nbHintTp:'Жазылған тақырыптар жоғарыдағы «📒 Дәптерде» сақталады.',
     awMedals:(a,b)=>`Сабақ медальдары · ${a}/${b}`,awAch:(a,b)=>`Жетістіктер · ${a}/${b}`,awNb:'Дәптер',awMedalTip:t=>`«${t}» сабағының медалі: сабақтың барлық деңгейін өтіңіз.`,awNbWait:'Нәтиже сабақтан кейін шығады',
     awLuk:'Дәл нысанаға',awLukTip:'Бейне бөлігі бойынша барлық атыс бірінші реттен.',awStreak:'3 күн қатарынан',awStreakTip:'Сабаққа 3 күн қатарынан кіріңіз.',resTopics:'Сіздің тақырыптарыңыз',
     resReady:'Дайындық',resReadyYes:'нық «иә»',lmMeta:(a,b,n)=>`${a} ⭐ / ${b} · ${n} деңгей`,
@@ -402,6 +404,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 .lv-snd{margin-left:auto;border:0;background:var(--bg);border-radius:50%;width:32px;height:32px;padding:0;font-size:15px;cursor:pointer;flex:0 0 auto}
 .lv-mmini{position:relative;width:30px;height:30px;flex:0 0 auto}.lv-mmini svg{position:absolute;inset:0}.lv-mmini span{position:absolute;inset:0;display:grid;place-items:center;font-size:14px}
 .lv-hud~.lv-head>.btn.plain[data-act]{display:none}
+.lv-nbbtn{margin-left:auto;border:0;border-radius:999px;background:var(--bg);color:#14213d;font:inherit;font-weight:700;font-size:13px;padding:7px 12px;cursor:pointer;white-space:nowrap;flex:0 0 auto}.lv-nbbtn+.lv-snd{margin-left:0}.lv-sheetbg{position:fixed;inset:0;z-index:90;background:rgba(15,20,35,.45);display:flex;align-items:flex-end;justify-content:center}.lv-sheet{background:var(--bg);color:var(--ink);width:100%;max-width:560px;max-height:84vh;overflow:auto;border-radius:18px 18px 0 0;padding:8px 16px calc(16px + env(safe-area-inset-bottom))}.lv-sheetbar{width:40px;height:4px;border-radius:2px;background:#c9c4b6;margin:0 auto 8px}.lv-sheeth{display:flex;align-items:center;gap:8px;font-size:18px}.lv-sheeth b{flex:1}.lv-sheetx{border:0;background:var(--white);border-radius:50%;width:34px;height:34px;font-size:20px;line-height:1;cursor:pointer}
 @media(max-width:360px){.lv-hud{gap:6px;padding:8px 10px}.lv-pill{padding:5px 8px}}`;
     // Эксперт: карта курса (острова), как в закрытой v2; трава островов — песок фирменного вида (зелёного у эксперта нет, A2).
     // Цвета Бахытжан (Светлана 07.12): уроки — маленькие объёмные синие «таблетки» (вариант C: крышка светлее, бортик в два слоя темнее), текущий — ярко-красный с кольцом, между ними золотой пунктир
@@ -498,7 +501,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       ring=ss.filter(x=>x.lv.every(j=>lvPassed(ls[j]))).length/(ss.length||1)}
     const hasRing=ring!==undefined;
     ring=Number.isFinite(ring)?ring:0;const off=Math.round(94*(1-Math.min(1,Math.max(0,ring))));
-    return `<div class="lv-hud">${bk?`<button type="button" class="lv-hback" data-act="${bk}">${T.hudBack}</button>`:''}<button type="button" class="lv-snd" data-act="snd" aria-label="${mute?T.sndOn:T.sndOff}">${mute?'🔇':'🔊'}</button>${hasRing?`<span class="lv-mmini" title="${T.medalLesson}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#E6E0D2" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="#C9A24A" stroke-width="4" stroke-dasharray="94" stroke-dashoffset="${off}" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><span aria-hidden="true">🏅</span></span>`:''}</div>`;
+    return `<div class="lv-hud">${bk?`<button type="button" class="lv-hback" data-act="${bk}">${T.hudBack}</button>`:''}${S.lesson&&S.view!=='end'?`<button type="button" class="lv-nbbtn" data-act="nbsheet">📒 ${T.nbBtn}</button>`:''}<button type="button" class="lv-snd" data-act="snd" aria-label="${mute?T.sndOn:T.sndOff}">${mute?'🔇':'🔊'}</button>${hasRing?`<span class="lv-mmini" title="${T.medalLesson}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#E6E0D2" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="#C9A24A" stroke-width="4" stroke-dasharray="94" stroke-dashoffset="${off}" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><span aria-hidden="true">🏅</span></span>`:''}</div>`;
   }
 
   // ── Список уроков ─────────────────────────────────────────
@@ -989,7 +992,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const gr=S.game&&res&&res.correct!==null&&s.answer_type!=='video'; // A12: у эксперта ответ комментирует Тьютор, подсказки при промахе — в его пузыре
     const hints=shown&&!(gr&&res.correct===false)&&!fuPend(s)?(S.game&&!gr?tSay('hint',hl):`<div class="lv-hints">${hl}</div>`):''; // рядом с реакцией — без второй фигуры
     // задание с Тьютором: подсказка сразу под вопросом, а не под полем ответа: после ответа она уезжала под «Записано в тетрадь» (п. 10 генпрогона)
-    let body=isPers(s)?tSay(s.answer_type==='score'?'clarify':s.answer_type==='podium'?null:'listen',marked.html)+nearHtml(s)+persHtml(s):open?askIntro(s)+tSay('listen',marked.html+askScores(s))+nearHtml(s)+hints+askHtml(s)
+    let body=isPers(s)?tSay(s.answer_type==='score'?'clarify':s.answer_type==='podium'?null:'listen',marked.html+nbHint(s))+nearHtml(s)+persHtml(s):open?askIntro(s)+tSay('listen',marked.html+askScores(s)+nbHint(s))+nearHtml(s)+hints+askHtml(s)
       :`<p class="lv-prompt">${marked.html}</p>${s.code?`<pre class="code">${esc(s.code)}</pre>`:''}`+nearHtml(s);
     S.marked[s.id]=marked.used;
     const parts=res&&res.parts||{};
@@ -1125,7 +1128,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const el=e.target;if(!S.lesson)return;const s=S.lesson.steps[S.idx];
     if(el.dataset.in){(S.sel[s.id]=S.sel[s.id]||{})[el.dataset.in]=el.value;el.classList.remove('bad')}
     if(el.dataset.code)S.code[el.dataset.code]=el.value;
-    if(el.matches('[data-tpin]')){(S.sel[s.id]=S.sel[s.id]||{}).tpDraft=el.value}
+    if(el.matches('[data-tpin]')){const x=S.sel[s.id]=S.sel[s.id]||{};x.tpDraft=el.value;tpKeep(s,x)}
     if(el.matches('[data-oq]')){askOf(s).draft=el.value;const c=root.querySelector('[data-ocnt]');if(c)c.textContent=`${el.value.length}/1000`}
     if(el.matches('[data-tq]')){tutorOf(s).draft=el.value;const c=root.querySelector('[data-tcnt]');if(c)c.textContent=`${el.value.length}/500`}
   }
@@ -1148,6 +1151,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(b.dataset.lang){try{localStorage.setItem('my-college-lang',b.dataset.lang)}catch(err){}location.reload();return}
     const a=b.dataset.act;
     if(a==='snd'){mute=!mute;try{localStorage.setItem(MUTE,mute?'1':'0')}catch(err){}b.textContent=mute?'🔇':'🔊';b.setAttribute('aria-label',mute?T.sndOn:T.sndOff);SND.mute(mute);if(!mute)SND('step');return}
+    if(a==='nbsheet'){nbSheet();return}
     if(a==='list'){S.helpOpen=null;reloadList();return}
     if(a==='crssoon'){say(T.crsSoonTip);return}
     if(a==='mynb'&&S.lesson){S.awFrom=S.lesson;S.helpOpen=null;awards().then(()=>{if(S.view!=='awards')S.awFrom=null});return} // «Моя тетрадь» в «Материалах урока»: назад — к карте этого урока
@@ -1329,9 +1333,14 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // (notebook) или из того, что участник сделал в этой сессии (демо).
   const PERS=['topics','score','podium'],isPers=s=>PERS.includes(s.answer_type);
   const nbOf=id=>{const e=S.notebook[id];return e&&typeof e==='object'?e:null};
+  // Темы, вписанные до «Готово», телефон помнит (localStorage): закрыли приложение посреди шага — вернулись, темы на месте (Эльвира 09.12)
+  const tpKey=s=>'lv-tp:'+(S.lesson&&S.lesson.id)+':'+s.id;
+  function tpKeep(s,x){try{if(x&&((x.items||[]).length||x.tpDraft))localStorage.setItem(tpKey(s),JSON.stringify({items:x.items||[],draft:x.tpDraft||''}));else localStorage.removeItem(tpKey(s))}catch(e){}}
+  function tpLoad(s){try{const d=JSON.parse(localStorage.getItem(tpKey(s))||'null');return {items:Array.isArray(d&&d.items)?d.items.filter(t=>typeof t==='string').slice(0,10):[],draft:d&&typeof d.draft==='string'?d.draft:''}}catch(e){return {items:[],draft:''}}}
+  function tpClear(s){try{localStorage.removeItem(tpKey(s))}catch(e){}}
   const kOf=t=>t.replace(/\s+/g,' ').trim().toLowerCase();
   function selOf(s){const x=S.sel[s.id]=S.sel[s.id]||{};
-    if(s.answer_type==='topics'&&!x.items)x.items=((nbOf(s.id)||{}).items||[]).slice();
+    if(s.answer_type==='topics'&&!x.items){x.items=((nbOf(s.id)||{}).items||[]).slice();if(!x.items.length){const d=tpLoad(s);x.items=d.items;if(d.draft&&!x.tpDraft)x.tpDraft=d.draft}}
     if(s.answer_type==='score'&&!x.vals){x.vals={};x.i=0;const nb=nbOf(s.id);(nb&&nb.rows||[]).forEach(r=>{x.vals[kOf(r.topic||'')]=r.values.slice()})}
     if(s.answer_type==='score'&&s.score)for(const k in x.vals){const v=x.vals[k],n=s.score.criteria.length;if(v.length!==n)x.vals[k]=s.score.criteria.map((_,i)=>v[i]>=s.score.min&&v[i]<=s.score.max?v[i]:0)} // автор поменял число критериев — лишнее отрезаем, новое «не оценено"
     if(s.answer_type==='podium'&&x.q===undefined){x.q=0;x.no=false;x.pick=0}
@@ -1378,8 +1387,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   async function persClick(a,b){const s=S.lesson.steps[S.idx];if(!s||!isPers(s)||S.busy)return;const x=selOf(s); // идёт запись — ничего не меняем
     if(a==='tpadd'){const inp=root.querySelector('[data-tpin]'),v=(inp?inp.value:x.tpDraft||'').replace(/\s+/g,' ').trim();if(!v)return;
       if(x.items.some(t=>kOf(t)===kOf(v))){say(T.tpDup);return}if(x.items.length>=(s.topics||{max:5}).max)return;
-      x.items.push(v);x.tpDraft='';lesson();focusIn(root.querySelector('[data-tpin]'));return}
-    if(a==='tpdel'){x.items.splice(+b.dataset.i,1);lesson();return}
+      x.items.push(v);x.tpDraft='';tpKeep(s,x);lesson();focusIn(root.querySelector('[data-tpin]'));return}
+    if(a==='tpdel'){x.items.splice(+b.dataset.i,1);tpKeep(s,x);lesson();return}
     if(a==='pedit'){x.edit=true;if(s.answer_type==='podium'){x.q=0;x.no=false;x.pick=0}if(s.answer_type==='score')x.i=0;lesson();return}
     if(a==='sc'){const ts=topicsFor(s),t=ts[Math.min(x.i||0,ts.length-1)],k=kOf(t);(x.vals[k]=x.vals[k]||s.score.criteria.map(()=>0))[+b.dataset.c]=+b.dataset.v;lesson();return}
     if(a==='scprev'){x.i=Math.max(0,(x.i||0)-1);lesson(true);return}
@@ -1393,7 +1402,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       if(!s.podium.from){persSave(s,{done:true});return}
       const r=rowsFor(s);if(!r)return;persSave(s,{topic:r.rows[Math.min(x.pick||0,r.rows.length-1)].topic});return}
     if(a==='psave'){
-      if(s.answer_type==='topics')persSave(s,x.items.slice());
+      if(s.answer_type==='topics'){tpClear(s);persSave(s,x.items.slice())}
       if(s.answer_type==='score'){const ts=topicsFor(s);persSave(s,ts.map(t=>s.score.from?{topic:t,values:x.vals[kOf(t)]}:{values:x.vals[kOf(t)]}))}}}
   async function persSave(s,answer){
     if(S.busy)return;S.busy=true;lesson();
@@ -1448,6 +1457,25 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     return [{t:T.nbPassNow(ps[0].pass+1),it:cur,now:true},...ps.map(p=>({t:T.nbPass(p.pass),it:nbWith({steps:n.steps,notebook:p.notebook},nbItems)}))].filter(b=>b.it.length)}
   function nbBlocks(n){const row=x=>`<div class="lv-nbi"><b>${esc(x.t)}</b>${x.h}</div>`;
     return nbPasses(n,nbWith(n,nbItems)).map(b=>b.t?`<div class="lv-nbpass${b.now?' now':''}"><div class="lv-nbph">${esc(b.t)}</div>${b.it.map(row).join('')}</div>`:b.it.map(row).join('')).join('')}
+  // Подсказка в пузыре Тьютора: где снова увидеть свои ответы (кнопка «📒 Тетрадь» в панели) — там, где их надо вспомнить
+  function nbHint(s){if(!S.game)return '';const t=s.answer_type;
+    if(t==='topics')return '\n\n'+esc(T.nbHintTp);
+    return t==='score'||t==='podium'||t==='open'&&(s.scores||s.recall)?'\n\n'+esc(T.nbHint):''}
+  // «📒 Тетрадь» с любого шага: шторка поверх шага (шаг не перерисовываем — вписанное и видео на месте). Сверху этот урок
+  // (ответы из памяти урока), ниже прошлые уроки из GET /api/notebook — как тетрадь на экране «Награды»
+  async function nbSheet(){const L=S.lesson;if(!L||document.getElementById('lv-sheet'))return;
+    const cur=nbBlocks({steps:L.steps,notebook:S.notebook,passes:S.passes});
+    const w=document.createElement('div');w.id='lv-sheet';w.className='lv-sheetbg';
+    w.innerHTML=`<div class="lv-sheet" role="dialog" aria-modal="true" aria-label="${esc(T.nbSheet)}"><div class="lv-sheetbar"></div><div class="lv-sheeth"><b>${esc(T.nbSheet)}</b><button type="button" class="lv-sheetx" data-x aria-label="${esc(T.nbClose)}">×</button></div>`
+      +`<div class="lv-awnote"><b>${esc(L.title)} · ${esc(T.nbNow)}</b>${cur||`<p class="small muted" style="margin:6px 0 0">${esc(T.nbEmpty)}</p>`}</div><div data-more><p class="small muted">${esc(T.nbLoading)}</p></div>`
+      +`<button type="button" class="btn secondary" data-x style="width:100%;margin-top:14px">${esc(T.nbClose)}</button></div>`;
+    const onKey=e=>{if(e.key==='Escape')close()},close=()=>{w.remove();document.removeEventListener('keydown',onKey)};
+    w.addEventListener('click',e=>{if(e.target===w||e.target.closest('[data-x]'))close()});document.addEventListener('keydown',onKey);
+    document.body.appendChild(w);
+    const r=await api('/api/notebook?lang='+lang).catch(()=>null),more=w.querySelector('[data-more]');if(!more)return;
+    const titleOf=id=>{const l=(S.list||[]).find(x=>x.id===id);return l?l.title:''};
+    const other=r&&r.ok&&Array.isArray(r.j.lessons)?r.j.lessons.filter(n=>n.id!==L.id).map(n=>{const h=nbBlocks(n),t=titleOf(n.id);return h&&t?`<div class="lv-awnote"><b>${esc(t)}</b>${h}</div>`:''}).filter(Boolean):[];
+    more.innerHTML=other.join('')}
   function nbHtml(){const h=nbBlocks({steps:S.lesson.steps,notebook:S.notebook,passes:S.passes});if(!h)return '';
     return `<section class="card lv-nbook"><div class="eyebrow">${T.nbTitle}</div>${h}<button type="button" class="btn plain lv-small" data-act="nbcopy">${T.nbCopy}</button></section>`}
   function copyNb(){const bl=nbPasses({steps:S.lesson.steps,passes:S.passes},nbItems()).map(b=>(b.t?b.t+'\n\n':'')+b.it.map(x=>`${x.t}\n${x.a}`).join('\n\n'));

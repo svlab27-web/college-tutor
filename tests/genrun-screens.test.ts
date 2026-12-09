@@ -125,7 +125,7 @@ test('п. 7б: под картой курса место для подписи �
 
 test('п. 9а и 10: объяснение термина рядом с термином, подсказка не уходит под «Записано в тетрадь»', () => {
   const st = fnSrc('stepHtml');
-  assert.match(st, /askIntro\(s\)\+tSay\('listen',marked\.html\+askScores\(s\)\)\+nearHtml\(s\)\+hints\+askHtml\(s\)/);
+  assert.match(st, /askIntro\(s\)\+tSay\('listen',marked\.html\+askScores\(s\)\+nbHint\(s\)\)\+nearHtml\(s\)\+hints\+askHtml\(s\)/);
   assert.match(st, /return head\+body\+\(open\?'':hints\)/);
   assert.match(learn, /askTutor\(s,'term',\{term:x\.term\},T\.whatIs\(x\.term\),b\.classList\.contains\('lv-term'\)\)/);
   assert.match(learn, /if\(a==='tnok'\)\{tutorOf\(s\)\.near=\[\]/);

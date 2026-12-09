@@ -20,7 +20,7 @@ test('шаг open: запрос ask с request_id, 409 и обрыв — тем 
 test('задание как разговор: вступление, «Ваши баллы», уточнение автора без ИИ, «Записано» — после ответа на уточнение', () => {
   // вступление перед вопросом и «Ваши баллы» в реплике вопроса (scores.from → тетрадь шага score, по сумме)
   // подсказка и «Что значит …?» по слову вопроса — сразу под вопросом: после ответа подсказка не уезжает под «Записано в тетрадь» (пп. 9а, 10 генпрогона)
-  assert.match(js, /open\?askIntro\(s\)\+tSay\('listen',marked\.html\+askScores\(s\)\)\+nearHtml\(s\)\+hints\+askHtml\(s\)/);
+  assert.match(js, /open\?askIntro\(s\)\+tSay\('listen',marked\.html\+askScores\(s\)\+nbHint\(s\)\)\+nearHtml\(s\)\+hints\+askHtml\(s\)/);
   assert.match(js, /return head\+body\+\(open\?'':hints\)\+simple\+fb\+\(S\.game\?withBack\(actions\):actions\)\+tutorHtml\(s,res\)/);
   assert.match(js, /function askScores\(s\)\{const src=s\.scores&&S\.lesson\.steps\.find\(x=>x\.id===s\.scores\.from\)/);
   assert.match(js, /\$\{esc\(r\.topic\)\}: \$\{T\.podPts\(r\.sum,nb\.max\)\}/); // тема участника — через esc
@@ -71,4 +71,17 @@ test('тетрадь из ответа сервера, на карте и на �
   }
   // в текстах для участника без длинного тире (правило Светы)
   for (const line of js.split('\n').filter((l) => /askSend:|nbTitle:/.test(l))) assert.ok(!line.includes('—'), line.slice(0, 60));
+});
+
+test('«📒 Тетрадь» на каждом шаге урока (Эльвира 09.12): шторка поверх шага, темы помнит телефон, Тьютор подсказывает, где ответы', () => {
+  assert.ok(js.includes('${S.lesson&&S.view!==\'end\'?`<button type="button" class="lv-nbbtn" data-act="nbsheet">📒 ${T.nbBtn}</button>`'));
+  assert.ok(js.includes("if(a==='nbsheet'){nbSheet();return}"));
+  assert.ok(js.includes("async function nbSheet(){const L=S.lesson;if(!L||document.getElementById('lv-sheet'))return;"));
+  assert.ok(js.includes("document.body.appendChild(w)")); // не в root: перерисовка шага шторку не трогает, шаг под ней не перерисовывается
+  assert.ok(js.includes("if(s.answer_type==='topics'){tpClear(s);persSave(s,x.items.slice())}"));
+  assert.ok(js.includes("x.items.push(v);x.tpDraft='';tpKeep(s,x);lesson();"));
+  assert.ok(js.includes("if(!x.items.length){const d=tpLoad(s);x.items=d.items;"));
+  assert.ok(js.includes("t==='score'||t==='podium'||t==='open'&&(s.scores||s.recall)?'\\n\\n'+esc(T.nbHint):''"));
+  for (const k of ['nbBtn', 'nbSheet', 'nbHint', 'nbHintTp', 'nbClose']) assert.equal((js.match(new RegExp(`[\\s,{]${k}:`, 'g')) ?? []).length, 2, k);
+  assert.ok(!/@media\(max-width:360px\)\{[^\n]*\.lv-sheetbg/.test(js)); // стили шторки — для всех экранов
 });
