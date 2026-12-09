@@ -13,7 +13,7 @@ test('карточка «Ссылка курса»: без бота — подс
   assert.match(js, /\$\{st\.connected\?'':curOf\(\)\?`<div class="mwarn" style="margin-top:8px">\$\{CL\.bot\}<\/div><button class="btn primary" style="margin-top:8px" data-act="clbot">\$\{CL\.botBtn\}<\/button>`:`<div class="mwarn" style="margin-top:8px">\$\{CL\.botCurator\}<\/div>`\}/);
   // ревью: администратор не куратор потока — кнопки нет (его разрешение ссылку не откроет), объясняем, кто должен
   assert.match(js, /const curOf=\(\)=>\{const g=LIVE&&LIVE\.groups\.find\(x=>x\.id===LIVE\.gid\);return !!\(g&&g\.curator\)\};/);
-  assert.match(js, /if\(\/\^cl\(copy\|share\|new\|cancel\|revoke\|save\|bot\)\$\/\.test\(a\)\)\{clAct\(a,b\);return\}/);
+  assert.match(js, /if\(\/\^cl\(copy\|share\|pupil\|new\|cancel\|revoke\|save\|bot\)\$\/\.test\(a\)\)\{clAct\(a,b\);return\}/);
   // Telegram спрашивает разрешение → сервер отмечает → ссылки всех потоков перечитываются; «Готово» — только если ссылка открылась
   assert.match(js, /api\('POST','\/teacher\/telegram'\)\.then\(r=>\{REP\.tg=r;LIVE\.cl=\{\};LIVE\.cl\[gid\]=\{loading:true\};render\(\);/);
   assert.match(js, /toast\(x\.connected\?CL\.botDone:CL\.botCurator\)/);
@@ -26,4 +26,12 @@ test('карточка «Ссылка курса»: без бота — подс
   const msg = /'bot_not_connected',\s*'([^']*)'/.exec(api);
   assert.ok(msg);
   assert.ok(!/Обращения/.test(msg[1]) && !msg[1].includes('—'), msg[1]);
+});
+
+test('«👁 Посмотреть как ученик»: автор открывает весь курс по ссылке курса; в режиме участника — полоска и «← В кабинет»', () => {
+  assert.ok(js.includes('data-act="clpupil">${CL.pupil}</button>'));
+  assert.ok(js.includes("if(a==='clpupil'&&l&&l.url){if(inTg&&tg.openTelegramLink){try{tg.openTelegramLink(l.url);return}catch(e){}}window.open(l.url,'_blank','noopener');return}"));
+  const role = readFileSync(resolve(__dirname, '..', '..', 'app', 'role.js'), 'utf8');
+  assert.ok(role.includes('if(staff){reveal();pupilBar()}'));
+  assert.ok(role.includes("location.replace('teacher.html'+location.hash)")); // initData в хэше — кабинет откроется без перезапуска
 });

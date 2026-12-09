@@ -770,7 +770,7 @@ function ngAct(a,b){
 // ── Ссылка курса (эксперт, ②б; сервер — routes/courseLink.ts): участник открывает её, заполняет анкету и сам попадает в поток ──
 const CL={title:'Ссылка курса',
   sub:'Отправьте её участникам после оплаты или бесплатно. Кто откроет её и заполнит анкету, появится в списке ниже.',
-  none:'Ссылки пока нет.',make:'Создать ссылку',remake:'Новая ссылка',copy:'Скопировать',share:'Отправить в Telegram',
+  none:'Ссылки пока нет.',make:'Создать ссылку',pupil:'👁 Посмотреть как ученик',pupilNote:'Откроется весь курс, как у участника: приветствие, карта, уроки, медали. Ваши ответы попадут в ваш прогресс, урок можно пройти заново.',remake:'Новая ссылка',copy:'Скопировать',share:'Отправить в Telegram',
   joins:(j,m)=>`Вошли по ссылке: ${j} из ${m}`,access:d=>d?`доступ ${d} ${dayWord(d)} со дня входа`:'доступ без срока',
   revoke:'Отозвать',revokeSure:'Точно отозвать?',revoked:'Ссылка отозвана. Кто уже вошёл, остаётся в курсе.',made:'Ссылка готова',
   daysL:'Доступ к курсу',daysAll:'Без срока',maxL:'Сколько человек может войти',save:'Создать',cancel:'Отмена',
@@ -805,11 +805,14 @@ function courseLinkCard(){
    ${st.connected?'':curOf()?`<div class="mwarn" style="margin-top:8px">${CL.bot}</div><button class="btn primary" style="margin-top:8px" data-act="clbot">${CL.botBtn}</button>`:`<div class="mwarn" style="margin-top:8px">${CL.botCurator}</div>`}
    ${l?`<div class="i" style="margin-top:10px;word-break:break-all;user-select:all;-webkit-user-select:all">${esc(l.url||l.token)}</div>
      <div class="muted" style="margin-top:6px">${CL.joins(l.joins,l.max_joins)} · ${CL.access(l.access_days)}</div>
-     ${CLF.open?'':`<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn primary" data-act="clcopy">${CL.copy}</button>${inTg?`<button class="btn secondary" data-act="clshare">${CL.share}</button>`:''}<button class="btn plain" data-act="clnew">${CL.remake}</button><button class="btn plain" data-act="clrevoke">${CLF.arm?CL.revokeSure:CL.revoke}</button></div>`}`
+     ${CLF.open?'':`<button class="btn primary" style="margin-top:10px;width:100%" data-act="clpupil">${CL.pupil}</button><div class="muted" style="margin-top:6px">${CL.pupilNote}</div>`}
+     ${CLF.open?'':`<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn secondary" data-act="clcopy">${CL.copy}</button>${inTg?`<button class="btn secondary" data-act="clshare">${CL.share}</button>`:''}<button class="btn plain" data-act="clnew">${CL.remake}</button><button class="btn plain" data-act="clrevoke">${CLF.arm?CL.revokeSure:CL.revoke}</button></div>`}`
    :`<div class="muted" style="margin-top:8px">${CL.none}</div>${CLF.open?'':`<button class="btn primary" style="margin-top:8px" data-act="clnew" ${st.connected?'':'disabled'}>${CL.make}</button>`}`}
    ${form}</div>`}
 function clAct(a,b){const gid=LIVE&&LIVE.gid,st=LIVE&&LIVE.cl&&LIVE.cl[gid],l=st&&st.link;if(!gid)return;
   if(a==='clcopy'&&l){copyText(l.url||l.token);return}
+  // Автор смотрит весь курс глазами участника: та же ссылка курса (joinAsAuthor), без места в пределе входов
+  if(a==='clpupil'&&l&&l.url){if(inTg&&tg.openTelegramLink){try{tg.openTelegramLink(l.url);return}catch(e){}}window.open(l.url,'_blank','noopener');return}
   if(a==='clshare'&&l){tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(l.url));return}
   if(a==='clnew'){CLF={open:true,arm:false};render();return}
   if(a==='clbot'){ // разрешение боту писать — прямо здесь: кнопка «Подключить» во «Обращениях» видна только с «Бережным режимом» (63586)
@@ -910,7 +913,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   if(a==='rf'){rf=b.dataset.f;render()}
   if(a==='import')impOpen();
   if(a==='careful'){toggleCareful(b);return}
-  if(/^cl(copy|share|new|cancel|revoke|save|bot)$/.test(a)){clAct(a,b);return}
+  if(/^cl(copy|share|pupil|new|cancel|revoke|save|bot)$/.test(a)){clAct(a,b);return}
   if(/^ng(open|cancel|save)$/.test(a)){ngAct(a,b);return}
   if(a==='addForce'&&PENDING){const body=Object.assign({},PENDING,{force:true});PENDING=null;liveDo(api('POST','/curator/students',body),T.added)}
   if(a==='impMode'){IMP.mode=b.dataset.m;impRender()}
