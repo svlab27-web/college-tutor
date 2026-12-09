@@ -2,7 +2,7 @@
 // по сессии кабинета в браузере (webSession.ts): её находит маршрутизатор и кладёт сюда (webIdentity).
 
 import { INIT_DATA_HEADER, verifyInitData, type TelegramIdentity } from './auth';
-import { requireEnv } from './env';
+import { env, requireEnv } from './env';
 import { HttpError } from './http';
 
 const WEB = new WeakMap<Request, TelegramIdentity>();
@@ -20,9 +20,18 @@ export function requireIdentity(req: Request): TelegramIdentity {
   return requireTelegram(req);
 }
 
-/** Только Telegram: выдать ссылку входа в браузер может открытый в Telegram кабинет, но не сам браузер. */
+/** Только Telegram: выдать ссылку входа в браузер может открытый в Telegram кабинет, но не сам браузер.
+ *  Приложение можно открыть и из бота эксперта с кабинетом его программ (EXPERT_BOT_TOKEN, необязательно;
+ *  у Бахытжан — @prorostonlinebot): тот же человек с тем же Telegram id, initData подписан токеном бота эксперта.
+ *  Пустая переменная — как раньше. */
 export function requireTelegram(req: Request): TelegramIdentity {
-  const result = verifyInitData(req.headers.get(INIT_DATA_HEADER), requireEnv('BOT_TOKEN'));
+  const initData = req.headers.get(INIT_DATA_HEADER);
+  let result = verifyInitData(initData, requireEnv('BOT_TOKEN'));
+  const expert = env('EXPERT_BOT_TOKEN');
+  if (!result.ok && result.reason === 'bad_hash' && expert) {
+    const viaExpert = verifyInitData(initData, expert);
+    if (viaExpert.ok) result = { ok: true, identity: { ...viaExpert.identity, bot: 'expert' } };
+  }
   if (!result.ok) {
     throw new HttpError(401, 'unauthorized', 'Откройте приложение заново из Telegram.');
   }

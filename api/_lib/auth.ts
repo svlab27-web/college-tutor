@@ -16,6 +16,8 @@ export interface TelegramIdentity {
   authDate: number;
   /** Вход из браузера по сессии (webSession.ts), а не по initData Telegram */
   web?: boolean;
+  /** Открыто из бота эксперта (EXPERT_BOT_TOKEN), а не из своего бота */
+  bot?: 'expert';
 }
 
 export type InitDataResult =

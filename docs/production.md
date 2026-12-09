@@ -227,6 +227,7 @@ HTTPS-сертификат Caddy получит и продлит сам, ког
 ```
 DB_PASSWORD=          # длинный случайный: openssl rand -hex 24
 BOT_TOKEN=            # токен продакшен-бота
+EXPERT_BOT_TOKEN=     # необязательно: бот эксперта с кабинетом программ — тьютор открывается и из него (тот же Telegram id)
 TG_WEBHOOK_SECRET=    # openssl rand -hex 32
 AI_PROVIDER=deepseek
 AI_API_KEY=
