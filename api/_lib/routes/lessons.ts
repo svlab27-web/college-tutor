@@ -21,6 +21,7 @@ import {
   BadAnswer,
   BrowserCheck,
   checkAnswer,
+  drillMisses,
   hiddenFeedback,
   kzDate,
   lessonAchievement,
@@ -30,12 +31,14 @@ import {
   starsOf,
   publicLesson,
   publicStep,
+  REPEAT_AT,
   stepsOf,
   streakOf,
   summarize,
   variantIndex,
   type LessonProgress,
   type Lang,
+  type ReadMarks,
   type Step,
 } from '../lessons';
 import { applyFiles, filesOf, missingTable } from '../lessonFiles';
@@ -262,7 +265,9 @@ export async function getLessons(req: Request): Promise<Response> {
   let progress: ProgressRow[] = [];
   let stepRows: StepRow[] = [];
   let days: string[] = [];
+  let marks = new Map<string, ReadMarks>();
   if (v.user) {
+    marks = await readMarksOf(sql, v.user.id);
     progress = await sql<ProgressRow[]>`
       select lesson_id, completed_steps, current_step, completed_at from progress where user_id = ${v.user.id}`;
     // По шагу: первая попытка верна? сколько подсказок? — для значка урока
@@ -286,6 +291,8 @@ export async function getLessons(req: Request): Promise<Response> {
     const ind = sr.find((x) => x.independent);
     const medal = lessonMedal(content); // эксперт: название и значок медали урока (главная, коллекция медалей)
     const achievement = isExpert() ? lessonAchievement(content) : null; // эксперт: достижение урока на экране «Награды»
+    // курс чтения: урок пройден, а ошибок в тренировке REPEAT_AT и больше — «↻ Повторить» на карте курса
+    const misses = isExpert() && p?.completed_at && content.win && typeof content.win === 'object' ? drillMisses(steps, marks.get(row.id) ?? {}) : null;
     return {
       id: row.id,
       subject: row.subject_id,
@@ -303,6 +310,7 @@ export async function getLessons(req: Request): Promise<Response> {
       steps_total: stepsOf(content).length,
       ...(medal ? { medal } : {}),
       ...(achievement ? { achievement } : {}),
+      ...(misses !== null && misses >= REPEAT_AT ? { repeat: true } : {}),
       progress: p
         ? {
             completed_steps: p.completed_steps,
@@ -323,6 +331,28 @@ export async function getLessons(req: Request): Promise<Response> {
   const stats = v.user ? streakOf(days, kzDate(new Date())) : null;
   const soon = await soonLessons(sql, v, only);
   return json(200, { can_save_progress: v.canSave, stats, lessons, ...(isExpert() ? { soon } : {}) });
+}
+
+/**
+ * Курс чтения (эксперт): последние отметки «Прочитал / Ошибся» по шагам read — { lesson_id: { step_id: [true, false, …] } }.
+ * Ошибки тренировки и «↻ Повторить» на карте курса берутся отсюда, а не из телефона: переживают перезагрузку и смену телефона.
+ * «Пройти заново» удаляет ответы урока (019) — отметки уходят вместе с ними.
+ */
+export async function readMarksOf(sql: Sql, userId: string, lessonIds?: string[]): Promise<Map<string, ReadMarks>> {
+  const out = new Map<string, ReadMarks>();
+  if (!isExpert()) return out;
+  const rows = await sql<{ lesson_id: string; step_id: string; ok: unknown }[]>`
+    select distinct on (lesson_id, step_id) lesson_id, step_id, answer -> 'ok' as ok from attempts
+     where user_id = ${userId} and jsonb_typeof(answer -> 'ok') = 'array'
+       ${lessonIds ? sql`and lesson_id = any(${lessonIds}::uuid[])` : sql``}
+     order by lesson_id, step_id, created_at desc`;
+  for (const r of rows) {
+    if (!Array.isArray(r.ok) || !r.ok.every((v) => typeof v === 'boolean')) continue;
+    const m = out.get(r.lesson_id) ?? {};
+    m[r.step_id] = r.ok as boolean[];
+    out.set(r.lesson_id, m);
+  }
+  return out;
 }
 
 function lessonIdFrom(req: Request): string {
@@ -429,7 +459,8 @@ export async function getLesson(req: Request): Promise<Response> {
   const notebook = v.user && v.canSave ? await notebookOf(sql, v.user.id, row.id, stepsOf(content)) : {};
   const passes = v.user && v.canSave ? await passesOf(sql, v.user.id, row, stepsOf(content)) : [];
   const recall = v.user && v.canSave ? await recallOf(sql, v, langOf(req), row, stepsOf(content)) : {};
-  return json(200, { can_save_progress: v.canSave, tutor, lesson, progress, last_attempts: lastAttempts, notebook, ...(passes.length ? { passes } : {}), ...(Object.keys(recall).length ? { recall } : {}) });
+  const readOk = v.user && v.canSave ? (await readMarksOf(sql, v.user.id, [row.id])).get(row.id) : undefined; // курс чтения: отметки серий
+  return json(200, { can_save_progress: v.canSave, tutor, lesson, progress, last_attempts: lastAttempts, notebook, ...(readOk ? { read_ok: readOk } : {}), ...(passes.length ? { passes } : {}), ...(Object.keys(recall).length ? { recall } : {}) });
 }
 
 /**
