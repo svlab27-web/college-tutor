@@ -33,7 +33,7 @@ function sandbox(game: boolean): Obj {
     S: { game, series: 0, hints: {}, first: {} }, T,
     esc: (x: string) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
   };
-  vm.runInNewContext(`const TI=n=>\`img/tutor/\${n}.webp\`;${fnSrc('tSay')}${fnSrc('reactHtml')}${fnSrc('gameMark')}
+  vm.runInNewContext(`const TI=n=>\`img/tutor/\${n}.webp\`;${fnSrc('chr')}${fnSrc('tWho')}${fnSrc('tSay')}${fnSrc('reactHtml')}${fnSrc('gameMark')}
     this.tSay=tSay;this.reactHtml=reactHtml;this.gameMark=gameMark;`, ctx);
   return ctx;
 }
@@ -99,7 +99,7 @@ test('картинки поз: каждая, на которую ссылает�
 
 test('«Лук», карта, финал, тёмная тема Telegram, без движения по настройке', () => {
   // Тьютор с луком стоит в сцене тира (tests/luk-range.test.ts), в пузыре над ней только его слова; на итоге серии всегда прыжок
-  assert.match(js, /const aim=!res&&!done\?`<div class="lv-msgs"><div class="lv-msg ai"><b>\$\{T\.tutor\}<\/b>\$\{k===0\?T\.lukHow:T\.lukAim\}<\/div><\/div>`:'';/);
+  assert.match(js, /const aim=!res&&!done\?`<div class="lv-msgs"><div class="lv-msg ai"><b>\$\{tWho\(\)\}<\/b>\$\{k===0\?T\.lukHow:T\.lukAim\}<\/div><\/div>`:'';/);
   assert.match(js, /<span class="lv-archerbox" style="grid-row:\$\{Math\.ceil\(\(s\.options\|\|\[\]\)\.length\/2\)\+1\}"><img class="lv-archer" src="\$\{TI\('bow'\)\}" alt="" aria-hidden="true"><i class="lv-ashadow"><\/i><\/span>/);
   assert.match(js, /<img class="lv-endpose" src="\$\{TI\('jump'\)\}" alt="" aria-hidden="true"><h2>\$\{T\.lukDone\}/);
   assert.match(js, /<img class="lv-hero\$\{h0\.f\?' flip':''\}" src="\$\{TI\('walk'\)\}" style="left:\$\{h0\.l\};top:\$\{h0\.t\}px" alt="" aria-hidden="true">/); // стоит у текущей остановки
@@ -187,7 +187,7 @@ test('чат «Спросить тьютора»: у эксперта после
       esc: (x: string) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
       codeSpans: (h: string) => h, isPers: () => false,
     };
-    vm.runInNewContext(`const TI=n=>\`img/tutor/\${n}.webp\`;const tName=${js.match(/const tName=(.*?);/)![1]};
+    vm.runInNewContext(`const TI=n=>\`img/tutor/\${n}.webp\`;${fnSrc('chr')}${fnSrc('tWho')}const tName=${js.match(/const tName=(.*?);/)![1]};
       ${fnSrc('tSay')}${fnSrc('tutorOf')}${fnSrc('tutorHtml')}this.tutorHtml=tutorHtml;this.tutorOf=tutorOf;`, ctx);
     const s = { id: 's1', answer_type: 'choice' };
     ctx.tutorOf(s).msgs = [{ who: 'me', text: 'Вопрос 1' }, { who: 'ai', text: 'Ответ 1' }, { who: 'me', text: 'Вопрос 2' }, { who: 'ai', text: 'Ответ <2>' }, { who: 'ai', text: 'Из урока', fb: true }];

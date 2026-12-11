@@ -37,6 +37,23 @@ export interface Subject {
   title: string;
   title_kk: string | null;
   position: number;
+  character?: Character; // персонаж курса вместо Тьютора (эксперт, миграция 022)
+}
+// Персонаж курса: имя над репликами, папка картинок поз (те же файлы, что app/img/tutor/), приветствие на первом экране
+export interface Character { name: string; img: string; hello: string }
+export const CHARACTER_NAME_MAX = 30;
+export const CHARACTER_HELLO_MAX = 600;
+// то же правило на экране (app/learn.js, CHR_IMG): путь своего сервера или https, без кавычек, & и чужих схем
+export const CHARACTER_IMG = /^(\/(?!\/)|https:\/\/[A-Za-z0-9.-]+\/)[A-Za-z0-9_\-./]*\/$/;
+function characterErrors(v: unknown, at: string): string[] {
+  if (!isObj(v)) return [`${at}: { name, img, hello }`];
+  const e: string[] = [];
+  const keys = Object.keys(v).filter((k) => !['name', 'img', 'hello'].includes(k));
+  if (keys.length) e.push(`${at}: неизвестные поля ${keys.join(', ')}`);
+  if (!(isStr(v.name) && Array.from(v.name.trim()).length <= CHARACTER_NAME_MAX && !/[<>\r\n]/.test(v.name))) e.push(`${at}.name: имя в одну строку, до ${CHARACTER_NAME_MAX} знаков`);
+  if (!(isStr(v.img) && CHARACTER_IMG.test(v.img))) e.push(`${at}.img: папка картинок, /…/ или https://…/ (с косой чертой в конце; буквы, цифры, - _ . /)`);
+  if (!(isStr(v.hello) && Array.from(v.hello.trim()).length <= CHARACTER_HELLO_MAX)) e.push(`${at}.hello: приветствие до ${CHARACTER_HELLO_MAX} знаков`);
+  return e;
 }
 export const SUBJECTS_FILE = 'subjects.json';
 export const SUBJECT_ID = /^[a-z][a-z0-9_-]{0,40}$/;
@@ -191,12 +208,18 @@ export function validateSubjects(c: unknown): { subjects: Subject[]; errors: str
     if ('position' in x && !(Number.isInteger(x.position) && (x.position as number) >= 0 && (x.position as number) <= POSITION_MAX)) {
       errors.push(`${at}.position: целое от 0 до ${POSITION_MAX}`);
     }
+    if ('character' in x) {
+      if (!isExpert()) errors.push(`${at}.character: персонаж курса — только в режиме «эксперт»`);
+      else errors.push(...characterErrors(x.character, `${at}.character`));
+    }
     if (errors.length > before) return;
+    const ch = x.character as Obj | undefined;
     subjects.push({
       id: x.id as string,
       title: (x.title as string).trim(),
       title_kk: isStr(x.title_kk) ? x.title_kk.trim() : null,
       position: Number.isInteger(x.position) ? (x.position as number) : i + 1,
+      ...(ch ? { character: { name: (ch.name as string).trim(), img: ch.img as string, hello: (ch.hello as string).trim() } } : {}),
     });
   });
   return { subjects: errors.length ? [] : subjects, errors };
@@ -891,7 +914,7 @@ function readErrors(r: unknown, at: string): string[] {
   if ('hint' in r && ![0, 1, 2].includes(r.hint as number)) e.push(`${at}.read.hint: 0, 1 или 2`);
   if ('hl' in r && !['first', 'last'].includes(r.hl as string)) e.push(`${at}.read.hl: first или last`);
   for (const f of ['count', 'drill']) if (f in r && typeof r[f] !== 'boolean') e.push(`${at}.read.${f}: true или false`);
-  for (const f of ['done', 'pause', 'name']) if (f in r && !isStr(r[f])) e.push(`${at}.read.${f}: непустая строка`);
+  for (const f of ['done', 'pause', 'name', 'hear']) if (f in r && !isStr(r[f])) e.push(`${at}.read.${f}: непустая строка`);
   if ('fw' in r && !(Array.isArray(r.fw) && r.fw.every(isStr))) e.push(`${at}.read.fw: список служебных слов`);
   if ('sounds' in r && !strMap(r.sounds)) e.push(`${at}.read.sounds: { звук: "как произносить" или { say?, audio? } }`);
   return e;

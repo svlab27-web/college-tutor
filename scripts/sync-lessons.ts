@@ -52,6 +52,8 @@ export function renameOf(id: string, old: { title: string; title_kk: string | nu
 // subjects — из content/subjects.json (loadContent); без них пишем только уроки — предметы уже должны быть в базе
 export async function syncLessons(sql: postgres.Sql, lessons: LessonPair[], subjects: Subject[] = []): Promise<SyncReport> {
   const report: SyncReport = { subjects: [], renamed: [], inserted: [], updated: [], unchanged: [], translations: [], terms: 0, notInContent: [] };
+  const [{ hasCharacter }] = await sql<{ hasCharacter: boolean }[]>`
+    select exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'subjects' and column_name = 'character') as "hasCharacter"`;
   await sql.begin(async (tx) => {
     for (const s of subjects) {
       const [old] = await tx<{ title: string; title_kk: string | null }[]>`select title, title_kk from subjects where id = ${s.id}`;
@@ -66,7 +68,12 @@ export async function syncLessons(sql: postgres.Sql, lessons: LessonPair[], subj
              or subjects.title_kk is distinct from excluded.title_kk
              or subjects.position is distinct from excluded.position
         returning id`;
-      if (changed.length) report.subjects.push(s.id);
+      // персонаж курса (022): поле убрали из subjects.json — снова Тьютор. До миграции колонки нет: без поля пропускаем,
+      // с полем — ошибка (сначала миграция)
+      const ch = s.character || hasCharacter
+        ? await tx`update subjects set "character" = ${s.character ? tx.json(s.character as never) : null} where id = ${s.id} and "character" is distinct from ${s.character ? tx.json(s.character as never) : null} returning id`
+        : [];
+      if (changed.length || ch.length) report.subjects.push(s.id);
     }
     for (const { base, translations } of lessons) {
       const c = base.content;

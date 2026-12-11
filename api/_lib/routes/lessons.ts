@@ -106,6 +106,7 @@ export interface LessonRow {
   subject_title: string | null; // subjects.title / title_kk (012) — null, если предмета в subjects нет
   subject_title_kk: string | null;
   subject_position: number | null;
+  subject_character: Obj | null; // персонаж курса (022) — null: Тьютор
   slug: string;
   title: string;
   is_published: boolean;
@@ -137,6 +138,7 @@ async function loadLessons(sql: Sql, v: Viewer, lang: Lang, id?: string, subject
   const only = subjects !== undefined ? subjects : await subjectsOf(sql, v);
   const rows = await sql<LessonRow[]>`
     select l.id, l.subject_id, s.title as subject_title, s.title_kk as subject_title_kk, s.position as subject_position,
+           to_jsonb(s) -> 'character' as subject_character, -- 022; до миграции колонки нет — null
            l.slug, l.title, l.is_published, l.content,
            (select t.content from lesson_translations t
              where t.lesson_id = l.id and t.language = ${lang} and t.status = 'approved') as translation
@@ -288,6 +290,7 @@ export async function getLessons(req: Request): Promise<Response> {
       id: row.id,
       subject: row.subject_id,
       subject_title: subjectTitle(row, lang),
+      ...(isExpert() && row.subject_character ? { character: row.subject_character } : {}),
       slug: row.slug,
       title: typeof content.title === 'string' ? content.title : row.title,
       skill: content.skill ?? null,
@@ -393,6 +396,7 @@ export async function getLesson(req: Request): Promise<Response> {
     ...publicLesson(content, (s) => variantIndex(seed, row.id, s), solved),
     language,
     is_published: row.is_published,
+    ...(isExpert() && row.subject_character ? { character: row.subject_character } : {}),
   };
   // E2a: видео и материалы, загруженные автором (018). Нет таблиц или сбой — урок как в файле.
   try {
