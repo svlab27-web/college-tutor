@@ -1013,8 +1013,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Дом из кубиков на карте курса (вариант 3, выбор Светланы 08.12): звуки урока — фундамент, каждое слово — этаж.
   // Звуки и слова — из поля урока house {sounds, words, say?} (say — как произносить звук, например s → «sss»); нет ни у одного урока — дома нет.
   function houseHtml(all,st){const fl=all.filter(l=>l.house&&typeof l.house.sounds==='string'&&Array.isArray(l.house.words));if(!S.game||!fl.length)return '';
-    const HSND=Object.assign({},...fl.map(l=>l.house.say&&typeof l.house.say==='object'?l.house.say:{}));
-    const cb=(c,k)=>`<button type="button" class="rd-cube ${k||cubeCls(c)}" data-act="hss" data-c="${esc(c)}" data-say="${esc(HSND[c]||c)}"${k==='o'?' disabled':''}>${esc(c)}</button>`;
+    const HSND=S.hsnd=Object.assign({},...fl.map(l=>l.house.say&&typeof l.house.say==='object'?l.house.say:{}));
+    const cb=(c,k)=>`<button type="button" class="rd-cube ${k||cubeCls(c)}" data-act="hss" data-c="${esc(c)}" ${k==='o'?' disabled':''}>${esc(c)}</button>`;
     let rows='';
     for(let i=fl.length-1;i>=0;i--){const l=fl[i],f={t:shortOf(l),sn:l.house.sounds,w:l.house.words.map(String)},c=st(l),on=c==='done'||c==='now';
       if(!on){rows+=`<div class="hs-row">${[...f.sn].map(x=>cb(x,'o')).join('')}<span class="hs-lb">${esc(f.t)}</span></div>`;continue}
@@ -1023,9 +1023,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     return `<section class="hs"><div class="hs-k">Дом из кубиков</div><p class="hs-p">Звуки урока лежат в фундаменте, а каждое прочитанное слово добавляет этаж. Нажмите на кубик или слово, чтобы послушать.</p>`
       +`<div class="hs-house"><svg class="hs-roof" width="150" height="40" viewBox="0 0 120 34" aria-hidden="true"><path d="M4 32L60 3l56 29z" fill="none" stroke="#9aa3b8" stroke-width="1.5" stroke-dasharray="4 3"/></svg>${rows}</div></section>`}
   // «Собери на слух» (read.ear): Брик произносит её слово, человек собирает из кубиков, «Проверить». Подсказка уровнем — темпом речи,
-  // как три темпа записи по звукам (audio_seg): hint 0 медленно по звукам, 1 быстрее, 2 слитно. Картинка и перевод — только после верной сборки.
+  // три темпа, у каждого своя запись автора: hint 0 — audio_seg (по звукам медленно), 1 — audio_mid (быстрее), 2 — audio (слитно); нет записи — голос браузера в этом темпе. Картинка и перевод — только после верной сборки.
   // Засчитывается с первой попытки; после двух неверных — «Показать ответ».
-  const EAR={play:'▶ Послушать слово',check:'✓ Проверить',show:'Показать ответ',rate:[.4,.6,.85],
+  const EAR={play:'▶ Послушать слово',check:'✓ Проверить',show:'Показать ответ',rate:[.4,.6,.85],au:['audio_seg','audio_mid','audio'],
     right:it=>`<strong>Верно!</strong> ${rbIc(it)}<strong>${esc(it.text)}</strong>${it.secret?': секретное слово, перевода нет.':it.tr?`: ${esc(it.tr)}.`:'.'}`,
     wrong:'Не совсем. Послушайте ещё раз и проверьте каждый звук по порядку.',shown:it=>`Это слово <strong>${esc(it.text)}</strong>. Послушайте ещё раз и сравните со своими кубиками.`};
   function earHtml(s){const r=s.read,its=r.items,x=rdOf(s);x.w=x.w||[];x.tries=x.tries||0;
@@ -1074,7 +1074,10 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Запись автора курса: audio — звук, слово слитно или фраза; audio_seg — слово по звукам (как файлы диктора *_seg).
   // Нет записи или она не играет — голос браузера (заглушка до записей; курс без записей людям не показываем, решение Светланы 11.12)
   let AU=null;
-  function voice(it,txt,rate,seg,lang){const u=it&&(seg&&typeof it.audio_seg==='string'&&it.audio_seg||it.audio);
+  // звук кубика или слово дома (read.sounds, house.say): строка — как произносить голосом браузера, объект — { say?, audio? }
+  const sndOf=(m,k)=>{const v=m&&typeof m==='object'?m[k]:null;return v&&typeof v==='object'?v:{say:typeof v==='string'?v:''}};
+  // f: 'seg' — по звукам, нет такой записи — слитно; 'audio_…' — ровно эта запись (темп «Собери на слух»), нет — голос браузера
+  function voice(it,txt,rate,f,lang){const u=it&&(f==='seg'?typeof it.audio_seg==='string'&&it.audio_seg||it.audio:f?it[f]:it.audio);
     if(typeof u==='string'&&u){try{if(AU)AU.pause();window.speechSynthesis&&window.speechSynthesis.cancel();AU=new Audio(u);AU.play().catch(()=>speak(txt,lang,rate))}catch(e){speak(txt,lang,rate)}return}
     speak(txt,lang,rate)}
   function speak(t,lang,rate){try{const ss=window.speechSynthesis;if(!ss){say(R.noVoice);return}ss.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=lang||'en-GB';u.rate=rate||.7;
@@ -1134,14 +1137,14 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(a==='rdsay'){voice(s.read.items[+b.dataset.j],b.dataset.t);return}
     if(a==='rddrill'){speak('drill');kubMouth([...'dril'],'.rd-kub.mini');return}
     if(a==='rdpause'){if(x.pz)return;x.pz=20;lesson();const t=setInterval(()=>{x.pz--;if(x.pz<=0){clearInterval(t);x.pz=0;x.pzDone=true;SND('step')}if(rdHere(s))lesson()},1000);return}
-    if(a==='rbadd'){if(x.w.length>=6)return;const c=b.dataset.c;x.w.push(c);x.joined=false;x.msg=null;lesson();kubMouth([c]);speak((s.read.sounds||{})[c]||c);return}
+    if(a==='rbadd'){if(x.w.length>=6)return;const c=b.dataset.c;x.w.push(c);x.joined=false;x.msg=null;lesson();kubMouth([c]);const v=sndOf(s.read.sounds,c);voice(v,v.say||c);return}
     if(a==='rbdel'){x.w.splice(+b.dataset.i,1);x.joined=false;lesson();return}
     if(a==='rbclr'){x.w=[];x.joined=false;x.msg=null;lesson();return}
     if(a==='rbread'){if(!x.w.length){x.msg=RB.empty;x.msgPose='hint';lesson();return}const w=x.w.join(''),seq=[...x.w];x.joined=false;x.msg=null;lesson();kubMouth([...seq,'*']);
-      setTimeout(()=>{x.joined=true;speak(w);const its=s.read.items,j=its.findIndex(z=>z.text===w);
+      setTimeout(()=>{x.joined=true;const its=s.read.items,j=its.findIndex(z=>z.text===w);if(j>=0)voice(its[j],its[j].say||w);else speak(w);
         if(j>=0){const nw=!x.f.has(j);x.f.add(j);x.msgPose='happy';x.msg=nw?RB.found(its[j],x.f.size===its.length):RB.again;SND('step')}else{x.msgPose='hint';x.msg=RB.no(w)}
         if(S.view==='step')lesson()},seq.length*450+150);return}
-    if(a==='rbplay'){const it=s.read.items[x.q[x.p]],h=Math.min(2,s.read.hint||0);voice(it,it.say||it.text,EAR.rate[h],true);kubMouth([...it.text]);return}
+    if(a==='rbplay'){const it=s.read.items[x.q[x.p]],h=Math.min(2,s.read.hint||0);voice(it,it.say||it.text,EAR.rate[h],EAR.au[h]);kubMouth([...it.text]);return}
     if(a==='rbcheck'){const it=s.read.items[x.q[x.p]];if(!x.w.length)return;
       if(x.w.join('')===it.text){x.ok[x.q[x.p]]=x.tries===0;x.st='ok';x.msgPose='happy';x.msg=EAR.right(it);SND('step');lesson();kubMouth([...it.text,'!'])}
       else{x.tries++;x.msgPose='hint';x.msg=EAR.wrong;lesson()}return}
@@ -1149,7 +1152,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(a==='rbnext'){x.p++;x.w=[];x.st=null;x.tries=0;x.msg=null;if(x.p>=x.q.length){rdFinish(s);return}lesson();return}
     if(a==='rbdone'){x.ok=s.read.items.map((_,j)=>s.read.mode==='meet'||s.read.mode==='memo'?true:x.f.has(j));x.p=x.q.length;x.msg=null;rdFinish(s);return}
     if(!it)return;
-    if(a==='rdplay'){voice(it,it.say||it.text.replace(/ /g,''),undefined,!!it.blend);const m=s.read.mode;
+    if(a==='rdplay'){voice(it,it.say||it.text.replace(/ /g,''),undefined,it.blend?'seg':'');const m=s.read.mode;
       if(!x.heard){x.heard=true;setTimeout(lesson,0)}
       kubMouth(m==='meet'?(it.say&&it.say.length===1?[it.say]:['!','a','t','*','!']):m==='letters'?[it.text]:it.blend?[...it.text.replace(/\s/g,''),'*']:m==='word'?['*']:[]);return}
     if(a==='rdshow'){x.shown=true;voice(it,it.say||it.text);lesson();return}
@@ -1364,13 +1367,13 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
     if(b.dataset.lang){try{localStorage.setItem('my-college-lang',b.dataset.lang)}catch(err){}location.reload();return}
     const a=b.dataset.act;
     if(a&&/^r[db]/.test(a)&&s&&s.answer_type==='read'&&S.view==='step'){readClick(a,s,b);return}
-    if(a==='lsay'&&s&&s.say){const v=b.dataset.i==='q'?s.say.q:(s.say.options||[])[+b.dataset.i];if(v)voice(v,v.text,undefined,false,v.lang);return}
+    if(a==='lsay'&&s&&s.say){const v=b.dataset.i==='q'?s.say.q:(s.say.options||[])[+b.dataset.i];if(v)voice(v,v.text,undefined,'',v.lang);return}
     if(a==='snd'){mute=!mute;try{localStorage.setItem(MUTE,mute?'1':'0')}catch(err){}b.textContent=mute?'🔇':'🔊';b.setAttribute('aria-label',mute?T.sndOn:T.sndOff);SND.mute(mute);if(!mute)SND('step');return}
     if(a==='nbsheet'){nbSheet();return}
     if(a==='list'){S.helpOpen=null;reloadList();return}
     if(a==='crssoon'){say(T.crsSoonTip);return}
-    if(a==='hss'){const c=b.dataset.c;b.classList.remove('j');void b.offsetWidth;b.classList.add('j');speak(b.dataset.say||c);return}
-    if(a==='hsw'){speak(b.dataset.t);return}
+    if(a==='hss'){const c=b.dataset.c;b.classList.remove('j');void b.offsetWidth;b.classList.add('j');const v=sndOf(S.hsnd,c);voice(v,v.say||c);return}
+    if(a==='hsw'){const w=b.dataset.t,v=sndOf(S.hsnd,w);voice(v,v.say||w);return}
     if(a==='mynb'&&S.lesson){S.awFrom=S.lesson;S.helpOpen=null;awards().then(()=>{if(S.view!=='awards')S.awFrom=null});return} // «Моя тетрадь» в «Материалах урока»: назад — к карте этого урока
     if(a==='awback'){awBack();return}
     if(a==='crsend'||a==='awards'){awards();return}if(a==='awtip'){awTip(b);return} // «Мои награды и тетрадь» и «Тетрадь» на медали — экран «Награды» (п. 1)
@@ -1736,7 +1739,7 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
   // из Telegram приходило латиницей, п. 6 генпрогона),
   // звёзды урока, «Ваш результат в тетради». Золота, серебра и бронзы у эксперта нет
   // Курс чтения: поле урока win {sounds, say, shaky} (ревью 11.12: полем урока, а не последнего шага). Медаль — за то, что усвоено (решение Светланы 10.12).
-  // Ошибки — сумма «Ошибся» в счётных шагах (Drill), как в итоге серии. 3 и больше — совет повторить завтра и значок «Повторить» на карте курса.
+  // Ошибки — сумма «Ошибся» в счётных шагах (Drill), как в итоге серии. 3 и больше — совет повторить завтра (значок «Повторить» на карте курса — с хранением ошибок на сервере).
   function readWin(L){const w=L&&L.win;if(!w||!(w.sounds>0))return null;
     const cs=L.steps.filter(z=>z.answer_type==='read'&&z.read.count),n=cs.reduce((a,z)=>a+z.read.items.length,0),
       has=cs.length&&cs.every(rdDone),m=has?cs.reduce((a,z)=>a+RD[z.id].ok.filter(v=>v===false).length,0):null;
