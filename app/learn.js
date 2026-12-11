@@ -575,7 +575,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const nums=all.filter(l=>!isIntro(l)),row=l=>`<span class="n">${isIntro(l)?esc(l.icon||'•'):nums.indexOf(l)+1}</span><span class="tt"><small>${isIntro(l)?'Перед первым уроком':T.helloLsn(nums.indexOf(l)+1)} · </small>${nwOf(l.title)}</span>${Number(l.minutes)?`<span class="m">${T.helloDur(Number(l.minutes))}</span>`:''}`;
     root.innerHTML=header()+`<section class="lv-hello"><div class="lv-cover"><div class="kick">${T.helloKick}</div>${title?`<h1>${nwOf(title)}</h1>`:''}<div class="gl"></div>`
       +(mins?`<div class="row"><b>${T.helloDur(mins)}</b></div>`:'')+`</div>`
-      +`<img class="lv-hellotut" src="${TI('welcome')}" alt="" aria-hidden="true"><div class="lv-hellobub"><div class="who">${T.helloWho}</div>${T.helloText}</div>`
+      +`<img class="lv-hellotut" src="${TI('welcome')}" alt="" aria-hidden="true"><div class="lv-hellobub"><div class="who">${chr()?tWho():T.helloWho}</div>${chr()?esc(chr().hello||''):T.helloText}</div>`
       +`<div class="lv-hellokeys"><span><i>⭐</i>${T.helloStar}</span><span><i>🏅</i>${T.helloMedal}</span></div>`
       +(all.length?`<div class="lv-hellosect">${T.helloAhead}</div><details class="lv-ahead"><summary>${row(all[0],0)}<span class="chev" aria-hidden="true">▾</span></summary>`
         +`<ol>${all.slice(1).map((l,i)=>`<li>${row(l,i+1)}</li>`).join('')}</ol></details>`:'')
@@ -798,7 +798,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       // как в закрытой v2: Тьютор в прыжке, ✓ попадание с первого выстрела, 💡 с подсказкой; реплика о части видео (номер части из урока:
       // по порядку частей video.part); полоска «До медали урока» = доля пройденных этапов урока
       const ps=L.steps.filter(x=>x.answer_type==='video'&&partOf(x.video)),pk=isPartLv(ls[li-1])?ps.indexOf(L.steps[ls[li-1].idx[0]])+1:0;
-      const say=pk?`<div class="lv-msg ai"><b>${T.tutor}</b>${T.lukPart(pk,ps.length)} ${pk===ps.length?T.lukVidEnd:isPartLv(ls[li+1])?T.lukOn:T.lukLater}</div>`:'';
+      const say=pk?`<div class="lv-msg ai"><b>${tWho()}</b>${T.lukPart(pk,ps.length)} ${pk===ps.length?T.lukVidEnd:isPartLv(ls[li+1])?T.lukOn:T.lukLater}</div>`:'';
       const pct=Math.round(100*ss.filter(st=>st.lv.every(j=>lvPassed(ls[j]))).length/ss.length);
       const meter=`<div class="lv-meterh">${T.lukToMedal}</div><div class="lv-meter" role="progressbar" aria-label="${T.lukToMedal}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`;
       body=`<section class="card lv-luksum">${confetti()}${k3?`<span class="lv-plus" aria-hidden="true">+${k3} ⭐</span>`:''}<div class="step-header"><span>${lvNo}</span></div><img class="lv-endpose" src="${TI('jump')}" alt="" aria-hidden="true"><h2>${T.lukDone}</h2>${starsHtml(k3)}<div class="lv-streak" aria-hidden="true">${shots.map(x=>`<i>${starsFor(x)===3?'✓':'💡'}</i>`).join('')}</div><p>${T.lukSum(hits,n)}</p>${hits<n?`<p class="small">${T.lukRetry(n-hits)}</p>`:''}${say}${meter}<div class="actions" style="justify-content:center">${(()=>{const nx=ls[ls.indexOf(lv)+1];return isPartLv(nx)&&(lvPassed(nx)||ls.indexOf(nx)===curLv(ls))?`<button type="button" class="btn primary" data-act="lwatch">${T.vWatchOn}</button><button type="button" class="btn plain" data-act="lend" data-map="1">${T.toMap}</button>`:`<button type="button" class="btn primary" data-act="lend">${T.next}</button>`})()}</div></section>`;
@@ -812,7 +812,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       const hs=s.hints||[],shown=S.hints[s.id]||0;
       const hl=hs.slice(0,shown).map(h=>`<p>💡 ${esc(h)}</p>`).join('');
       const hints=shown&&!(res&&res.correct===false)?`<div class="lv-hints">${hl}</div>`:''; // A12: промах — подсказка в реакции Тьютора; иначе списком (Тьютор уже на экране)
-      const aim=!res&&!done?`<div class="lv-msgs"><div class="lv-msg ai"><b>${T.tutor}</b>${k===0?T.lukHow:T.lukAim}</div></div>`:''; // Тьютор с луком уже стоит в сцене: здесь только его слова
+      const aim=!res&&!done?`<div class="lv-msgs"><div class="lv-msg ai"><b>${tWho()}</b>${k===0?T.lukHow:T.lukAim}</div></div>`:''; // Тьютор с луком уже стоит в сцене: здесь только его слова
       const fb=res&&res.correct!==null?`<div role="status">${reactHtml(s,res,res.correct===false?hl:'')}</div>`:res?`<div class="feedback${res.correct===true?'':res.correct===null?' neutral':' warn'}" role="status">${res.correct===false?esc(res.feedback||T.lukMiss):`${res.correct===true?T.lukHit+' ':''}${esc(res.feedback||'')}`}</div>`:done?`<div class="feedback" role="status">${T.lukHit}${w?` ${esc(w)}`:''}</div>`:''; // пройден раньше (другой сеанс) — без отметки мишени
       const last=nextShot(lv)===null;
       const pv=ls[ls.indexOf(lv)-1],rew=!done&&miss.size&&isPartLv(pv)?`<div class="actions"><button type="button" class="btn plain" data-act="lrew">${T.vRewatch}</button></div>`:'';
@@ -967,9 +967,16 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 
   // ── A12: Тьютор в уроке у эксперта (S.game) — позы и реакции, как в тестовой версии; в колледже — как раньше (значок) ──
   // Картинки — app/img/tutor (наш персонаж). Подпись «Тьютор» в пузыре; поза — украшение (alt пустой, текст в пузыре).
-  const TI=n=>`img/tutor/${n}.webp`;
-  const tName=()=>S.game?T.tutor:`🧑‍🏫 ${T.tutor}`; // у эксперта без круглой «головы» avatar-80: её не узнавали (Эльвира 05.12); Тьютор целиком стоит у последнего ответа
-  function tSay(pose,html,cls){return S.game?`<div class="lv-tsay${cls?' '+cls:''}">${pose?`<img class="lv-pose" src="${TI(pose)}" alt="" aria-hidden="true">`:''}<div class="lv-msg ai"><b>${T.tutor}</b>${html}</div></div>`
+  // Персонаж курса (эксперт, subjects.character, миграция 022): своё имя в пузыре, свои картинки поз из папки img
+  // (те же имена файлов), своё приветствие. Нет — Тьютор.
+  function chr(){const c=(S.lesson&&S.lesson.character)||((S.list||[]).find(l=>l.subject===S.subject&&l.character)||{}).character;
+    return c&&typeof c.name==='string'&&c.name.trim()&&typeof c.img==='string'&&CHR_IMG.test(c.img)?c:null}
+  // папка картинок: путь своего сервера или https, только буквы, цифры и - _ . / (без кавычек, & и чужих схем)
+  const CHR_IMG=/^(\/(?!\/)|https:\/\/[A-Za-z0-9.-]+\/)[A-Za-z0-9_\-./]*\/$/;
+  function tWho(){const c=chr();return c?esc(c.name):T.tutor}
+  const TI=n=>{const c=chr();return c?`${c.img}${n}.webp`:`img/tutor/${n}.webp`}; // c.img проверен CHR_IMG: экранировать нечего
+  const tName=()=>S.game?tWho():`🧑‍🏫 ${T.tutor}`; // у эксперта без круглой «головы» avatar-80: её не узнавали (Эльвира 05.12); Тьютор целиком стоит у последнего ответа
+  function tSay(pose,html,cls){return S.game?`<div class="lv-tsay${cls?' '+cls:''}">${pose?`<img class="lv-pose" src="${TI(pose)}" alt="" aria-hidden="true">`:''}<div class="lv-msg ai"><b>${tWho()}</b>${html}</div></div>`
     :`<div class="lv-msgs"><div class="lv-msg ai"><b>🧑‍🏫 ${T.tutor}</b>${html}</div></div>`}
   // Реакция на проверенный ответ: верно — радость (серия 3, 5, 7… — прыжок; текст сервера «Верно!» не повторяем),
   // промах — поза «подсказка», текст сервера (разбор типичной ошибки или «пока не так») и сразу подсказка урока
@@ -1048,7 +1055,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     empty:'Сначала поставьте кубики: нажмите на звуки внизу.',again:'Это слово уже есть в списке. Попробуйте другое.',
     found:(it,all)=>`<strong>${it.secret?'Есть секретное слово!':'Есть слово!'}</strong> ${rbIc(it)}<strong>${esc(it.text)}</strong>${it.secret?': перевода нет, это тренировка':it.tr?`: ${esc(it.tr)}`:''}. ${all?'Вы нашли все слова!':'Ищем дальше.'}`,
     no:w=>`Слова «${esc(w)}» в английском нет, но вы прочитали его по звукам, а это тоже тренировка. Поменяйте кубики местами.`,
-    sum:(k,n)=>`Вы собрали ${k} из ${n} слов. Нажмите на слово, чтобы послушать ещё раз.`,esum:(k,n)=>k===n?`Все ${n} слова собраны с первой попытки! Нажмите на слово, чтобы послушать ещё раз.`:`С первой попытки: ${k} из ${n}. Слова со значком ↻ послушайте ещё раз.`,hi:'▶ Послушать Брика'};
+    sum:(k,n)=>`Вы собрали ${k} из ${n} слов. Нажмите на слово, чтобы послушать ещё раз.`,esum:(k,n)=>k===n?`Все ${n} слова собраны с первой попытки! Нажмите на слово, чтобы послушать ещё раз.`:`С первой попытки: ${k} из ${n}. Слова со значком ↻ послушайте ещё раз.`,hi:'▶ Послушать'};
   function buildHtml(s){const r=s.read,its=r.items,x=rdOf(s),h=r.hint||0;x.w=x.w||[];x.f=x.f||new Set();
     const hint=w=>{const n=w.length,sh=new Set();if(h===0){sh.add(0);if(n>=3)sh.add(n-1)}else if(h===1)sh.add(0);return [...w].map((c,i)=>sh.has(i)?`<b class="${cubeCls(c)==='v'?'rb-hv':''}">${esc(c)}</b>`:'_').join(' ')};
     const list=its.map((it,j)=>x.f.has(j)?`<button type="button" class="rd-chip" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text)}">${rbIc(it)}${esc(it.text)}${it.tr?` <small>${esc(it.tr)}</small>`:''}</button>`
@@ -1067,8 +1074,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     return tSay('listen',esc(s.prompt))+`<div class="rd-memo"><b>Делать</b><ul>${li(r.do)}</ul><b class="no">Не делать</b><ul class="no">${li(r.dont)}</ul></div>`
       +`<div class="actions"><button type="button" class="btn primary" data-act="rbdone">Понятно</button></div>`}
   function meetHtml(s){const it=s.read.items[0],x=rdOf(s);
-    return tSay('listen',esc(s.prompt))+`<div class="rd-kubw">${kubSvg(150)}</div><div class="rb-meet"><b>${esc(s.read.name||'Брик')}</b><p>${esc(it.text)}</p></div>`
-      +`<div class="actions"><button type="button" class="btn secondary" data-act="rdplay">${RB.hi}</button>${x.heard?`<button type="button" class="btn primary" data-act="rbdone">${T.next}</button>`:''}</div>`}
+    return tSay('listen',esc(s.prompt))+`<div class="rd-kubw">${kubSvg(150)}</div><div class="rb-meet">${s.read.name?`<b>${esc(s.read.name)}</b>`:''}<p>${esc(it.text)}</p></div>`
+      +`<div class="actions"><button type="button" class="btn secondary" data-act="rdplay">${s.read.hear?esc(s.read.hear):RB.hi}</button>${x.heard?`<button type="button" class="btn primary" data-act="rbdone">${T.next}</button>`:''}</div>`}
   const rdDone=s=>{const x=RD[s.id];return !!x&&x.p>=x.q.length};
   function rdOf(s){const n=s.read.items.length;return RD[s.id]=RD[s.id]||{q:[...Array(n).keys()],p:0,ok:Array(n).fill(null),heard:false,shown:false,miss:false,tr:false,rec:null,recing:false}}
   // Запись автора курса: audio — звук, слово слитно или фраза; audio_seg — слово по звукам (как файлы диктора *_seg).
@@ -1497,7 +1504,7 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
     if(!src.score.from){const c=src.score,v=nb.rows[0].values||[];return `\n\n<strong>${T.askScores}:</strong>${c.criteria.map((cr,i)=>`\n${esc((c.short||c.criteria)[i])}: ${v[i]==null?'—':T.podPts(v[i],c.max)}`).join('')}`} // самооценка: пункт и балл
     const rs=nb.rows.map(r=>({topic:r.topic,sum:r.values.reduce((x,y)=>x+y,0)})).sort((x,y)=>y.sum-x.sum);
     return `\n\n<strong>${T.askScores}:</strong>${rs.map(r=>`\n${esc(r.topic)}: ${T.podPts(r.sum,nb.max)}`).join('')}`}
-  const typingHtml=()=>S.game?`<div class="lv-msg ai lv-typing" role="status" aria-label="${T.askTyping}"><b>${T.tutor}</b><span aria-hidden="true"><i></i><i></i><i></i></span></div>`:`<div class="lv-msg note">${T.thinking}</div>`;
+  const typingHtml=()=>S.game?`<div class="lv-msg ai lv-typing" role="status" aria-label="${T.askTyping}"><b>${tWho()}</b><span aria-hidden="true"><i></i><i></i><i></i></span></div>`:`<div class="lv-msg note">${T.thinking}</div>`;
   function askHtml(s){
     const a=askOf(s),saved=S.notebook[s.id],solved=S.solved.has(s.id),pend=fuPend(s);
     if(pend&&!a.msgs.length)a.msgs.push({who:'me',text:saved},{who:'ai',text:fuOf(s).text,pose:'clarify'}); // вернулись к уроку: ответ записан, уточнение ждёт

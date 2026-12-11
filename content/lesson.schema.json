@@ -136,6 +136,7 @@
               "pause": { "type": "string", "minLength": 1, "description": "Пауза после серии: текст и кнопка «Продолжить»" },
               "done": { "type": "string", "minLength": 1, "description": "Слова после серии" },
               "name": { "type": "string", "minLength": 1, "description": "Только meet: имя персонажа" },
+              "hear": { "type": "string", "minLength": 1, "description": "Только meet: надпись кнопки, например «▶ Послушать помощника». Без поля — «▶ Послушать»" },
               "fw": { "type": "array", "items": { "type": "string" }, "description": "Служебные слова фразы" },
               "sounds": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Как произносить звук: { \"s\": \"sss\" }" },
               "letters": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "Только build: кубики-звуки (можно из двух знаков, например «sh»); из них собирается каждое слово, не больше 6 кубиков, без пробелов" },
