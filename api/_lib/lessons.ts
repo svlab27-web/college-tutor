@@ -450,6 +450,25 @@ export interface LessonProgress {
 // ── Звёзды шага (A11 «Проходка») ─────────────────────────────
 // 3 — с первой попытки и без подсказок; 2 — с первой попытки, но с подсказкой;
 // 1 — пройден не с первой попытки; 0 — ещё не пройден.
+/** Курс чтения: последние отметки «Прочитал / Ошибся» по шагам read — { step_id: [true, false, …] } (attempts.answer.ok). */
+export type ReadMarks = Record<string, boolean[]>;
+/** С этого числа ошибок в тренировке (Drill) — совет повторить урок и «↻ Повторить» на карте курса (решение Светланы 10.12). */
+export const REPEAT_AT = 3;
+/**
+ * Ошибки урока чтения: сумма «Ошибся» в счётных шагах (read.count, Drill) по последним отметкам.
+ * null — счётных шагов нет или какой-то ещё не пройден целиком (отметок нет или их число не совпадает с карточками).
+ */
+export function drillMisses(steps: Step[], marks: ReadMarks): number | null {
+  const cs = steps.filter((s) => s.answer_type === 'read' && isObj(s.read) && s.read.count === true);
+  let m = 0;
+  for (const s of cs) {
+    const n = Array.isArray((s.read as Obj).items) ? ((s.read as Obj).items as unknown[]).length : 0, ok = marks[s.id];
+    if (!Array.isArray(ok) || ok.length !== n) return null;
+    m += ok.filter((v) => v === false).length;
+  }
+  return cs.length ? m : null;
+}
+
 export type StepStars = 0 | 1 | 2 | 3;
 
 // ── A16: уровни карты урока для кабинета — та же группировка, что levels() в app/learn.js ──

@@ -587,7 +587,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const pts=all.map((_,i)=>{const [x,y]=islXY(i,n);return [x+55,y+19]}),h=islXY(0,n)[1]+128,seg=cpath(pts); // п. 7б: место под подписью нижнего острова
     const isl=all.map((l,i)=>{const c=st(l),[x,y]=islXY(i,n),soon=c==='soon',ic=typeof l.icon==='string'&&l.icon?l.icon:lMedal(l).icon;
       const act=l.id?`data-open="${esc(l.id)}"`:'data-act="crssoon"'; // id у неопубликованного урока есть только в списке автора курса
-      const sub=c==='now'?`<small class="lv-isn">${T.crsNow}</small>`:c==='done'?`<small class="lv-isd">${T.crsDone}</small>`:soon?`<small class="lv-iss">${T.crsSoon}</small>`:'';
+      const sub=c==='now'?`<small class="lv-isn">${T.crsNow}</small>`:c==='done'?`<small class="lv-isd">${l.repeat===true?'↻ '+T.again:T.crsDone}</small>`:soon?`<small class="lv-iss">${T.crsSoon}</small>`:'';
       return `<button type="button" class="lv-isl ${c}" style="left:${pct(x)};top:${y}px" ${act}><span class="disc" aria-hidden="true">${soon?'🔒':esc(ic)}</span>${esc(shortOf(l))}${sub}</button>`}).join('');
     const ld=all.reduce((m,l,i)=>st(l)==='done'?i:m,-1),ns=all.findIndex((l,i)=>i>ld&&st(l)==='soon'); // всё опубликованное пройдено — Тьютор на тропе к следующему «скоро», как в закрытой после медали
     const ti=now?all.indexOf(now):ns>=0?ns:ld>=0?ld:n-1,tk=key(all[ti]),at=S.crsAt||(S.crsAt={}),prev=at[S.subject],won=!!prev&&done>prev.done,moved=won&&prev.key!==tk&&all.some(l=>key(l)===prev.key);
@@ -617,7 +617,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   async function open(id,toEnd){
     const r=await api(`/api/lessons/${encodeURIComponent(id)}?lang=${lang}`).catch(()=>null);
     if(!r||!r.ok){say(srvMsg(r));return}
-    S.lesson=r.j.lesson;S.progress=r.j.progress;S.canSave=!!r.j.can_save_progress;S.tutorOn=!!r.j.tutor;S.lastAttempt=r.j.last_attempts||{};
+    S.lesson=r.j.lesson;S.progress=r.j.progress;S.canSave=!!r.j.can_save_progress;S.tutorOn=!!r.j.tutor;S.lastAttempt=r.j.last_attempts||{};S.rdOk=r.j.read_ok&&typeof r.j.read_ok==='object'?r.j.read_ok:{};
     S.notebook=r.j.notebook&&typeof r.j.notebook==='object'?{...r.j.notebook}:{};S.ask={};S.recall=r.j.recall&&typeof r.j.recall==='object'?r.j.recall:{};S.passes=Array.isArray(r.j.passes)?r.j.passes:[]; // A15: ответы на личные вопросы — тетрадь участника; recall — из другого урока (п. 9б)
     S.tutor={};S.hints={};S.showSimple={};S.sel={};S.result={};S.reveal={};S.firstTry=null;S.indepTries=0;S.code={};S.out={};S.busy=false;S.labX={};S.first={};S.series=0;
     S.solved=new Set(S.progress&&S.progress.completed||[]);for(const k in RD)delete RD[k];S.trOpen={};S.autoMark={};S.partDone=null;S.flow=false; // id шагов (s1, s2…) повторяются в уроках
@@ -1079,7 +1079,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function meetHtml(s){const it=s.read.items[0],x=rdOf(s);
     return tSay('listen',esc(s.prompt))+`<div class="rd-kubw">${kubSvg(150)}</div><div class="rb-meet">${s.read.name?`<b>${esc(s.read.name)}</b>`:''}<p>${esc(it.text)}</p></div>`
       +`<div class="actions"><button type="button" class="btn secondary" data-act="rdplay">${s.read.hear?esc(s.read.hear):RB.hi}</button>${x.heard?`<button type="button" class="btn primary" data-act="rbdone">${T.next}</button>`:''}</div>`}
-  const rdDone=s=>{const x=RD[s.id];return !!x&&x.p>=x.q.length};
+  // отметки серии «Прочитал / Ошибся»: только что пройденная серия, иначе последняя записанная на сервере (read_ok урока) — переживают перезагрузку
+  function rdMarks(s){const x=RD[s.id];if(x&&x.p>=x.q.length)return x.ok;const o=S.rdOk&&S.rdOk[s.id];
+    return Array.isArray(o)&&o.length===s.read.items.length&&o.every(v=>typeof v==='boolean')?o:null}
   function rdOf(s){const n=s.read.items.length;return RD[s.id]=RD[s.id]||{q:[...Array(n).keys()],p:0,ok:Array(n).fill(null),heard:false,shown:false,miss:false,tr:false,rec:null,recing:false}}
   // Запись автора курса: audio — звук, слово слитно или фраза; audio_seg — слово по звукам (как файлы диктора *_seg).
   // Нет записи или она не играет — голос браузера (заглушка до записей; курс без записей людям не показываем, решение Светланы 11.12)
@@ -1120,7 +1122,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       +`<div class="rd-card">${it.secret?`<div class="rd-secret">★ ${R.secret}</div>`:''}${rdBig(r,it,x)}${it.cue?`<div class="rd-cue">${esc(it.cue)}</div>`:''}${tr}</div>`
       +(x.miss?tSay('hint',R.again(r.mode),'miss'):'')+(!dict&&!x.heard&&!x.miss&&!x.tr?`<p class="rd-first">${R.first}</p>`:'')+`<div class="actions">${acts}</div>`+rec}
   // итог серии: трудные слова (нажать — послушать), у счётных шагов — сумма ошибок дриллов урока и совет повторить завтра (много ошибок — темп слишком быстрый)
-  function readSum(s){const r=s.read,its=r.items,x=RD[s.id],ok=rdDone(s)?x.ok:null; // после перезагрузки отметок нет — только слова
+  function readSum(s){const r=s.read,its=r.items,x=RD[s.id]||{},ok=rdMarks(s); // отметок нет (старый ответ без них) — только слова
     const chips=`<div class="rd-chips">${its.map((it,j)=>`<button type="button" class="rd-chip${ok&&ok[j]===false?' bad':''}" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text.replace(/ /g,''))}">${esc(it.blend?it.text.replace(/ /g,''):it.text)}${it.tr?` <small>${esc(it.tr)}</small>`:''}</button>`).join('')}</div>`;
     if(r.mode==='memo')return tSay('happy',esc(r.done||''));
     if(r.mode==='meet')return r.done?tSay('happy',esc(r.done)):'';
@@ -1128,7 +1130,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(!ok)return chips;
     const bad=ok.filter(v=>v===false).length;let msg=r.mode==='dict'?R.dictDone:bad?R.missN(bad):r.done?esc(r.done):R.clean;
     const cs=S.lesson.steps.filter(z=>z.answer_type==='read'&&z.read.count),lastC=cs[cs.length-1];
-    if(r.count&&lastC===s&&cs.every(rdDone)){const n=cs.reduce((a,z)=>a+z.read.items.length,0),m=cs.reduce((a,z)=>a+RD[z.id].ok.filter(v=>v===false).length,0);
+    if(r.count&&lastC===s&&cs.every(rdMarks)){const n=cs.reduce((a,z)=>a+z.read.items.length,0),m=cs.reduce((a,z)=>a+rdMarks(z).filter(v=>v===false).length,0);
       msg+=`<p><strong>${R.total(m,n)}</strong></p>`}
     const pz=typeof r.pause==='string'&&r.pause.trim()?`<div class="rd-pause"><p>${esc(r.pause)}</p><button type="button" class="btn secondary" data-act="rdpause">${x.pz?R.pauseLeft(x.pz):x.pzDone?R.pauseDone:R.pauseGo}</button></div>`:'';
     return tSay(bad>=3?'encourage':'happy',msg)+chips+pz}
@@ -1749,10 +1751,11 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
   // из Telegram приходило латиницей, п. 6 генпрогона),
   // звёзды урока, «Ваш результат в тетради». Золота, серебра и бронзы у эксперта нет
   // Курс чтения: поле урока win {sounds, say, shaky} (ревью 11.12: полем урока, а не последнего шага). Медаль — за то, что усвоено (решение Светланы 10.12).
-  // Ошибки — сумма «Ошибся» в счётных шагах (Drill), как в итоге серии. 3 и больше — совет повторить завтра (значок «Повторить» на карте курса — с хранением ошибок на сервере).
+  // Ошибки — сумма «Ошибся» в счётных шагах (Drill), как в итоге серии. 3 и больше (REPEAT_AT на сервере) — совет повторить завтра и «↻ Повторить» на карте курса (repeat в списке уроков).
+  // Отметки — rdMarks: после перезагрузки и на другом телефоне берутся с сервера (read_ok).
   function readWin(L){const w=L&&L.win;if(!w||!(w.sounds>0))return null;
     const cs=L.steps.filter(z=>z.answer_type==='read'&&z.read.count),n=cs.reduce((a,z)=>a+z.read.items.length,0),
-      has=cs.length&&cs.every(rdDone),m=has?cs.reduce((a,z)=>a+RD[z.id].ok.filter(v=>v===false).length,0):null;
+      has=cs.length&&cs.every(rdMarks),m=has?cs.reduce((a,z)=>a+rdMarks(z).filter(v=>v===false).length,0):null;
     const meta=`${w.sounds} ${plural(w.sounds,['звук','звука','звуков'])}`+(n?` · ${n} ${plural(n,['слово','слова','слов'])} в тренировке`:'')+(m===null?'':` · ошибок: ${m}`);
     return {m:m||0,meta,say:m>=3&&w.shaky?w.shaky:w.say}}
   function winHtml(extra){
