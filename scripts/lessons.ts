@@ -45,7 +45,7 @@ const TITLE_MAX = 80; // название уходит в правила ИИ-т
 const TITLE_CHARS = /^[\p{L}\p{N} ()+.,:'\/&-]+$/u;
 const POSITION_MAX = 10000;
 const STATUSES = ['draft', 'review', 'approved'];
-const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code', 'video', 'open', ...PERSONAL_TYPES];
+const ANSWER_TYPES = ['choice', 'number', 'formula', 'text', 'code', 'video', 'open', 'read', ...PERSONAL_TYPES];
 const FREE_TYPES = ['number', 'formula', 'text', 'code'];
 const SLUG = /^[0-9]{2}-[a-z0-9-]+$/;
 export const LEVELS_NOTE_MAX = 200; // строка урока на плашке эксперта, на месте цели: «Узнаете… Вопросы после видео…» (Светлана 07.12, до 172 знаков)
@@ -261,6 +261,7 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
   if ('medal' in c) errors.push(...medalErrors(c.medal));
   if ('achievement' in c) errors.push(...achievementErrors(c.achievement));
   errors.push(...courseMapErrors(c)); // остров урока на карте курса (эксперт)
+  errors.push(...readLessonErrors(c)); // курс чтения: intro, brik, house
 
   const steps = c.steps;
   if ('steps' in c && (!Array.isArray(steps) || steps.length === 0)) errors.push('steps: хотя бы один шаг');
@@ -313,6 +314,9 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
     errors.push(...stageShortErrors(steps as unknown[], i, at));
     errors.push(...resultLabelErrors(s, at));
     errors.push(...recallErrors(s, at));
+    if (type === 'read') errors.push(...readErrors(s.read, at));
+    else if ('read' in s) errors.push(`${at}.read: только у шага с answer_type read`);
+    if ('say' in s) errors.push(...luckSayErrors(s, at));
     if (type === 'video') checkVideo(s, at, errors, srcs[i] >= 0);
     else if ('video' in s) errors.push(`${at}.video: только у шага с answer_type video`);
     if (type === 'code' && 'tests' in s) checkTests(s.tests, `${at}.tests`, errors);
@@ -840,4 +844,77 @@ export function loadPlans(root: string, lessons: LessonPair[], subjects?: readon
     else plans.push({ path, content: content as Obj });
   }
   return { plans, errors };
+}
+
+// ── Курс чтения: шаг read («Прочитайте вслух», «Самодиктант», «Собери слово», памятка) ─────────────
+// Карточка: text (что на экране), say (как произносить голосом браузера), tr (перевод), pic, cue, secret, blend,
+// audio / audio_seg — записи автора (слово слитно / по звукам); без записи звучит голос браузера.
+const READ_MODES = ['letters', 'word', 'phrase', 'dict', 'build', 'meet', 'memo'];
+// запись — https:// или путь на своём сервере (/…); «//хост/…» (чужой сервер без схемы) не пропускаем
+const isUrl = (v: unknown) => isStr(v) && /^(https:\/\/\S+|\/(?!\/)\S*)$/.test(v);
+// «Собери слово»: на экране не больше 6 кубиков, слово сравнивается с text как есть (без пробелов)
+export const BUILD_MAX = 6;
+// на сколько кубиков из letters делится слово (кубик может быть из двух знаков, например «sh»); не делится — null
+function cubesFor(word: string, letters: string[]): number | null {
+  const best: (number | null)[] = [0, ...Array(word.length).fill(null)];
+  for (let i = 0; i < word.length; i++) {
+    if (best[i] === null) continue;
+    for (const l of letters) if (l && word.startsWith(l, i) && (best[i + l.length] === null || best[i + l.length]! > best[i]! + 1)) best[i + l.length] = best[i]! + 1;
+  }
+  return best[word.length];
+}
+const strMap = (v: unknown) => isObj(v) && Object.values(v).every(isStr);
+function readErrors(r: unknown, at: string): string[] {
+  const e: string[] = [];
+  if (!isObj(r) || !Array.isArray(r.items) || !r.items.length || !r.items.every((x) => isObj(x) && isStr(x.text))) return [`${at}.read: нужен { mode, items: [{ text, say?, tr? }] }`];
+  if (!READ_MODES.includes(r.mode as string)) return [`${at}.read.mode: letters, word, phrase, dict, build, meet или memo`];
+  (r.items as Obj[]).forEach((x, k) => {
+    for (const f of ['say', 'tr', 'pic', 'cue']) if (f in x && !isStr(x[f])) e.push(`${at}.read.items[${k}].${f}: строка`);
+    for (const f of ['secret', 'blend']) if (f in x && typeof x[f] !== 'boolean') e.push(`${at}.read.items[${k}].${f}: true или false`);
+    for (const f of ['audio', 'audio_seg']) if (f in x && !isUrl(x[f])) e.push(`${at}.read.items[${k}].${f}: адрес записи (https://… или /…)`);
+  });
+  if (r.mode === 'memo' && (!Array.isArray(r.do) || !r.do.length || !r.do.every(isStr) || !Array.isArray(r.dont) || !r.dont.every(isStr))) e.push(`${at}.read: у memo нужны списки do и dont`);
+  if (r.mode === 'build') {
+    if (!Array.isArray(r.letters) || !r.letters.length || !r.letters.every(isStr)) e.push(`${at}.read.letters: у build нужен список звуков-кубиков`);
+    else (r.items as Obj[]).forEach((x, k) => {
+      const w = String(x.text), n = cubesFor(w, r.letters as string[]);
+      if (/\s/.test(w)) e.push(`${at}.read.items[${k}]: у build слово без пробелов`);
+      else if (n === null) e.push(`${at}.read.items[${k}]: «${w}» не собрать из кубиков letters`);
+      else if (n > BUILD_MAX) e.push(`${at}.read.items[${k}]: «${w}» — больше ${BUILD_MAX} кубиков, на экране не поместится`);
+    });
+  } else for (const f of ['letters', 'ear', 'hint']) if (f in r) e.push(`${at}.read.${f}: только у mode build`);
+  if ('ear' in r && typeof r.ear !== 'boolean') e.push(`${at}.read.ear: true или false`);
+  if ('hint' in r && ![0, 1, 2].includes(r.hint as number)) e.push(`${at}.read.hint: 0, 1 или 2`);
+  if ('hl' in r && !['first', 'last'].includes(r.hl as string)) e.push(`${at}.read.hl: first или last`);
+  for (const f of ['count', 'drill']) if (f in r && typeof r[f] !== 'boolean') e.push(`${at}.read.${f}: true или false`);
+  for (const f of ['done', 'pause', 'name']) if (f in r && !isStr(r[f])) e.push(`${at}.read.${f}: непустая строка`);
+  if ('fw' in r && !(Array.isArray(r.fw) && r.fw.every(isStr))) e.push(`${at}.read.fw: список служебных слов`);
+  if ('sounds' in r && !strMap(r.sounds)) e.push(`${at}.read.sounds: { звук: как произносить }`);
+  return e;
+}
+// «Лук» со звуком: кнопка «Послушать» у вопроса (say.q) и у вариантов (say.options) — { text, lang?, audio? }
+function luckSayErrors(s: Obj, at: string): string[] {
+  const v = s.say, one = (x: unknown) => isObj(x) && isStr(x.text) && (!('lang' in x) || isStr(x.lang)) && (!('audio' in x) || isUrl(x.audio));
+  if (s.game !== 'luk' || s.answer_type !== 'choice') return [`${at}.say: только у выстрела «Лука» (answer_type choice, game luk)`];
+  if (!isObj(v) || (!('q' in v) && !('options' in v))) return [`${at}.say: нужен { q?, options? }`];
+  const e: string[] = [];
+  if ('q' in v && !one(v.q)) e.push(`${at}.say.q: { text, lang?, audio? }`);
+  if ('options' in v && !(Array.isArray(v.options) && Array.isArray(s.options) && v.options.length === s.options.length && v.options.every(one))) e.push(`${at}.say.options: по одному { text, lang?, audio? } на вариант`);
+  return e;
+}
+// Урок курса чтения: intro — «Знакомство» перед первым уроком (без номера, не считается в «N уроков»);
+// brik — в шагах урока виден Брик; win — итог медали (число звуков, слова Тьютора, при 3+ ошибках в Drill — shaky);
+// house — звуки и слова урока для дома из кубиков на карте курса
+function readLessonErrors(c: Obj): string[] {
+  const e: string[] = [];
+  for (const f of ['intro', 'brik']) if (f in c && typeof c[f] !== 'boolean') e.push(`${f}: true или false`);
+  if ('win' in c) {
+    const w = c.win;
+    if (!isObj(w) || !(Number.isInteger(w.sounds) && (w.sounds as number) > 0) || !isStr(w.say) || ('shaky' in w && !isStr(w.shaky)) || Object.keys(w).some((k) => !['sounds', 'say', 'shaky'].includes(k))) e.push('win: { sounds: число звуков урока, say, shaky? }');
+  }
+  if ('house' in c) {
+    const h = c.house;
+    if (!isObj(h) || !isStr(h.sounds) || !Array.isArray(h.words) || !h.words.length || !h.words.every(isStr) || ('say' in h && !strMap(h.say)) || Object.keys(h).some((k) => !['sounds', 'words', 'say'].includes(k))) e.push('house: { sounds: "satp", words: ["at", …], say? }');
+  }
+  return e;
 }

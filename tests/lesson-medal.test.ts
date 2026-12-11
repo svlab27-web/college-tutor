@@ -176,7 +176,7 @@ test('«Ваш результат в тетради»: тема с пьедес�
   // строка под названием медали — как в закрытой: «24 ⭐ из 24 · 8 шагов»; без названия урока и «Уровней пройдено»;
   // «Не сохраняется (демо)» — только когда прогресс не сохраняется
   const win = fnSrc(learn, 'winHtml');
-  assert.match(win, /<p class="small">\$\{T\.lmMeta\(total,3\*ss\.length,ss\.length\)\}\$\{S\.canSave\?'':' · '\+T\.notSaved\}<\/p>/);
+  assert.match(win, /<p class="small">\$\{wn\?`\$\{total\} ⭐ · \$\{wn\.meta\}`:T\.lmMeta\(total,3\*ss\.length,ss\.length\)\}\$\{S\.canSave\?'':' · '\+T\.notSaved\}<\/p>/);
   assert.doesNotMatch(win, /esc\(L\.title\)|T\.endLevels|T\.saved/);
   const meta = new Function('plural', `return (${/lmMeta:(\(a,b,n\)=>`[^`]*`)/.exec(learn)![1]})`)((n: number, f: string[]) => f[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 1 : 2]);
   assert.equal(meta(24, 24, 8), '24 ⭐ из 24 · 8 шагов');

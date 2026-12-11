@@ -32,7 +32,7 @@
   // Ответ сервера { edition, school_name } (или весь ответ /api/me) → режим. Повторно — без изменений.
   Ed.set=function(info){
     if(Ed.ready||!info||!info.edition)return;
-    Ed.ready=true;Ed.expert=info.edition==='expert';
+    Ed.ready=true;Ed.expert=info.edition==='expert';Ed.skip=info.demo_skip===true; // стрелка «→» для показа курса на стенде
     Ed.school=String(info.school_name||'').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,60)||'Онлайн-школа'; // идёт и в innerHTML — без тегов
     const was=store(ED_KEY);store(ED_KEY,Ed.expert?'expert':'college');
     if(!Ed.expert)document.documentElement.classList.remove('ed-expert'); // класс мог остаться из прошлого режима

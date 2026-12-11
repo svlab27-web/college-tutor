@@ -301,7 +301,7 @@ async function confirmedAnswers(sql: postgres.Sql, userId: string, row: LessonRo
   const out: Confirmed[] = [];
   for (const s of steps) {
     const a = by.get(s.id);
-    if (!a || a.pii === true || 'watched' in a) continue;
+    if (!a || a.pii === true || 'watched' in a || Array.isArray(a.ok)) continue; // ok — отметки серии чтения, не текст участника
     let text = '';
     if (typeof a.text === 'string') text = a.text;
     else if (Number.isInteger(a.choice) && Array.isArray(s.options)) text = String(s.options[a.choice as number] ?? '');

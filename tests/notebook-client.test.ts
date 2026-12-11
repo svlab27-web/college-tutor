@@ -57,7 +57,7 @@ test('личные данные: ответ убираем из переписк
 test('на шаге open нет «Объясни мой ответ», «Спросить тьютора» и кнопки «Проверить»', () => {
   assert.match(js, /s\.answer_type!=='video'&&s\.answer_type!=='open'&&!isPers\(s\)\)btns\.push/);
   assert.match(js, /!t\.open&&s\.answer_type!=='open'&&!isPers\(s\)\)btns\.push/);
-  assert.match(js, /\$\{s\.answer_type==='open'\|\|isPers\(s\)\?'':`<button type="button" class="btn primary" data-act="check"/); // и у личных заданий A15б
+  assert.match(js, /\$\{s\.answer_type==='open'\|\|s\.answer_type==='read'\|\|isPers\(s\)\?'':`<button type="button" class="btn primary" data-act="check"/); // и у личных заданий A15б
 });
 
 test('тетрадь из ответа сервера, на карте и на финале; коллекция медалей; тексты на двух языках', () => {

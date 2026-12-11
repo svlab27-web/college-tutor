@@ -152,8 +152,10 @@ async function loadLessons(sql: Sql, v: Viewer, lang: Lang, id?: string, subject
 // название, порядок и значок: без id и шагов, открыть такой урок нельзя (loadLessons его не вернёт). Автор курса
 // неопубликованные уроки и так видит в общем списке (is_published: false).
 const strOrNull = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
-export function islandOf(content: Obj): { icon: string | null; short: string | null; short_acc: string | null } {
-  return { icon: strOrNull(content.icon), short: strOrNull(content.short), short_acc: strOrNull(content.short_acc) };
+// intro — «Знакомство» без номера острова; house — звуки и слова урока для дома из кубиков (курс чтения)
+export function islandOf(content: Obj): { icon: string | null; short: string | null; short_acc: string | null; intro?: true; house?: Obj } {
+  return { icon: strOrNull(content.icon), short: strOrNull(content.short), short_acc: strOrNull(content.short_acc),
+    ...(content.intro === true ? { intro: true as const } : {}), ...(content.house && typeof content.house === 'object' && !Array.isArray(content.house) ? { house: content.house as Obj } : {}) };
 }
 async function soonLessons(sql: Sql, v: Viewer, only: string[] | null): Promise<Obj[]> {
   if (!isExpert() || v.staff || !v.user || !only?.length) return [];

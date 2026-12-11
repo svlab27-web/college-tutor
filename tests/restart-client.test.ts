@@ -49,7 +49,7 @@ function client(extra: Any = {}, o: Any = {}): Any {
   vm.runInNewContext(`const T={stepBack:${txt('stepBack')},lRestart:${txt('lRestart')},lRestartQ:${txt('lRestartQ')},cRestart:${txt('cRestart')},cRestartQ:${txt('cRestartQ')},cfNo:${txt('cfNo')},cfYes:${txt('cfYes')}};
     ${['passed', 'lvSteps', 'lvPassed', 'lvOf'].map(constSrc).join('\n')}
     let restarting=false;
-    ${['levels', 'backBtn', 'withBack', 'stepBack', 'addRestart', 'askConfirm'].map(fnSrc).join('\n')}
+    ${['levels', 'backBtn', 'withBack', 'fwdBtn', 'isSkip', 'stepBack', 'addRestart', 'askConfirm'].map(fnSrc).join('\n')}
     async ${fnSrc('restart')}
     this.api2={withBack,stepBack,addRestart,askConfirm,restart};`, ctx);
   return ctx;

@@ -572,7 +572,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     // звёзды и медаль; «Что впереди» свёрнуто: видна строка урока 1, нажатие раскрывает остальные; «Начнём!» — в урок 1
     const {all}=islandsOf(ls),title=(ls[0]&&ls[0].subject_title)||'',mins=all.reduce((m,l)=>m+(Number(l.minutes)||0),0),
       nx=all.find(l=>!(l.progress&&l.progress.completed_at)); // «Начнём!»: новичок — урок 1, вернулся — первый непройденный урок, всё пройдено — карта курса
-    const row=(l,i)=>`<span class="n">${i+1}</span><span class="tt"><small>${T.helloLsn(i+1)} · </small>${nwOf(l.title)}</span>${Number(l.minutes)?`<span class="m">${T.helloDur(Number(l.minutes))}</span>`:''}`;
+    const nums=all.filter(l=>!isIntro(l)),row=l=>`<span class="n">${isIntro(l)?esc(l.icon||'•'):nums.indexOf(l)+1}</span><span class="tt"><small>${isIntro(l)?'Перед первым уроком':T.helloLsn(nums.indexOf(l)+1)} · </small>${nwOf(l.title)}</span>${Number(l.minutes)?`<span class="m">${T.helloDur(Number(l.minutes))}</span>`:''}`;
     root.innerHTML=header()+`<section class="lv-hello"><div class="lv-cover"><div class="kick">${T.helloKick}</div>${title?`<h1>${nwOf(title)}</h1>`:''}<div class="gl"></div>`
       +(mins?`<div class="row"><b>${T.helloDur(mins)}</b></div>`:'')+`</div>`
       +`<img class="lv-hellotut" src="${TI('welcome')}" alt="" aria-hidden="true"><div class="lv-hellobub"><div class="who">${T.helloWho}</div>${T.helloText}</div>`
@@ -600,7 +600,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const btn=now?`<button type="button" class="btn primary" data-open="${esc(now.id)}">${esc((now.progress&&now.progress.completed_steps?T.crsCont:T.crsStart)(typeof now.short_acc==='string'&&now.short_acc.trim()?now.short_acc:shortOf(now)))}</button>`
       :`<button type="button" class="btn primary" data-act="crsend" data-id="${esc(key(pubOf(ls).filter(isDone).pop()||ls[0]))}">${T.crsAwards}</button>`;
     root.innerHTML=header()+(tabs||'')+`<section class="lv-course" style="height:${h}px"><svg viewBox="0 0 320 ${h}" preserveAspectRatio="none" aria-hidden="true">${path}</svg>${isl}${tut}</section>`
-      +`<div class="lv-ccard">${title?`<div class="k">${esc(title)}</div>`:''}<div class="tt">${T.crsLessons(n)} · ${T.crsMedals(done,n)}</div>${btn}</div>`;
+      +`<div class="lv-ccard">${title?`<div class="k">${esc(title)}</div>`:''}<div class="tt">${T.crsLessons(all.filter(l=>!isIntro(l)).length)} · ${T.crsMedals(all.filter(l=>!isIntro(l)&&st(l)==='done').length,all.filter(l=>!isIntro(l)).length)}</div>${btn}</div>`+houseHtml(all,st); // дом из кубиков — под нижней карточкой: она его не закрывает (ревью 11.12)
     if(!now)addRestart('.lv-ccard','crestart'); // курс пройден — «↺ Пройти курс заново» под «Мои награды и тетрадь» (п. 17)
     window.scrollTo(0,0);
     // п. 7б: остров, где сейчас Тьютор, с подписью — над нижней карточкой; путь снизу вверх, поэтому обычно карта сразу прокручена вниз, к началу пути
@@ -620,7 +620,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     S.lesson=r.j.lesson;S.progress=r.j.progress;S.canSave=!!r.j.can_save_progress;S.tutorOn=!!r.j.tutor;S.lastAttempt=r.j.last_attempts||{};
     S.notebook=r.j.notebook&&typeof r.j.notebook==='object'?{...r.j.notebook}:{};S.ask={};S.recall=r.j.recall&&typeof r.j.recall==='object'?r.j.recall:{};S.passes=Array.isArray(r.j.passes)?r.j.passes:[]; // A15: ответы на личные вопросы — тетрадь участника; recall — из другого урока (п. 9б)
     S.tutor={};S.hints={};S.showSimple={};S.sel={};S.result={};S.reveal={};S.firstTry=null;S.indepTries=0;S.code={};S.out={};S.busy=false;S.labX={};S.first={};S.series=0;
-    S.solved=new Set(S.progress&&S.progress.completed||[]);S.trOpen={};S.autoMark={};S.partDone=null;S.flow=false; // id шагов (s1, s2…) повторяются в уроках
+    S.solved=new Set(S.progress&&S.progress.completed||[]);for(const k in RD)delete RD[k];S.trOpen={};S.autoMark={};S.partDone=null;S.flow=false; // id шагов (s1, s2…) повторяются в уроках
     const steps=S.lesson.steps;const cur=S.progress&&S.progress.current_step;
     S.idx=Math.max(0,cur?steps.findIndex(s=>s.id===cur):0); // продолжаем с того же шага
     S.justDone=null;S.neutral=new Set();S.entered=null;S.miss={};S.lukSum=false;S.lukAnim=null;
@@ -698,8 +698,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const vidDur=x=>{const v=x&&x.video,p=v&&v.part,d=!v?0:Array.isArray(p)&&p.length===2&&p[1]>p[0]?p[1]-p[0]:typeof v.duration==='number'&&v.duration>0?v.duration:0;return Math.floor(d)};
   const nwOf=t=>esc(t).replace(/\S+-\S+/g,w=>`<span class="nw">${w}</span>`); // слово через дефис не рвём, как в макете
   // строка под навыком, как в макете: «≈ 10 мин» и «2 уровня: <levels_note>» (число — остановки карты); нет поля — только минуты
-  function coverHtml(L,sn){const ls=(Array.isArray(S.list)?S.list:[]).filter(l=>l.subject===L.subject),k=ls.findIndex(l=>l.id===L.id),m=Number(L.minutes)|0,nt=typeof L.levels_note==='string'&&L.levels_note.trim();
-    return `<div class="lv-cover">${k>=0?`<div class="kick">${T.lessonOf(k+1,ls.length)}</div>`:''}<h1>${nwOf(L.title)}</h1><div class="gl"></div>${nt||L.skill?`<p class="goal">${esc(nt?T.levelsNote(sn,nt):L.skill)}</p>`:''}${m>0?`<div class="row"><b>${T.aboutMin(m)}</b></div>`:''}</div>`}
+  function coverHtml(L,sn){const ls=(Array.isArray(S.list)?S.list:[]).filter(l=>l.subject===L.subject&&!isIntro(l)),k=ls.findIndex(l=>l.id===L.id),m=Number(L.minutes)|0,nt=typeof L.levels_note==='string'&&L.levels_note.trim();
+    return `<div class="lv-cover">${isIntro(L)?`<div class="kick">Перед первым уроком</div>`:k>=0?`<div class="kick">${T.lessonOf(k+1,ls.length)}</div>`:''}<h1>${nwOf(L.title)}</h1><div class="gl"></div>${nt||L.skill?`<p class="goal">${esc(nt?T.levelsNote(sn,nt):L.skill)}</p>`:''}${m>0?`<div class="row"><b>${T.aboutMin(m)}</b></div>`:''}</div>`}
   function showMap(toTop){
     stopMap();
     const L=S.lesson,steps=L.steps,ls=levels(),n=ls.length,ci=curLv(ls),all=ci>=n;
@@ -715,7 +715,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     // Значки этапа: ▶ — есть видео, мишень — есть тир; ни того ни другого — номер. Подпись — со стороны середины склона
     const hw=[]; // полуширина кружка остановки: два значка (▶ и мишень) — 30 px, иначе 22
     const stops=ss.map((st,i)=>{
-      const lvs=st.lv.map(j=>ls[j]),done=lvs.every(lvPassed),cur=i===sci,lock=!done&&!cur,[x,y]=pos(i);
+      const lvs=st.lv.map(j=>ls[j]),done=lvs.every(lvPassed),cur=i===sci,lock=!done&&!cur&&!isSkip(),[x,y]=pos(i);
       const k=Math.min(...lvs.map(lvStars)),ix=st.lv.flatMap(j=>ls[j].idx),stale=st.lv.find(j=>ls[j].idx.some(q=>isStale(steps[q]))),go=stale!==undefined?stale:cur?ci:st.lv[0]; // устаревший шаг этапа — сразу на него
       const old=ix.some(j=>isStale(steps[j])),vid=ix.some(j=>steps[j].video),tir=lvs.some(l=>l.luk);
       const ic=done?'✓':(vid?IC_PLAY:'')+(tir?IC_TIR:'')||String(i+1);hw[i]=!done&&vid&&tir?30:22;
@@ -735,7 +735,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const dur=cs?(cs.lv.flatMap(j=>ls[j].idx).map(q=>vidDur(steps[q])).find(t=>t>0)||0):0;
     const title=all?T.mapMedal:(cs.g?esc(cs.g):clv.luk?T.lukName(clv.idx.length):esc(cx.title));
     const later=!all&&cx.video&&shots?`<p class="sub">${T.mapAsk(shots)}</p>`:''; // Светлана 07.12: строку «Материалы можно открыть позже» убрали
-    const card=`<div class="lv-mcard"><div class="k">${all?T.mapAll:`${T.levelOf(sci+1,sn)}${dur?` · ${T.mapDur(mmss(dur))}`:''}`}</div><div class="tt">${title}</div>${later}${all?`<button type="button" class="lv-start" data-act="end">${T.mapGet}</button>`:`<button type="button" class="lv-start" data-lvl="${ci}">${cx.video?T.mapWatch:T.go}</button>`}${prevLessonBtn(L)}</div>`;
+    const card=`<div class="lv-mcard"><div class="k">${all?T.mapAll:`${T.levelOf(sci+1,sn)}${dur?` · ${T.mapDur(mmss(dur))}`:''}`}</div><div class="tt">${title}</div>${later}${all?`<button type="button" class="lv-start" data-act="end">${T.mapGet}</button>`:`<button type="button" class="lv-start" data-lvl="${ci}">${cx.video?T.mapWatch:T.go}</button>`}${prevLessonBtn(L)}${isSkip()&&!all&&ss[sci+1]?`<button type="button" class="btn plain lv-small lv-prevl" data-lvl="${ss[sci+1].lv[0]}">Следующий шаг →</button>`:''}</div>`;
     // header() на карте отдаёт только верхнюю панель и плашку демо-режима; шапка урока — тёмно-синей карточкой над сценой
     root.innerHTML=header()+`<div class="lv-mapscr">${coverHtml(L,sn)}${scene}${card}</div>`+matsHtml()+nbHtml();
     if(all)addRestart('.lv-mcard','lrestart'); // урок пройден — «↺ Пройти урок заново» (п. 17)
@@ -818,7 +818,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       const pv=ls[ls.indexOf(lv)-1],rew=!done&&miss.size&&isPartLv(pv)?`<div class="actions"><button type="button" class="btn plain" data-act="lrew">${T.vRewatch}</button></div>`:'';
       const act=withBack(done?`<div class="actions"><button type="button" class="btn primary" data-act="lnext">${last?T.lukToSum:T.lukNext}</button></div>`:rew);
       const story=(S.idx===0&&L.story?`<section class="card" style="margin-bottom:14px"><div class="eyebrow">${T.story}</div><p class="lv-prompt" style="margin:8px 0 0">${esc(L.story)}</p></section>`:'')+(L.material?`<details class="small" style="margin:0 0 12px"><summary style="cursor:pointer">${T.theory}</summary><p class="lv-prompt" style="margin-top:8px">${esc(L.material)}</p></details>`:'');
-      body=`${story}<section class="card"><div class="step-header"><span>${lvNo} · ${T.lukShot(k+1,n)}</span></div>${dots}<h2>${esc(s.title)}</h2><p class="lv-prompt">${esc(s.prompt)}</p>${aim}${targets}${hints}${fb}${act}</section>`;
+      body=`${story}<section class="card"><div class="step-header"><span>${lvNo} · ${T.lukShot(k+1,n)}</span></div>${dots}<h2>${esc(s.title)}</h2><p class="lv-prompt">${esc(s.prompt)}</p>${lukSay(s)}${aim}${targets}${hints}${fb}${act}</section>`;
       S.lukAnim=null;
     }
     root.innerHTML=header()+top+body;
@@ -984,6 +984,217 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     res.first=res.correct===true&&fresh;
     if(res.first)res.series=S.series=(S.series||0)+1;else res.series=S.series=0;
     if(res.correct===false&&!s.independent&&!S.hints[s.id]&&(s.hints||[]).length)S.hints[s.id]=1}
+  // ── Курс чтения: шаг read — «Прочитайте вслух» / «Самодиктант». Серия карточек внутри шага со счётчиком
+  // «2 из 6»; «Ошибся» — слово возвращается в конце серии; запись своего голоса для сравнения с образцом.
+  // Звук — голос браузера (en-GB, медленно) как заглушка до записей диктора.
+  const R={first:'Сначала прочитайте сами, потом послушайте',of:(k,n,m)=>`${m==='letters'?'Звук':m==='phrase'?'Фраза':'Слово'} ${k} из ${n}`,retry:'Ещё раз: то, что не получилось',listen:'▶ Послушать',ok:'✓ Прочитал(а) верно',miss:'✗ Ошибся',show:'Показать ответ',
+    secret:'секретное слово: без перевода, читаем по звукам',again:m=>m==='letters'?'Повторите звук ещё раз вслух, медленно. Этот звук я верну в конце серии.':m==='phrase'?'Прочитайте фразу ещё раз вслух, медленно, слово за словом.':'Прочитайте ещё раз вслух, медленно, по звукам. Это слово я верну в конце серии.',
+    rec:'🎙 Записать себя',recing:'🎙 Говорите… 3 с',mine:'▶ Мой голос',noMic:'Микрофон недоступен: проверьте разрешение.',noVoice:'Звук недоступен в этом браузере.',
+    saving:'Сохраняю…',saveFail:'Не получилось сохранить: нет связи.',saveAgain:'Сохранить ещё раз',clean:'Молодец, без ошибок',missN:n=>`Ошибок в серии: ${n}. Трудные слова отмечены, нажмите на слово, чтобы послушать ещё раз.`,
+    dictDone:'Сверьте записи в тетради. Ошибки здесь не считаются: это тренировка руки и уха.',
+    total:(m,n)=>`За тренировки Drill: ${m} ${plural(m,['ошибка','ошибки','ошибок'])} на ${n} словах.`,
+    pauseGo:'⏱ Пауза 20 секунд',pauseLeft:n=>`Отдых… ${n} с`,pauseDone:'Готово! Внимание снова свежее.',
+    hear:'Послушайте:',snd:n=>`▶ Звук ${n}`};
+  const RD={};const rbIc=it=>it.secret?'★ ':it.pic?esc(it.pic)+' ':'';
+
+  // Брик: большой оранжевый кубик-проводник по звукам (персонаж курса, поле урока brik). Не объясняет: ртом показывает звук.
+  const KM={rest:'<path d="M15 40q8 6 16 0" stroke="#2b1d12" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
+    s:'<rect x="13" y="37" width="20" height="7" rx="3.5" fill="#2b1d12"/><rect x="15" y="38.3" width="16" height="2.2" fill="#fff"/><rect x="15" y="41.3" width="16" height="1.6" fill="#fff"/>',
+    a:'<ellipse cx="23" cy="41" rx="9" ry="8" fill="#2b1d12"/><ellipse cx="23" cy="45" rx="5" ry="2.6" fill="#e86a7a"/>',
+    t:'<ellipse cx="23" cy="41" rx="7" ry="4" fill="#2b1d12"/><ellipse cx="23" cy="38.6" rx="3.2" ry="1.6" fill="#e86a7a"/>',
+    p:'<circle cx="23" cy="41" r="3.4" fill="#2b1d12"/>',o:'<ellipse cx="23" cy="41" rx="5" ry="6" fill="#2b1d12"/>',happy:'<path d="M14 38q9 10 18 0z" fill="#2b1d12"/>'};
+  const kmOf=c=>c==='*'?'a':c==='!'?'happy':c==='s'?'s':'aei'.includes(c)?'a':'ou'.includes(c)?'o':'pbm'.includes(c)?'p':'t';
+  const kubSvg=(sz,cls)=>`<svg class="rd-kub${cls?' '+cls:''}" width="${sz}" height="${sz}" viewBox="0 0 60 60" aria-hidden="true"><path d="M8 16 22 6h30L38 16z" fill="#ffb06b"/><path d="M38 16 52 6v38L38 54z" fill="#c95a06"/><rect x="8" y="16" width="30" height="38" rx="3" fill="#ff7a1a"/><circle cx="17" cy="28" r="3.4" fill="#2b1d12"/><circle cx="29" cy="28" r="3.4" fill="#2b1d12"/><circle cx="18" cy="27" r="1.1" fill="#fff"/><circle cx="30" cy="27" r="1.1" fill="#fff"/><g class="rd-km">${KM.rest}</g><g class="rd-kair" style="opacity:0"><path d="M44 38h10M44 42h13M44 46h9" stroke="#9aa3b8" stroke-width="1.8" stroke-linecap="round"/></g></svg>`;
+  function kubMouth(seq,sel){setTimeout(()=>{const v=document.querySelector(sel||'.rd-kub:not(.mini)');if(!v)return;const m=v.querySelector('.rd-km'),air=v.querySelector('.rd-kair');
+    seq.forEach((c,i)=>setTimeout(()=>{m.innerHTML=KM[kmOf(c)];air.style.opacity=c==='s'?1:0},i*450));setTimeout(()=>{m.innerHTML=KM.rest;air.style.opacity=0},seq.length*450+900)},30)}
+  const cubeCls=c=>'aeiou'.includes(c)?'v':'c';
+  // Брик (кубик-проводник со ртом) — только в уроке с полем brik: true; знакомство с ним (mode meet) — всегда с ним
+  const brik=()=>!!(S.lesson&&S.lesson.brik===true),kubw=sz=>brik()?`<div class="rd-kubw">${kubSvg(sz)}</div>`:'';
+  // Дом из кубиков на карте курса (вариант 3, выбор Светланы 08.12): звуки урока — фундамент, каждое слово — этаж.
+  // Звуки и слова — из поля урока house {sounds, words, say?} (say — как произносить звук, например s → «sss»); нет ни у одного урока — дома нет.
+  function houseHtml(all,st){const fl=all.filter(l=>l.house&&typeof l.house.sounds==='string'&&Array.isArray(l.house.words));if(!S.game||!fl.length)return '';
+    const HSND=Object.assign({},...fl.map(l=>l.house.say&&typeof l.house.say==='object'?l.house.say:{}));
+    const cb=(c,k)=>`<button type="button" class="rd-cube ${k||cubeCls(c)}" data-act="hss" data-c="${esc(c)}" data-say="${esc(HSND[c]||c)}"${k==='o'?' disabled':''}>${esc(c)}</button>`;
+    let rows='';
+    for(let i=fl.length-1;i>=0;i--){const l=fl[i],f={t:shortOf(l),sn:l.house.sounds,w:l.house.words.map(String)},c=st(l),on=c==='done'||c==='now';
+      if(!on){rows+=`<div class="hs-row">${[...f.sn].map(x=>cb(x,'o')).join('')}<span class="hs-lb">${esc(f.t)}</span></div>`;continue}
+      rows+=[...f.w].reverse().map(w=>`<div class="hs-row"><button type="button" class="hs-w${c==='done'?'':' pl'}" data-act="hsw" data-t="${esc(w)}">${[...w].map(x=>`<span class="rd-cube ${cubeCls(x)}">${esc(x)}</span>`).join('')}</button></div>`).join('')
+        +`<div class="hs-row hs-base">${[...f.sn].map(x=>cb(x)).join('')}<span class="hs-lb">${esc(f.t)}</span></div>`}
+    return `<section class="hs"><div class="hs-k">Дом из кубиков</div><p class="hs-p">Звуки урока лежат в фундаменте, а каждое прочитанное слово добавляет этаж. Нажмите на кубик или слово, чтобы послушать.</p>`
+      +`<div class="hs-house"><svg class="hs-roof" width="150" height="40" viewBox="0 0 120 34" aria-hidden="true"><path d="M4 32L60 3l56 29z" fill="none" stroke="#9aa3b8" stroke-width="1.5" stroke-dasharray="4 3"/></svg>${rows}</div></section>`}
+  // «Собери на слух» (read.ear): Брик произносит её слово, человек собирает из кубиков, «Проверить». Подсказка уровнем — темпом речи,
+  // как три темпа записи по звукам (audio_seg): hint 0 медленно по звукам, 1 быстрее, 2 слитно. Картинка и перевод — только после верной сборки.
+  // Засчитывается с первой попытки; после двух неверных — «Показать ответ».
+  const EAR={play:'▶ Послушать слово',check:'✓ Проверить',show:'Показать ответ',rate:[.4,.6,.85],
+    right:it=>`<strong>Верно!</strong> ${rbIc(it)}<strong>${esc(it.text)}</strong>${it.secret?': секретное слово, перевода нет.':it.tr?`: ${esc(it.tr)}.`:'.'}`,
+    wrong:'Не совсем. Послушайте ещё раз и проверьте каждый звук по порядку.',shown:it=>`Это слово <strong>${esc(it.text)}</strong>. Послушайте ещё раз и сравните со своими кубиками.`};
+  function earHtml(s){const r=s.read,its=r.items,x=rdOf(s);x.w=x.w||[];x.tries=x.tries||0;
+    const it=its[x.q[x.p]],done=x.st==='ok'||x.st==='shown';
+    const cnt=`<div class="rd-cnt"><span>${R.of(x.p+1,its.length,'word')}</span></div>`;
+    const slot=done?[...it.text].map(c=>`<span class="rd-cube ${cubeCls(c)}">${esc(c)}</span>`).join(''):x.w.length?x.w.map((c,i)=>`<button type="button" class="rd-cube ${cubeCls(c)}" data-act="rbdel" data-i="${i}">${esc(c)}</button>`).join(''):`<span class="rb-ph">${RB.ph}</span>`;
+    const play=`<button type="button" class="btn secondary" data-act="rbplay">${EAR.play}</button>`;
+    const acts=done?play+`<button type="button" class="btn primary" data-act="rbnext">${T.next}</button>`
+      :play+(x.w.length?`<button type="button" class="btn primary" data-act="rbcheck">${EAR.check}</button>`:'');
+    return (x.msg?tSay(x.msgPose||'listen',x.msg,x.msgPose==='hint'?'miss':''):tSay('listen',esc(s.prompt)))+cnt
+      +`${kubw(104)}<div class="rb-slot${done?' joined':''}">${slot}</div>`
+      +(done?'':`<div class="rb-tray">${(r.letters||[]).map(c=>`<button type="button" class="rd-cube ${cubeCls(c)}" data-act="rbadd" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`
+        +`<div class="actions"><button type="button" class="btn plain" data-act="rbclr">${RB.clr}</button>${x.tries>=2?`<button type="button" class="btn plain" data-act="rbshow">${EAR.show}</button>`:''}</div>`)
+      +`<div class="actions">${acts}</div>`}
+  // hl (read.hl, тренировки с меняющимся звуком): меняющийся звук красный, остальные кубики тёмно-синие. 'first' | 'last'
+  const cubes=(w,big,hl)=>{const a=[...w.replace(/\s/g,'')],h=hl==='first'?0:hl==='last'?a.length-1:-1;
+    return a.map((c,i)=>`<span class="rd-cube ${h<0?cubeCls(c):i===h?'v':'c'}${big?' big':''}">${esc(c)}</span>`).join('')};
+  // «Собери слово» (mode build): кубики выученных звуков внизу, ученик складывает слова; подсказки по уровню read.hint: 0 много, 1 средне, 2 мало
+  const RB={ph:'Нажимайте кубики внизу: они встанут сюда',clr:'↺ Заново',read:'▶ Прочитать слово',cnt:(k,n)=>`Найдено слов: ${k} из ${n}`,enough:'Хватит, дальше',
+    empty:'Сначала поставьте кубики: нажмите на звуки внизу.',again:'Это слово уже есть в списке. Попробуйте другое.',
+    found:(it,all)=>`<strong>${it.secret?'Есть секретное слово!':'Есть слово!'}</strong> ${rbIc(it)}<strong>${esc(it.text)}</strong>${it.secret?': перевода нет, это тренировка':it.tr?`: ${esc(it.tr)}`:''}. ${all?'Вы нашли все слова!':'Ищем дальше.'}`,
+    no:w=>`Слова «${esc(w)}» в английском нет, но вы прочитали его по звукам, а это тоже тренировка. Поменяйте кубики местами.`,
+    sum:(k,n)=>`Вы собрали ${k} из ${n} слов. Нажмите на слово, чтобы послушать ещё раз.`,esum:(k,n)=>k===n?`Все ${n} слова собраны с первой попытки! Нажмите на слово, чтобы послушать ещё раз.`:`С первой попытки: ${k} из ${n}. Слова со значком ↻ послушайте ещё раз.`,hi:'▶ Послушать Брика'};
+  function buildHtml(s){const r=s.read,its=r.items,x=rdOf(s),h=r.hint||0;x.w=x.w||[];x.f=x.f||new Set();
+    const hint=w=>{const n=w.length,sh=new Set();if(h===0){sh.add(0);if(n>=3)sh.add(n-1)}else if(h===1)sh.add(0);return [...w].map((c,i)=>sh.has(i)?`<b class="${cubeCls(c)==='v'?'rb-hv':''}">${esc(c)}</b>`:'_').join(' ')};
+    const list=its.map((it,j)=>x.f.has(j)?`<button type="button" class="rd-chip" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text)}">${rbIc(it)}${esc(it.text)}${it.tr?` <small>${esc(it.tr)}</small>`:''}</button>`
+      :`<span class="rb-empty">${h<2||it.secret?rbIc(it):''}${hint(it.text)}</span>`).join('');
+    const slot=x.w.length?x.w.map((c,i)=>`<button type="button" class="rd-cube ${cubeCls(c)}" data-act="rbdel" data-i="${i}">${esc(c)}</button>`).join(''):`<span class="rb-ph">${RB.ph}</span>`;
+    const all=x.f.size===its.length;
+    return (x.msg?tSay(x.msgPose||'listen',x.msg,x.msgPose==='hint'?'miss':''):tSay('listen',esc(s.prompt)))
+      +`${kubw(104)}<div class="rb-slot${x.joined?' joined':''}">${slot}</div>`
+      +`<div class="rb-tray">${(r.letters||[]).map(c=>`<button type="button" class="rd-cube ${cubeCls(c)}" data-act="rbadd" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`
+      +`<div class="actions"><button type="button" class="btn secondary" data-act="rbclr">${RB.clr}</button><button type="button" class="btn primary" data-act="rbread">${RB.read}</button></div>`
+      +`<div class="rd-cnt"><span>${RB.cnt(x.f.size,its.length)}</span></div><div class="rd-chips">${list}</div>`
+      +(x.f.size?`<div class="actions"><button type="button" class="btn ${all?'primary':'plain'}" data-act="rbdone">${all?T.next:RB.enough}</button></div>`:'')}
+  // Знакомство с Бриком (mode meet): Тьютор представляет, Брик произносит свой звук (say: 'a', решение Светланы 10.12: без английских фраз не из методики)
+  // Памятка автора курса (mode memo): текст автора дословно, списки «Делать / Не делать», кнопка «Понятно» (пункт 6 разбора, 10.12)
+  function memoHtml(s){const r=s.read,li=a=>(a||[]).map(t=>`<li>${esc(t)}</li>`).join('');
+    return tSay('listen',esc(s.prompt))+`<div class="rd-memo"><b>Делать</b><ul>${li(r.do)}</ul><b class="no">Не делать</b><ul class="no">${li(r.dont)}</ul></div>`
+      +`<div class="actions"><button type="button" class="btn primary" data-act="rbdone">Понятно</button></div>`}
+  function meetHtml(s){const it=s.read.items[0],x=rdOf(s);
+    return tSay('listen',esc(s.prompt))+`<div class="rd-kubw">${kubSvg(150)}</div><div class="rb-meet"><b>${esc(s.read.name||'Брик')}</b><p>${esc(it.text)}</p></div>`
+      +`<div class="actions"><button type="button" class="btn secondary" data-act="rdplay">${RB.hi}</button>${x.heard?`<button type="button" class="btn primary" data-act="rbdone">${T.next}</button>`:''}</div>`}
+  const rdDone=s=>{const x=RD[s.id];return !!x&&x.p>=x.q.length};
+  function rdOf(s){const n=s.read.items.length;return RD[s.id]=RD[s.id]||{q:[...Array(n).keys()],p:0,ok:Array(n).fill(null),heard:false,shown:false,miss:false,tr:false,rec:null,recing:false}}
+  // Запись автора курса: audio — звук, слово слитно или фраза; audio_seg — слово по звукам (как файлы диктора *_seg).
+  // Нет записи или она не играет — голос браузера (заглушка до записей; курс без записей людям не показываем, решение Светланы 11.12)
+  let AU=null;
+  function voice(it,txt,rate,seg,lang){const u=it&&(seg&&typeof it.audio_seg==='string'&&it.audio_seg||it.audio);
+    if(typeof u==='string'&&u){try{if(AU)AU.pause();window.speechSynthesis&&window.speechSynthesis.cancel();AU=new Audio(u);AU.play().catch(()=>speak(txt,lang,rate))}catch(e){speak(txt,lang,rate)}return}
+    speak(txt,lang,rate)}
+  function speak(t,lang,rate){try{const ss=window.speechSynthesis;if(!ss){say(R.noVoice);return}ss.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=lang||'en-GB';u.rate=rate||.7;
+    const vs=ss.getVoices(),v=vs.find(v=>v.lang===u.lang)||vs.find(v=>v.lang&&v.lang.slice(0,2)===u.lang.slice(0,2));if(v)u.voice=v;ss.speak(u)}catch(e){say(R.noVoice)}}
+  function rdBig(r,it,x){const dict=r.mode==='dict';
+    if(dict&&!x.shown)return `<div class="rd-big rd-hidden" aria-label="?">${it.text.replace(/\s/g,'').split('').map(()=>'?').join(' ')}</div>`;
+    if(r.mode==='letters')return `${kubw(110)}<div class="rd-big rd-cubes">${cubes(it.text,true)}</div>`;
+    if(it.blend)return `${kubw(90)}<div class="rd-big rd-blend rd-cubes${x.heard?' joined':''}">${cubes(it.text,false,r.hl)}</div>`;
+    if(r.mode==='word'&&!dict)return `<div class="rd-big rd-cubes joined">${cubes(it.text,false,r.hl)}</div>`;
+    if(r.mode==='phrase'){const fw=(r.fw||[]).map(w=>String(w).toLowerCase()); // служебные слова фразы серым (a, the, is), строки фразы — с новой строки
+      return `<div class="rd-big rd-phrase">${String(it.text).replace(/[A-Za-z]+|[^A-Za-z]+/g,t=>/^[A-Za-z]+$/.test(t)&&fw.includes(t.toLowerCase())?`<span class="rd-fw">${esc(t)}</span>`:esc(t)).replace(/\n/g,'<br>')}</div>`}
+    return `<div class="rd-big">${esc(it.text)}</div>`}
+  // Тренировки Drill (поле read.drill): под названием маленький Брик говорит «drill» по-английски, рядом перевод (Светлана 09.12)
+  function readHtml(s){return (s.read.drill===true&&!S.solved.has(s.id)?`<div class="rd-drill">${brik()?kubSvg(40,'mini'):''}<button type="button" class="btn secondary" data-act="rddrill">▶ Drill</button><span>тренировка</span></div>`:'')+readHtml0(s)}
+  function readHtml0(s){const r=s.read,its=r.items;
+    if(S.solved.has(s.id))return `<p class="lv-prompt">${esc(s.prompt)}</p>`+readSum(s);
+    const x=rdOf(s);if(x.p>=x.q.length)return S.busy?`<p class="lv-prompt">${R.saving}</p>`:`<p class="lv-prompt">${R.saveFail}</p><div class="actions"><button type="button" class="btn primary" data-act="rdsave">${R.saveAgain}</button></div>`;
+    if(r.mode==='build')return r.ear?earHtml(s):buildHtml(s);if(r.mode==='meet')return meetHtml(s);if(r.mode==='memo')return memoHtml(s);
+    const i=x.q[x.p],it=its[i],retry=x.p>=its.length,dict=r.mode==='dict';
+    const cnt=`<div class="rd-cnt"><span>${retry?R.retry:R.of(x.p+1,its.length,r.mode)}</span><span class="rd-dots" aria-hidden="true">${its.map((_,j)=>`<span class="${x.ok[j]===true?'hit':x.ok[j]===false?'half':''}${j===i?' now':''}"></span>`).join('')}</span></div>`;
+    const tr=x.tr&&it.tr?`<div class="rd-tr">${it.pic?`<span class="rd-pic" aria-hidden="true">${esc(it.pic)}</span>`:''}${r.mode==='phrase'?esc(it.tr):`<b>${esc(it.text)}</b> — ${esc(it.tr)}`}</div>`:'';
+    const listen=`<button type="button" class="btn secondary" data-act="rdplay">${R.listen}</button>`,next=`<button type="button" class="btn primary" data-act="rdnext">${T.next}</button>`;
+    let acts;
+    if(x.tr)acts=next;
+    else if(x.miss)acts=listen+next;
+    else if(dict)acts=!x.heard?listen:!x.shown?listen+`<button type="button" class="btn primary" data-act="rdshow">${R.show}</button>`:next;
+    else acts=listen+(x.heard?`<button type="button" class="btn primary" data-act="rdok">${R.ok}</button><button type="button" class="btn plain rd-missb" data-act="rdmiss">${R.miss}</button>`:'');
+    const rec=dict?'':`<div class="rd-rec"><button type="button" class="btn plain lv-small" data-act="rdrec" ${x.recing?'disabled':''}>${x.recing?R.recing:R.rec}</button>${x.rec?`<button type="button" class="btn plain lv-small" data-act="rdmine">${R.mine}</button>`:''}</div>`;
+    return (x.p===0&&!x.heard?tSay('listen',esc(s.prompt)):`<p class="lv-prompt">${esc(s.prompt)}</p>`)+cnt
+      +`<div class="rd-card">${it.secret?`<div class="rd-secret">★ ${R.secret}</div>`:''}${rdBig(r,it,x)}${it.cue?`<div class="rd-cue">${esc(it.cue)}</div>`:''}${tr}</div>`
+      +(x.miss?tSay('hint',R.again(r.mode),'miss'):'')+(!dict&&!x.heard&&!x.miss&&!x.tr?`<p class="rd-first">${R.first}</p>`:'')+`<div class="actions">${acts}</div>`+rec}
+  // итог серии: трудные слова (нажать — послушать), у счётных шагов — сумма ошибок дриллов урока и совет повторить завтра (много ошибок — темп слишком быстрый)
+  function readSum(s){const r=s.read,its=r.items,x=RD[s.id],ok=rdDone(s)?x.ok:null; // после перезагрузки отметок нет — только слова
+    const chips=`<div class="rd-chips">${its.map((it,j)=>`<button type="button" class="rd-chip${ok&&ok[j]===false?' bad':''}" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text.replace(/ /g,''))}">${esc(it.blend?it.text.replace(/ /g,''):it.text)}${it.tr?` <small>${esc(it.tr)}</small>`:''}</button>`).join('')}</div>`;
+    if(r.mode==='memo')return tSay('happy',esc(r.done||''));
+    if(r.mode==='meet')return r.done?tSay('happy',esc(r.done)):'';
+    if(r.mode==='build'){const k=ok?ok.filter(v=>v===true).length:0;return (ok?tSay('happy',r.ear?RB.esum(k,its.length):RB.sum(k,its.length)):'')+`<div class="rd-chips">${its.map((it,j)=>r.ear||!ok||ok[j]?`<button type="button" class="rd-chip" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text)}">${rbIc(it)}${esc(it.text)}${it.tr?` <small>${esc(it.tr)}</small>`:''}${r.ear&&ok&&ok[j]===false?' <small class="rd-ag">↻ ещё раз</small>':''}</button>`:'').join('')}</div>`}
+    if(!ok)return chips;
+    const bad=ok.filter(v=>v===false).length;let msg=r.mode==='dict'?R.dictDone:bad?R.missN(bad):r.done?esc(r.done):R.clean;
+    const cs=S.lesson.steps.filter(z=>z.answer_type==='read'&&z.read.count),lastC=cs[cs.length-1];
+    if(r.count&&lastC===s&&cs.every(rdDone)){const n=cs.reduce((a,z)=>a+z.read.items.length,0),m=cs.reduce((a,z)=>a+RD[z.id].ok.filter(v=>v===false).length,0);
+      msg+=`<p><strong>${R.total(m,n)}</strong></p>`}
+    const pz=typeof r.pause==='string'&&r.pause.trim()?`<div class="rd-pause"><p>${esc(r.pause)}</p><button type="button" class="btn secondary" data-act="rdpause">${x.pz?R.pauseLeft(x.pz):x.pzDone?R.pauseDone:R.pauseGo}</button></div>`:'';
+    return tSay(bad>=3?'encourage':'happy',msg)+chips+pz}
+  function rdFinish(s){const x=rdOf(s);x.heard=x.shown=x.miss=x.tr=false;if(x.rec){URL.revokeObjectURL(x.rec);x.rec=null}
+    if(x.p<x.q.length){lesson();return}S.busy=true;lesson();S.busy=false;check(s,{disabled:false}).finally(()=>{if(rdHere(s)&&!S.solved.has(s.id))lesson()})}
+  // шаг s ещё на экране: таймеры записи и паузы не перерисовывают другой шаг, урок или карту
+  const rdHere=s=>S.view==='step'&&!!S.lesson&&S.lesson.steps[S.idx]===s;
+  async function rdRec(s){const x=rdOf(s);
+    if(!navigator.mediaDevices||!window.MediaRecorder){say(R.noMic);return}
+    let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){say(R.noMic);return}
+    const mr=new MediaRecorder(st),ch=[];mr.ondataavailable=e=>ch.push(e.data);
+    mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());if(x.rec)URL.revokeObjectURL(x.rec);x.rec=URL.createObjectURL(new Blob(ch,{type:mr.mimeType}));x.recing=false;if(rdHere(s))lesson();new Audio(x.rec).play().catch(()=>{})};
+    x.recing=true;lesson();mr.start();setTimeout(()=>mr.state!=='inactive'&&mr.stop(),3000)}
+  function readClick(a,s,b){const x=rdOf(s),it=s.read.items[x.q[x.p]];
+    if(a==='rdsave'){if(x.p>=x.q.length&&!S.busy)check(s,{disabled:false});return}
+    if(a==='rdsay'){voice(s.read.items[+b.dataset.j],b.dataset.t);return}
+    if(a==='rddrill'){speak('drill');kubMouth([...'dril'],'.rd-kub.mini');return}
+    if(a==='rdpause'){if(x.pz)return;x.pz=20;lesson();const t=setInterval(()=>{x.pz--;if(x.pz<=0){clearInterval(t);x.pz=0;x.pzDone=true;SND('step')}if(rdHere(s))lesson()},1000);return}
+    if(a==='rbadd'){if(x.w.length>=6)return;const c=b.dataset.c;x.w.push(c);x.joined=false;x.msg=null;lesson();kubMouth([c]);speak((s.read.sounds||{})[c]||c);return}
+    if(a==='rbdel'){x.w.splice(+b.dataset.i,1);x.joined=false;lesson();return}
+    if(a==='rbclr'){x.w=[];x.joined=false;x.msg=null;lesson();return}
+    if(a==='rbread'){if(!x.w.length){x.msg=RB.empty;x.msgPose='hint';lesson();return}const w=x.w.join(''),seq=[...x.w];x.joined=false;x.msg=null;lesson();kubMouth([...seq,'*']);
+      setTimeout(()=>{x.joined=true;speak(w);const its=s.read.items,j=its.findIndex(z=>z.text===w);
+        if(j>=0){const nw=!x.f.has(j);x.f.add(j);x.msgPose='happy';x.msg=nw?RB.found(its[j],x.f.size===its.length):RB.again;SND('step')}else{x.msgPose='hint';x.msg=RB.no(w)}
+        if(S.view==='step')lesson()},seq.length*450+150);return}
+    if(a==='rbplay'){const it=s.read.items[x.q[x.p]],h=Math.min(2,s.read.hint||0);voice(it,it.say||it.text,EAR.rate[h],true);kubMouth([...it.text]);return}
+    if(a==='rbcheck'){const it=s.read.items[x.q[x.p]];if(!x.w.length)return;
+      if(x.w.join('')===it.text){x.ok[x.q[x.p]]=x.tries===0;x.st='ok';x.msgPose='happy';x.msg=EAR.right(it);SND('step');lesson();kubMouth([...it.text,'!'])}
+      else{x.tries++;x.msgPose='hint';x.msg=EAR.wrong;lesson()}return}
+    if(a==='rbshow'){const it=s.read.items[x.q[x.p]];x.ok[x.q[x.p]]=false;x.st='shown';x.msgPose='encourage';x.msg=EAR.shown(it);lesson();return}
+    if(a==='rbnext'){x.p++;x.w=[];x.st=null;x.tries=0;x.msg=null;if(x.p>=x.q.length){rdFinish(s);return}lesson();return}
+    if(a==='rbdone'){x.ok=s.read.items.map((_,j)=>s.read.mode==='meet'||s.read.mode==='memo'?true:x.f.has(j));x.p=x.q.length;x.msg=null;rdFinish(s);return}
+    if(!it)return;
+    if(a==='rdplay'){voice(it,it.say||it.text.replace(/ /g,''),undefined,!!it.blend);const m=s.read.mode;
+      if(!x.heard){x.heard=true;setTimeout(lesson,0)}
+      kubMouth(m==='meet'?(it.say&&it.say.length===1?[it.say]:['!','a','t','*','!']):m==='letters'?[it.text]:it.blend?[...it.text.replace(/\s/g,''),'*']:m==='word'?['*']:[]);return}
+    if(a==='rdshow'){x.shown=true;voice(it,it.say||it.text);lesson();return}
+    if(a==='rdrec'){rdRec(s);return}
+    if(a==='rdmine'){if(x.rec)new Audio(x.rec).play().catch(()=>{});return}
+    if(a==='rdok'){const j=x.q[x.p];if(x.ok[j]===null)x.ok[j]=true;SND('step');if(it.tr){x.tr=true;lesson();return}x.p++;rdFinish(s);return}
+    if(a==='rdmiss'){const j=x.q[x.p];if(x.ok[j]===null){x.ok[j]=false;x.q.push(j)}x.miss=true;lesson();return}
+    if(a==='rdnext'){if(s.read.mode==='dict'){const j=x.q[x.p];if(x.ok[j]===null)x.ok[j]=true}x.p++;rdFinish(s);return}}
+  // «Лук» со звуком: кнопка «Послушать» у вопроса и «▶ Звук N» у вариантов (say.q, say.options)
+  function lukSay(s){const v=s.say;if(!v)return '';const b=(i,l)=>`<button type="button" class="btn secondary lv-small" data-act="lsay" data-i="${i}">${l}</button>`;
+    return `<div class="rd-lsay">${v.q?b('q',R.listen):''}${Array.isArray(v.options)?v.options.map((_,j)=>b(j,R.snd(j+1))).join(''):''}</div>`}
+  {const st=document.createElement('style');st.textContent=`
+.rd-cnt{display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px;font-weight:700;font-size:14px;color:#14213D}
+.rd-card{border:1.5px solid #e6dcc3;border-radius:18px;background:#fff;padding:22px 14px;text-align:center;margin:6px 0 10px}
+.rd-big{font-family:Andika,"Golos",system-ui,sans-serif;font-size:64px;line-height:1.1;color:#14213D;font-weight:600;letter-spacing:.02em}
+.rd-big.rd-phrase{font-size:34px;line-height:1.3}.rd-fw{color:#9aa3b8}.lv-win .lv-tsay{text-align:left;margin:4px 0 14px}.rd-memo{margin:14px 0 4px;padding:16px 18px;border:1px solid #E8DFC8;border-radius:16px;background:#FFFDF7}.rd-memo b{display:block;font-size:15px;color:#012169;margin:2px 0 6px}.rd-memo b.no{color:#C8102E;margin-top:12px}.rd-memo ul{margin:0;padding-left:20px}.rd-memo li{margin:5px 0;font-size:15px;line-height:1.4}.rd-ag{color:#C2410C}.rd-first{margin:12px 0 -4px;text-align:center;font-size:14px;font-weight:600;color:#6B7590}.rd-drill{display:flex;align-items:center;gap:10px;margin:-4px 0 10px}.rd-drill .btn{flex:0 0 auto;padding:6px 14px;min-height:36px;font:700 16px Andika,"Golos",sans-serif}.rd-drill span{color:#6B7590;font-size:14px}.rd-big.rd-hidden{color:#c9bfa4;letter-spacing:.2em}
+.rd-blend{display:flex;justify-content:center}.rd-blend span{transition:margin .9s cubic-bezier(.4,1.4,.5,1);margin:0 .28em}.rd-blend.joined span{margin:0}
+.rd-dots span{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e6dcc3;margin-left:5px}.rd-dots .hit{background:#14213D}.rd-dots .half{background:#c0392b}.rd-dots .now{box-shadow:0 0 0 2px #C9A24A}
+.rd-cue{margin-top:10px;font-size:15px;color:#555}.rd-secret{display:inline-block;font-size:12px;background:#fbf3e2;color:#7a5a1a;border-radius:10px;padding:3px 9px;margin-bottom:8px}
+.rd-tr{margin-top:12px;font-size:18px;animation:lvbounce .6s ease-out}.rd-pic{font-size:36px;display:block}
+.rd-rec{display:flex;gap:8px;justify-content:center;margin-top:4px}.rd-missb{color:#8a1c1c}
+.rd-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.rd-chip{font:600 20px Andika,"Golos",sans-serif;border:1.5px solid #C9A24A;background:#fff;border-radius:14px;padding:8px 14px;color:#14213D}
+.rd-chip small{font:400 13px "Golos",sans-serif;color:#666}.rd-chip.bad{border-color:#c0392b;background:#fdf0ee}
+.rd-pause{border:1px dashed #C9A24A;border-radius:14px;padding:10px 12px;margin-top:10px}.rd-pause p{margin:0 0 8px}
+.rd-lsay{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+.rd-kubw{display:flex;justify-content:center;margin:4px 0 6px}
+.rd-cubes{display:flex;justify-content:center;flex-wrap:wrap}
+.rd-cube{position:relative;display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;margin:10px 10px 0 0;padding:0;border:0;border-radius:3px;background:var(--f);color:#fff;font:700 32px Andika,"Golos",sans-serif;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18);cursor:default;transition:margin .9s cubic-bezier(.4,1.4,.5,1)}
+button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
+.rd-cube::before{content:'';position:absolute;left:0;top:-10px;width:100%;height:10px;background:var(--t);transform:skewX(-45deg);transform-origin:bottom left}
+.rd-cube::after{content:'';position:absolute;top:0;right:-10px;width:10px;height:100%;background:var(--s);transform:skewY(-45deg);transform-origin:top left}
+.rd-cube.big{width:84px;height:84px;font-size:56px}
+.rd-cube.v{--f:#C8102E;--t:#EA6A7D;--s:#8C0A1F}.rd-cube.c{--f:#012169;--t:#4A6BC0;--s:#000F3D}
+.rd-blend .rd-cube{margin:10px 16px 0 0}.rd-cubes.joined .rd-cube,.rb-slot.joined .rd-cube{margin:10px 1px 0 0}
+.rb-slot{min-height:76px;border:2px dashed #e6dcc3;border-radius:16px;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;padding:4px 8px 8px;margin:6px 0 10px}
+.rb-slot .rd-cube{margin:10px 12px 0 0}.rb-slot.joined{border-style:solid;border-color:#ff7a1a}
+.rb-ph{font-size:14px;color:#999;text-align:center}.rb-tray{display:flex;justify-content:center;flex-wrap:wrap;margin:0 0 10px}
+.rb-empty{font:700 18px Andika,"Golos",sans-serif;color:#b9ae94;border:1.5px dashed #e6dcc3;border-radius:14px;padding:8px 12px;letter-spacing:.08em}.rb-empty b{color:#012169}.rb-empty b.rb-hv{color:#C8102E}
+.hs{max-width:420px;margin:0 auto 8px;padding:14px 12px 16px;border-radius:20px;background:var(--white);box-shadow:0 2px 10px #0001}.hs-k{font:800 18px Nunito,"Golos",sans-serif}.hs-p{font-size:13px;color:#4A5878;margin:4px 0 6px}
+.hs-house{display:flex;flex-direction:column;align-items:center}.hs-row{display:flex;align-items:flex-end;justify-content:center;position:relative}.hs-base{border-top:3px solid #C9CFDD;padding-top:4px;margin-top:4px}
+.hs-lb{position:absolute;left:100%;bottom:6px;margin-left:6px;font-size:11px;color:#6B7590;white-space:nowrap}.hs .rd-cube{width:32px;height:32px;font-size:20px;margin:7px 7px 0 0}
+.hs .rd-cube::before{top:-7px;height:7px}.hs .rd-cube::after{right:-7px;width:7px}.hs .rd-cube.o{--f:#E7EAF2;--t:#F6F7FB;--s:#C9CFDD;color:#9aa3b8;cursor:default}
+.hs-w{display:inline-flex;gap:0;padding:2px 4px;border:1.5px dashed transparent;border-radius:8px;background:none;cursor:pointer}.hs-w .rd-cube{margin-right:1px}.hs-w.pl{opacity:.45;border-color:#9aa3b8}
+.hs .rd-cube.j{animation:hsj .3s}@keyframes hsj{50%{transform:translateY(-8px)}}
+.rb-meet{background:#fff3e8;border:1.5px solid #ff7a1a;border-radius:16px;padding:12px 14px;margin:0 0 10px}.rb-meet b{color:#c95a06}.rb-meet p{margin:4px 0 0;font-size:16px;line-height:1.45}`;document.head.appendChild(st)}
   function stepHtml(s,i,n){
     const res=S.result[s.id],sel=S.sel[s.id]||{},solved=S.solved.has(s.id);
     const head=`<div class="step-header"><span>${S.game?(ls=>lvNoOf(ls,lvOf(ls,i)))(levels()):T.stepOf(i+1,n)}</span>${s.independent?`<span>${T.indep}</span>`:''}</div><h2>${esc(s.title)}</h2>`;
@@ -995,6 +1206,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     // задание с Тьютором: подсказка сразу под вопросом, а не под полем ответа: после ответа она уезжала под «Записано в тетрадь» (п. 10 генпрогона)
     let body=isPers(s)?tSay(s.answer_type==='score'?'clarify':s.answer_type==='podium'?null:'listen',scSay(s)+marked.html+nbHint(s))+nearHtml(s)+persHtml(s):open?askIntro(s)+tSay('listen',marked.html+askScores(s)+nbHint(s))+nearHtml(s)+hints+askHtml(s)
       :`<p class="lv-prompt">${marked.html}</p>${s.code?`<pre class="code">${esc(s.code)}</pre>`:''}`+nearHtml(s);
+    if(s.answer_type==='read')body=readHtml(s);
     S.marked[s.id]=marked.used;
     const parts=res&&res.parts||{};
     if(s.answer_type==='choice'){
@@ -1013,10 +1225,10 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(s.number_part){const k=s.answer_type==='number'?'part':'number';
       body+=`<label class="lv-num"><span>${esc(s.number_part.label)}</span><input class="input${res&&parts[k]===false?' bad':''}" inputmode="decimal" autocomplete="off" data-in="${k}" value="${esc(sel[k]||'')}"></label>`}
     const simple=S.showSimple[s.id]&&s.simple?`<div class="concept" style="margin:12px 0 0">${esc(s.simple)}</div>`:'';
-    const fb=gr?`<div role="status">${reactHtml(s,res,res.correct===false?hl:'')}</div>`:res?`<div class="feedback${res.correct===true?'':res.correct===null?' neutral':' warn'}" role="status">${esc(res.feedback||'')}${res.correct===false&&res.parts?` ${T.partsBad}`:''}</div>`:'';
+    const fb=s.answer_type==='read'?'':gr?`<div role="status">${reactHtml(s,res,res.correct===false?hl:'')}</div>`:res?`<div class="feedback${res.correct===true?'':res.correct===null?' neutral':' warn'}" role="status">${esc(res.feedback||'')}${res.correct===false&&res.parts?` ${T.partsBad}`:''}</div>`:'';
     const last=i===n-1;
     const actions=isPers(s)&&selOf(s).edit?'':fuPend(s)?fuActs(s):`<div class="actions">${solved?`<span class="lv-done">${T.solved}</span><button type="button" class="btn primary" data-act="next">${last?T.finish:T.next}</button>`:
-      `${s.answer_type==='open'||isPers(s)?'':`<button type="button" class="btn primary" data-act="check" ${S.busy?'disabled':''}>${s.answer_type==='video'?T.vDone:T.check}</button>`}${!s.independent&&hs.length?`<button type="button" class="btn secondary" data-act="hint" ${shown>=hs.length?'disabled':''}>${shown>=hs.length?T.noHints:T.hint(shown+1,hs.length)}</button>`:''}${s.simple&&!s.independent?`<button type="button" class="btn plain" data-act="simple">${T.simple}</button>`:''}${res&&res.correct===null?`<button type="button" class="btn plain" data-act="next">${last?T.finish:T.next}</button>`:''}`}</div>`;
+      `${s.answer_type==='open'||s.answer_type==='read'||isPers(s)?'':`<button type="button" class="btn primary" data-act="check" ${S.busy?'disabled':''}>${s.answer_type==='video'?T.vDone:T.check}</button>`}${!s.independent&&hs.length?`<button type="button" class="btn secondary" data-act="hint" ${shown>=hs.length?'disabled':''}>${shown>=hs.length?T.noHints:T.hint(shown+1,hs.length)}</button>`:''}${s.simple&&!s.independent?`<button type="button" class="btn plain" data-act="simple">${T.simple}</button>`:''}${res&&res.correct===null?`<button type="button" class="btn plain" data-act="next">${last?T.finish:T.next}</button>`:''}`}</div>`;
     const rv=S.reveal[s.id]||(solved?{checks:s.checks,free_input:s.free_input}:null);
     const help=S.helpOpen===s.id?helpForm(T.helpTitle,T.helpPh,''):`<div style="margin-top:8px"><button type="button" class="btn plain lv-small" data-act="help">${T.help}</button></div>`;
     return head+body+(open?'':hints)+simple+fb+(S.game?withBack(actions):actions)+tutorHtml(s,res)+help+(rv?revealHtml(s,rv):'');
@@ -1140,7 +1352,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(b.dataset.open){open(b.dataset.open);return}
     if(b.dataset.run){runCode(b.dataset.run,b);return}
     if(b.dataset.lvl!==undefined&&S.lesson){const ls=levels(),i=+b.dataset.lvl,lv=ls[i],ci=curLv(ls);
-      if(!lv)return;const ss=stations(ls);if(!lvPassed(lv)&&i!==ci){say(T.locked(stOfLv(ss,ci)+1));return}
+      if(!lv)return;const ss=stations(ls);if(!lvPassed(lv)&&i!==ci&&!isSkip()){say(T.locked(stOfLv(ss,ci)+1));return}
       // Светлана 07.12: вернулся в уровень — видео показываем всегда, даже просмотренное; после него — тир с первого непройденного выстрела
       // видео уже просмотрено, а тир этапа не пройден — после конца части сразу тир, как в первый раз (без «Дальше →»)
       const st=ss[stOfLv(ss,i)],j=st?st.lv[0]:i;
@@ -1151,16 +1363,21 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(b.dataset.ch!==undefined&&s){if(S.solved.has(s.id)&&!s.lab)return;(S.sel[s.id]=S.sel[s.id]||{}).choice=+b.dataset.ch;keepInputs();lesson();return}
     if(b.dataset.lang){try{localStorage.setItem('my-college-lang',b.dataset.lang)}catch(err){}location.reload();return}
     const a=b.dataset.act;
+    if(a&&/^r[db]/.test(a)&&s&&s.answer_type==='read'&&S.view==='step'){readClick(a,s,b);return}
+    if(a==='lsay'&&s&&s.say){const v=b.dataset.i==='q'?s.say.q:(s.say.options||[])[+b.dataset.i];if(v)voice(v,v.text,undefined,false,v.lang);return}
     if(a==='snd'){mute=!mute;try{localStorage.setItem(MUTE,mute?'1':'0')}catch(err){}b.textContent=mute?'🔇':'🔊';b.setAttribute('aria-label',mute?T.sndOn:T.sndOff);SND.mute(mute);if(!mute)SND('step');return}
     if(a==='nbsheet'){nbSheet();return}
     if(a==='list'){S.helpOpen=null;reloadList();return}
     if(a==='crssoon'){say(T.crsSoonTip);return}
+    if(a==='hss'){const c=b.dataset.c;b.classList.remove('j');void b.offsetWidth;b.classList.add('j');speak(b.dataset.say||c);return}
+    if(a==='hsw'){speak(b.dataset.t);return}
     if(a==='mynb'&&S.lesson){S.awFrom=S.lesson;S.helpOpen=null;awards().then(()=>{if(S.view!=='awards')S.awFrom=null});return} // «Моя тетрадь» в «Материалах урока»: назад — к карте этого урока
     if(a==='awback'){awBack();return}
     if(a==='crsend'||a==='awards'){awards();return}if(a==='awtip'){awTip(b);return} // «Мои награды и тетрадь» и «Тетрадь» на медали — экран «Награды» (п. 1)
     if(a==='map'&&S.lesson){S.helpOpen=null;showMap(true);return}
     if(a==='prevlv'&&S.lesson){const st=prevSt();if(st){S.helpOpen=null;enterLvl(st.lv[0])}return}
     if(a==='sback'&&S.lesson&&(S.view==='step'||S.view==='luk')){stepBack();return}
+    if(a==='sfwd'&&S.lesson&&(S.view==='step'||S.view==='luk')){stepFwd();return}
     if(a==='hellogo'){helloSeen.add(S.subject);SND('step');if(b.dataset.id)open(b.dataset.id);else list();return} // «Начнём!» — в первый непройденный урок (всё пройдено — карта курса)
     if(a==='lrestart'||a==='crestart'){restart(a,b);return}
     if(a==='end'&&S.lesson){end();return}
@@ -1227,6 +1444,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       if(s.number_part&&!answer.part){say(T.num);return}
     }else if(s.answer_type==='text'){
       answer=(sel.text||'').trim();if(!answer){say(T.txt);return}
+    }else if(s.answer_type==='read'){
+      answer={ok:rdOf(s).ok.map(v=>v!==false)};
     }else if(s.answer_type==='video'){
       answer={watched:true};
     }else{say(T.browser);return}
@@ -1516,10 +1735,18 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Эксперт: финал урока как в закрытой v2 — медаль урока с лучами и конфетти, «Поздравляю!» без имени (решение Светланы 07.12:
   // из Telegram приходило латиницей, п. 6 генпрогона),
   // звёзды урока, «Ваш результат в тетради». Золота, серебра и бронзы у эксперта нет
+  // Курс чтения: поле урока win {sounds, say, shaky} (ревью 11.12: полем урока, а не последнего шага). Медаль — за то, что усвоено (решение Светланы 10.12).
+  // Ошибки — сумма «Ошибся» в счётных шагах (Drill), как в итоге серии. 3 и больше — совет повторить завтра и значок «Повторить» на карте курса.
+  function readWin(L){const w=L&&L.win;if(!w||!(w.sounds>0))return null;
+    const cs=L.steps.filter(z=>z.answer_type==='read'&&z.read.count),n=cs.reduce((a,z)=>a+z.read.items.length,0),
+      has=cs.length&&cs.every(rdDone),m=has?cs.reduce((a,z)=>a+RD[z.id].ok.filter(v=>v===false).length,0):null;
+    const meta=`${w.sounds} ${plural(w.sounds,['звук','звука','звуков'])}`+(n?` · ${n} ${plural(n,['слово','слова','слов'])} в тренировке`:'')+(m===null?'':` · ошибок: ${m}`);
+    return {m:m||0,meta,say:m>=3&&w.shaky?w.shaky:w.say}}
   function winHtml(extra){
     const L=S.lesson,ls=levels(),ss=stations(ls),lm=lMedal(L);
     const total=ss.reduce((a,st)=>a+Math.min(...st.lv.map(j=>lvStars(ls[j]))),0);
-    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(''))}</p><h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p class="small">${T.lmMeta(total,3*ss.length,ss.length)}${S.canSave?'':' · '+T.notSaved}</p>${extra}${resultHtml()}<div class="lv-row2"><button type="button" class="btn secondary" data-act="awards">${T.awNb}</button><button type="button" class="btn primary" data-act="list">${useIslands(S.list.filter(l=>l.subject===S.lesson.subject))?T.crsBack:T.back}</button></div></section>`}
+    const wn=readWin(L);
+    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(''))}</p><h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p class="small">${wn?`${total} ⭐ · ${wn.meta}`:T.lmMeta(total,3*ss.length,ss.length)}${S.canSave?'':' · '+T.notSaved}</p>${wn?tSay(wn.m>=3?'encourage':'happy',esc(wn.say)):''}${extra}${resultHtml()}<div class="lv-row2"><button type="button" class="btn secondary" data-act="awards">${T.awNb}</button><button type="button" class="btn primary" data-act="list">${useIslands(S.list.filter(l=>l.subject===S.lesson.subject))?T.crsBack:T.back}</button></div></section>`}
 
   function end(){
     const L=S.lesson,tot=L.steps.length,n=S.solved.size;const p=S.progress;
@@ -1594,7 +1821,12 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // проверяется и пересохраняется, в тетради тоже. Пройденный выстрел: мишень попадания видна, звёзды не пересчитываются.
   function backBtn(){return `<button type="button" class="btn secondary lv-back1" data-act="sback" aria-label="${T.stepBack}">←</button>`}
   // ряда действий нет (правка личного ответа, ожидание уточнения) — «←» отдельным рядом
-  function withBack(a){const row='<div class="actions">';return a.startsWith(row)?row+backBtn()+a.slice(row.length):`${row}${backBtn()}</div>${a}`}
+  // «→» для показа курса на стенде (TUTOR_DEMO_SKIP=1, docs/edition.md): на следующий уровень без ответа, прогресс не пишется
+  function fwdBtn(){return isSkip()?`<button type="button" class="btn secondary lv-back1" data-act="sfwd" aria-label="Следующий уровень">→</button>`:''}
+  function withBack(a){const row='<div class="actions">';return a.startsWith(row)?row+backBtn()+fwdBtn()+a.slice(row.length):`${row}${backBtn()}${fwdBtn()}</div>${a}`}
+  function isSkip(){return !!(window.Ed&&window.Ed.skip)}
+  function isIntro(l){return !!(l&&l.intro===true)}
+  function stepFwd(){const ls=levels(),li=lvOf(ls,S.idx);S.helpOpen=null;if(li<ls.length-1)enterLvl(li+1);else showMap(true)}
   function stepBack(){
     const ls=levels(),li=lvOf(ls,S.idx),lv=ls[li];S.helpOpen=null;
     if(S.view==='luk'&&lv&&lv.luk){const k=lv.idx.indexOf(S.idx);if(k>0){S.idx=lv.idx[k-1];S.lukSum=false;showLuk(true);return}}
