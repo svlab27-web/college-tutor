@@ -871,13 +871,13 @@ export function loadPlans(root: string, lessons: LessonPair[], subjects?: readon
 
 // ── Курс чтения: шаг read («Прочитайте вслух», «Самодиктант», «Собери слово», памятка) ─────────────
 // Карточка: text (что на экране), say (как произносить голосом браузера), tr (перевод), pic, cue, secret, blend,
-// audio / audio_seg — записи автора (слово слитно / по звукам); без записи звучит голос браузера.
+// audio / audio_seg / audio_mid — записи автора (слитно / по звукам медленно / быстрее); без записи звучит голос браузера.
 const READ_MODES = ['letters', 'word', 'phrase', 'dict', 'build', 'meet', 'memo'];
 // запись — https:// или путь на своём сервере (/…); «//хост/…» (чужой сервер без схемы) не пропускаем
 const isUrl = (v: unknown) => isStr(v) && /^(https:\/\/\S+|\/(?!\/)\S*)$/.test(v);
 // «Собери слово»: на экране не больше 6 кубиков, слово сравнивается с text как есть (без пробелов)
 export const BUILD_MAX = 6;
-// на сколько кубиков из letters делится слово (кубик может быть из двух знаков, например «sh»); не делится — null
+// на сколько кубиков из letters делится слово (кубик — один знак, letters проверены выше); не делится — null
 function cubesFor(word: string, letters: string[]): number | null {
   const best: (number | null)[] = [0, ...Array(word.length).fill(null)];
   for (let i = 0; i < word.length; i++) {
@@ -886,7 +886,9 @@ function cubesFor(word: string, letters: string[]): number | null {
   }
   return best[word.length];
 }
-const strMap = (v: unknown) => isObj(v) && Object.values(v).every(isStr);
+// карта звуков (read.sounds, house.say): значение — как произносить («sss») или { say?, audio? } с записью автора
+const sndVal = (x: unknown) => isStr(x) || (isObj(x) && Object.keys(x).length > 0 && Object.keys(x).every((k) => k === 'say' || k === 'audio') && (!('say' in x) || isStr(x.say)) && (!('audio' in x) || isUrl(x.audio)));
+const strMap = (v: unknown) => isObj(v) && Object.values(v).every(sndVal);
 function readErrors(r: unknown, at: string): string[] {
   const e: string[] = [];
   if (!isObj(r) || !Array.isArray(r.items) || !r.items.length || !r.items.every((x) => isObj(x) && isStr(x.text))) return [`${at}.read: нужен { mode, items: [{ text, say?, tr? }] }`];
@@ -894,11 +896,13 @@ function readErrors(r: unknown, at: string): string[] {
   (r.items as Obj[]).forEach((x, k) => {
     for (const f of ['say', 'tr', 'pic', 'cue']) if (f in x && !isStr(x[f])) e.push(`${at}.read.items[${k}].${f}: строка`);
     for (const f of ['secret', 'blend']) if (f in x && typeof x[f] !== 'boolean') e.push(`${at}.read.items[${k}].${f}: true или false`);
-    for (const f of ['audio', 'audio_seg']) if (f in x && !isUrl(x[f])) e.push(`${at}.read.items[${k}].${f}: адрес записи (https://… или /…)`);
+    for (const f of ['audio', 'audio_seg', 'audio_mid']) if (f in x && !isUrl(x[f])) e.push(`${at}.read.items[${k}].${f}: адрес записи (https://… или /…)`);
   });
   if (r.mode === 'memo' && (!Array.isArray(r.do) || !r.do.length || !r.do.every(isStr) || !Array.isArray(r.dont) || !r.dont.every(isStr))) e.push(`${at}.read: у memo нужны списки do и dont`);
   if (r.mode === 'build') {
     if (!Array.isArray(r.letters) || !r.letters.length || !r.letters.every(isStr)) e.push(`${at}.read.letters: у build нужен список звуков-кубиков`);
+    // кубик — один знак: экран режет слово по буквам (кубиков из двух знаков, например «sh», пока нет — ревью 11.12)
+    else if (!r.letters.every((l) => Array.from(l as string).length === 1)) e.push(`${at}.read.letters: кубик — один знак`);
     else (r.items as Obj[]).forEach((x, k) => {
       const w = String(x.text), n = cubesFor(w, r.letters as string[]);
       if (/\s/.test(w)) e.push(`${at}.read.items[${k}]: у build слово без пробелов`);
@@ -912,7 +916,7 @@ function readErrors(r: unknown, at: string): string[] {
   for (const f of ['count', 'drill']) if (f in r && typeof r[f] !== 'boolean') e.push(`${at}.read.${f}: true или false`);
   for (const f of ['done', 'pause', 'name', 'hear']) if (f in r && !isStr(r[f])) e.push(`${at}.read.${f}: непустая строка`);
   if ('fw' in r && !(Array.isArray(r.fw) && r.fw.every(isStr))) e.push(`${at}.read.fw: список служебных слов`);
-  if ('sounds' in r && !strMap(r.sounds)) e.push(`${at}.read.sounds: { звук: как произносить }`);
+  if ('sounds' in r && !strMap(r.sounds)) e.push(`${at}.read.sounds: { звук: "как произносить" или { say?, audio? } }`);
   return e;
 }
 // «Лук» со звуком: кнопка «Послушать» у вопроса (say.q) и у вариантов (say.options) — { text, lang?, audio? }
