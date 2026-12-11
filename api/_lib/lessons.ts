@@ -62,13 +62,14 @@ function variantOf(step: Step, index: number): Obj | null {
 // ── Урок для браузера ────────────────────────────────────────
 // terms — термины с определениями педагога: студент видит их у «Что значит …?» (docs/ai-dialog.md, разд. 2а)
 // levels_note — из чего уровни урока, строка под «≈ N мин» в шапке карты (эксперт)
-const LESSON_FIELDS = ['subject', 'slug', 'title', 'skill', 'minutes', 'levels_note', 'week', 'order', 'story', 'material', 'terms'] as const;
+// intro, brik, win — курс чтения: «Знакомство» перед первым уроком, Брик в шагах урока, итог медали {sounds, say, shaky?} (scripts/lessons.ts, readLessonErrors)
+const LESSON_FIELDS = ['subject', 'slug', 'title', 'skill', 'minutes', 'levels_note', 'week', 'order', 'story', 'material', 'terms', 'intro', 'brik', 'win'] as const;
 // lab — лаборатория шага (content/lesson.schema.json): только входные значения и формула, ответов в ней нет
 // game: 'luk' — A14: шаг выбора показывается мишенями «Лука» (эксперт); подряд идущие — один уровень на карте
 // result_label — подпись ответа open в «Ваш результат в тетради» на финале (эксперт); без неё — title шага
 // stage_short — короткая подпись этапа под платформой карты урока (эксперт); без неё — название этапа
 // intro, followup, scores — у личного вопроса (open): вступление Тьютора, уточнение автора, «Ваши баллы» (docs/ai-ask.md)
-const STEP_FIELDS = ['id', 'title', 'prompt', 'code', 'answer_type', 'options', 'hints', 'simple', 'independent', 'lab', 'game', 'stage', 'stage_short', 'result_label', 'intro', 'followup', 'scores'] as const;
+const STEP_FIELDS = ['id', 'title', 'prompt', 'code', 'answer_type', 'options', 'hints', 'simple', 'independent', 'lab', 'game', 'stage', 'stage_short', 'result_label', 'intro', 'followup', 'scores', 'read', 'say'] as const;
 const FREE_INPUT_FIELDS = ['prompt', 'answer_type', 'starter_code', 'tests', 'expected', 'label'] as const;
 
 function pick(source: Obj, fields: readonly string[]): Obj {
@@ -391,6 +392,15 @@ export function checkAnswer(step: Step, variant: number, answer: unknown, lang: 
   if (step.answer_type === 'video') {
     if (!isObj(answer) || answer.watched !== true || Object.keys(answer).length !== 1) throw new BadAnswer('video');
     return { correct: true, feedback: t.watched, stored: { watched: true } };
+  }
+
+  // read — «Прочитайте вслух» / «Самодиктант» (курс чтения): серия карточек, участник сам отмечает
+  // «прочитал верно» или «ошибся» по каждой; ответ — { ok: [true, false, …] } по числу карточек. Верного ответа нет:
+  // шаг засчитан, отметки — для счётчика ошибок и списка трудных слов
+  if (step.answer_type === 'read') {
+    const n = isObj(step.read) && Array.isArray(step.read.items) ? step.read.items.length : 0;
+    if (!isObj(answer) || !Array.isArray(answer.ok) || answer.ok.length !== n || !answer.ok.every((x) => typeof x === 'boolean')) throw new BadAnswer('read');
+    return { correct: true, feedback: t.open, stored: { ok: answer.ok } };
   }
 
   // open — личный вопрос (A10, docs/ai-ask.md): верного ответа нет, ответ участника — строка тетради. Так шаг проходят

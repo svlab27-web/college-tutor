@@ -111,7 +111,7 @@ function client(solved: string[], extra: Any = {}): Any {
   };
   const consts = ['TI', 'passed', 'starsHtml', 'lvSteps', 'stageOf', 'stOfLv', 'lvNoOf', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'lukPlus', 'curLv', 'partOf', 'isPartLv', 'confetti', 'prevSt', 'prevBtn'];
   vm.runInNewContext(`${consts.map(constSrc).join('\n')}
-    ${['starsFor', 'levels', 'stations', 'tSay', 'reactHtml', 'nextShot', 'lukShoot', 'showLuk', 'backBtn', 'withBack'].map(fnSrc).join('\n')}
+    ${['starsFor', 'levels', 'stations', 'tSay', 'reactHtml', 'nextShot', 'lukShoot', 'showLuk', 'backBtn', 'withBack', 'fwdBtn', 'isSkip', 'lukSay'].map(fnSrc).join('\n')}
     this.render=()=>{showLuk();return root.innerHTML};`, ctx);
   return ctx;
 }

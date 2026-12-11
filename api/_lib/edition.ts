@@ -35,5 +35,6 @@ export function brand(): string {
   return name ? Array.from(name).slice(0, 60).join('') : 'Онлайн-школа';
 }
 
-/** Что отдаём фронту: режим и название — в /api/me и /api/curator/groups. */
-export const editionInfo = () => ({ edition: edition(), school_name: brand() });
+/** Что отдаём фронту: режим и название — в /api/me и /api/curator/groups. demo_skip — стрелка «→» для показа курса
+ *  (TUTOR_DEMO_SKIP=1, только стенд): на следующий уровень без ответа, прогресс не пишется. */
+export const editionInfo = () => ({ edition: edition(), school_name: brand(), ...(env('TUTOR_DEMO_SKIP') === '1' ? { demo_skip: true } : {}) });

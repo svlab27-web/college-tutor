@@ -105,6 +105,55 @@
             "maxLength": 60,
             "description": "Подпись ответа в блоке «Ваш результат в тетради» на финале урока (только у эксперта, только у шага open): короткая, вместо заголовка шага. Без неё — title шага. В переводе переводится, как title."
           },
+          "read": {
+            "type": "object",
+            "description": "Курс чтения, шаг answer_type read: серия карточек, участник читает вслух и сам отмечает «Прочитал» или «Ошибся» (ответ { ok: [true, false, …] } по числу карточек). Режимы: letters — звуки по одному, word — слова, phrase — фраза, dict — самодиктант (послушать, записать, сверить), build — собрать слово из кубиков, meet — знакомство с Бриком, memo — памятка автора.",
+            "required": ["mode", "items"],
+            "properties": {
+              "mode": { "enum": ["letters", "word", "phrase", "dict", "build", "meet", "memo"] },
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["text"],
+                  "properties": {
+                    "text": { "type": "string", "minLength": 1, "description": "Что на карточке: звук, слово или фраза" },
+                    "say": { "type": "string", "minLength": 1, "description": "Как произносить голосом браузера, если записи нет" },
+                    "tr": { "type": "string", "minLength": 1, "description": "Перевод" },
+                    "pic": { "type": "string", "minLength": 1, "description": "Картинка-подсказка (эмодзи)" },
+                    "cue": { "type": "string", "minLength": 1, "description": "Подсказка-образ к звуку, например «🐍 Змея шипит»" },
+                    "secret": { "type": "boolean", "description": "Слово-тренировка без перевода" },
+                    "blend": { "type": "boolean", "description": "Слово слитно после звуков" },
+                    "audio": { "type": "string", "pattern": "^(https://\\S+|/(?!/)\\S*)$", "description": "Запись автора: звук, слово слитно или фраза. Без записи звучит голос браузера" },
+                    "audio_seg": { "type": "string", "pattern": "^(https://\\S+|/(?!/)\\S*)$", "description": "Запись автора: слово по звукам, медленно («Собери на слух», hint 0)" },
+                    "audio_mid": { "type": "string", "pattern": "^(https://\\S+|/(?!/)\\S*)$", "description": "Запись автора: слово быстрее («Собери на слух», hint 1). hint 2 — audio (слитно)" }
+                  }
+                }
+              },
+              "count": { "type": "boolean", "description": "«Ошибся» идёт в счёт ошибок урока (Drill)" },
+              "drill": { "type": "boolean", "description": "Тренировка Drill: под названием маленький Брик (у урока с brik)" },
+              "hl": { "enum": ["first", "last"], "description": "Какой кубик слова выделить: меняющийся звук" },
+              "pause": { "type": "string", "minLength": 1, "description": "Пауза после серии: текст и кнопка «Продолжить»" },
+              "done": { "type": "string", "minLength": 1, "description": "Слова после серии" },
+              "name": { "type": "string", "minLength": 1, "description": "Только meet: имя персонажа" },
+              "fw": { "type": "array", "items": { "type": "string" }, "description": "Служебные слова фразы" },
+              "sounds": { "type": "object", "additionalProperties": { "$ref": "#/$defs/sound" }, "description": "Звук кубика: { \"s\": \"sss\" } или { \"t\": { \"say\": \"t\", \"audio\": \"/…/t.mp3\" } }" },
+              "letters": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 1 }, "description": "Только build: кубики-звуки, по одному знаку; из них собирается каждое слово, не больше 6 кубиков, без пробелов" },
+              "ear": { "type": "boolean", "description": "Только build: собрать на слух, слово не показано" },
+              "hint": { "enum": [0, 1, 2], "description": "Только build: сколько подсказок" },
+              "do": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "Только memo: «Делать»" },
+              "dont": { "type": "array", "items": { "type": "string" }, "description": "Только memo: «Не делать»" }
+            }
+          },
+          "say": {
+            "type": "object",
+            "description": "Только у выстрела «Лука» (game: luk, choice): кнопка «Послушать» у вопроса (q) и у вариантов (options, по одному на вариант)",
+            "properties": {
+              "q": { "$ref": "#/$defs/sayItem" },
+              "options": { "type": "array", "items": { "$ref": "#/$defs/sayItem" } }
+            }
+          },
           "stage_short": {
             "type": "string",
             "minLength": 1,
@@ -126,6 +175,7 @@
               "code",
               "video",
               "open",
+              "read",
               "topics",
               "score",
               "podium"
@@ -570,6 +620,36 @@
       "maxLength": 30,
       "description": "Только у эксперта: короткое название в винительном падеже (кого? что?) для кнопки «Начать …» / «Продолжить …», например «Практику 1». Без поля — short."
     },
+    "intro": {
+      "type": "boolean",
+      "description": "Курс чтения: «Знакомство» перед первым уроком — без номера острова, не считается в «N уроков»"
+    },
+    "brik": {
+      "type": "boolean",
+      "description": "Курс чтения: в шагах урока виден Брик (кубик-проводник со ртом)"
+    },
+    "win": {
+      "type": "object",
+      "required": ["sounds", "say"],
+      "additionalProperties": false,
+      "description": "Курс чтения: итог медали урока. sounds — сколько звуков в арсенале; say — слова Тьютора; shaky — при 3 и больше «Ошибся» в Drill",
+      "properties": {
+        "sounds": { "type": "integer", "minimum": 1 },
+        "say": { "type": "string", "minLength": 1 },
+        "shaky": { "type": "string", "minLength": 1 }
+      }
+    },
+    "house": {
+      "type": "object",
+      "required": ["sounds", "words"],
+      "additionalProperties": false,
+      "description": "Курс чтения: дом из кубиков на карте курса. sounds — звуки урока (фундамент), words — слова урока (этажи), say — как произносить звук",
+      "properties": {
+        "sounds": { "type": "string", "minLength": 1 },
+        "words": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "say": { "type": "object", "additionalProperties": { "$ref": "#/$defs/sound" }, "description": "Звук или слово дома: как произносить или { say?, audio? }" }
+      }
+    },
     "levels_note": {
       "type": "string",
       "minLength": 1,
@@ -582,6 +662,23 @@
       "minLength": 1,
       "maxLength": 600,
       "description": "Краткое содержание урока для Тьютора, 2–3 строки: о чём урок и что участник в нём делает. Тьютор видит краткое содержание всех опубликованных уроков курса и может сослаться на прошлый урок. Участнику не показывается."
+    }
+  },
+  "$defs": {
+    "sound": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "object", "additionalProperties": false, "minProperties": 1, "properties": { "say": { "type": "string", "minLength": 1 }, "audio": { "type": "string", "pattern": "^(https://\\S+|/(?!/)\\S*)$" } } }
+      ]
+    },
+    "sayItem": {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1 },
+        "lang": { "type": "string", "minLength": 1 },
+        "audio": { "type": "string", "pattern": "^(https://\\S+|/(?!/)\\S*)$" }
+      }
     }
   }
 }
