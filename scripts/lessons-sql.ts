@@ -52,9 +52,9 @@ on conflict (id) do update
   where subjects.title is distinct from excluded.title
      or subjects.title_kk is distinct from excluded.title_kk
      or subjects.position is distinct from excluded.position;`);
-    if (s.character) out.push(`update subjects set character = ${lit(JSON.stringify(s.character))}::jsonb where id = ${lit(s.id)}; -- персонаж курса, миграция 022`);
+    if (s.character) out.push(`update subjects set "character" = ${lit(JSON.stringify(s.character))}::jsonb where id = ${lit(s.id)}; -- персонаж курса, миграция 022`);
     // поля нет — снова Тьютор; до миграции 022 колонки нет, тогда ничего не делаем
-    else out.push(`do $$ begin if exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'subjects' and column_name = 'character') then update subjects set character = null where id = ${lit(s.id)} and character is not null; end if; end $$;`);
+    else out.push(`do $$ begin if exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'subjects' and column_name = 'character') then update subjects set "character" = null where id = ${lit(s.id)} and "character" is not null; end if; end $$;`);
   }
   for (const { base, translations } of lessons) {
     const c = base.content;

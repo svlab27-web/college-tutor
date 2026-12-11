@@ -34,7 +34,7 @@ const T = {
 const esc = (x: unknown) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 function mats(S: Any): string {
   const ctx: Any = { S: { list: [], notebook: {}, ...S }, T, esc };
-  vm.runInNewContext(`${constSrc('ownSrc')}\n${constSrc('isDone')}\n${fnSrc(learn, 'nbItems')}\n${fnSrc(learn, 'matsHtml')}\nthis.out=matsHtml();`, ctx);
+  vm.runInNewContext(`${constSrc('ownSrc')}\n${constSrc('isDone')}\n${fnSrc(learn, 'nbItems')}\n${fnSrc(learn, 'chr')}\n${fnSrc(learn, 'tWho')}\n${fnSrc(learn, 'matsHtml')}\nthis.out=matsHtml();`, ctx);
   return ctx.out;
 }
 const src = '/api/lesson-file?f=1&e=2&s=abc';

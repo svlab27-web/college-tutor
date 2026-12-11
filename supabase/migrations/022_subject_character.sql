@@ -8,6 +8,7 @@
 -- Картинки курса в репозиторий не кладём: их раздаёт сервер установки (Caddy) из своей папки.
 -- До применения код работает как раньше: колонку читаем через to_jsonb(s), её нет — персонаж Тьютор.
 --
--- Откат: alter table subjects drop column character;  (во всех курсах снова Тьютор)
+-- Откат: alter table subjects drop column "character";  (во всех курсах снова Тьютор)
 
-alter table subjects add column if not exists character jsonb;
+-- character — не зарезервированное слово Postgres (категория C), но в SQL везде пишем в кавычках: "character"
+alter table subjects add column if not exists "character" jsonb;

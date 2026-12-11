@@ -58,9 +58,9 @@ test('lessons:sql: персонаж курса — отдельным update п�
     steps: [{ id: 's1', title: 'Видео', prompt: 'Смотрите.', answer_type: 'video', hints: [], video: { url: 'https://kinescope.io/abc', transcript: 'Текст видео.' } }] }));
   writeFileSync(join(root, 'subjects.json'), JSON.stringify(subj({ ...hero, hello: "Я Кузя, it's me" })));
   const sql = withEdition('expert', () => syncSql(root));
-  assert.match(sql, /update subjects set character = '\{"name":"Кузя","img":"\/course\/demo\/kuzya\/","hello":"Я Кузя, it''s me"\}'::jsonb where id = 'demo';/);
+  assert.match(sql, /update subjects set "character" = '\{"name":"Кузя","img":"\/course\/demo\/kuzya\/","hello":"Я Кузя, it''s me"\}'::jsonb where id = 'demo';/);
   writeFileSync(join(root, 'subjects.json'), JSON.stringify(subj()));
-  assert.match(withEdition('expert', () => syncSql(root)), /then update subjects set character = null where id = 'demo' and character is not null; end if; end \$\$;/);
+  assert.match(withEdition('expert', () => syncSql(root)), /then update subjects set "character" = null where id = 'demo' and "character" is not null; end if; end \$\$;/);
 });
 
 test('экран: имя персонажа в пузыре и картинки из его папки; без персонажа — Тьютор и img/tutor', () => {
@@ -77,6 +77,9 @@ test('экран: имя персонажа в пузыре и картинки 
     assert.deepEqual(run({ subject: 'demo', list: [{ subject: 'demo', character: { ...hero, img } }] }), ['Тьютор', 'img/tutor/happy.webp'], img);
   }
   assert.deepEqual(run({ lesson: { character: { ...hero, name: '<i>К</i>' } }, list: [] }), ['&#60;i&#62;К&#60;/i&#62;', '/course/demo/kuzya/happy.webp']);
+  // в тетради «Тьютор записывает их сам» — с именем персонажа; нет позы в папке персонажа — та же поза Тьютора
+  assert.match(learn, /<p>\$\{chr\(\)\?T\.myNbAbout\.replace\('Тьютор',tWho\(\)\):T\.myNbAbout\}/);
+  assert.match(learn, /if\(src\.startsWith\(c\.img\)&&src\.endsWith\('\.webp'\)\)im\.src='img\/tutor\/'\+src\.slice\(c\.img\.length\)/);
   // приветствие курса: имя и текст персонажа, экранированы
   assert.match(learn, /<div class="who">\$\{chr\(\)\?tWho\(\):T\.helloWho\}<\/div>\$\{chr\(\)\?esc\(chr\(\)\.hello\|\|''\):T\.helloText\}<\/div>/);
 });

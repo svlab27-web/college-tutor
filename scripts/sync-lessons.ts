@@ -71,7 +71,7 @@ export async function syncLessons(sql: postgres.Sql, lessons: LessonPair[], subj
       // персонаж курса (022): поле убрали из subjects.json — снова Тьютор. До миграции колонки нет: без поля пропускаем,
       // с полем — ошибка (сначала миграция)
       const ch = s.character || hasCharacter
-        ? await tx`update subjects set character = ${s.character ? tx.json(s.character as never) : null} where id = ${s.id} and character is distinct from ${s.character ? tx.json(s.character as never) : null} returning id`
+        ? await tx`update subjects set "character" = ${s.character ? tx.json(s.character as never) : null} where id = ${s.id} and "character" is distinct from ${s.character ? tx.json(s.character as never) : null} returning id`
         : [];
       if (changed.length || ch.length) report.subjects.push(s.id);
     }

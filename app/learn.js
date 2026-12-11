@@ -939,7 +939,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(!S.game)return `<section class="card" style="margin-bottom:12px"><b>${T.mats}</b>${files}</section>`;
     // «Пока здесь пусто»: в этом уроке ответов нет и ни один урок курса, кроме этого, не пройден
     const empty=!nbItems().length&&!(Array.isArray(S.passes)&&S.passes.length)&&!S.list.some(l=>l.subject===S.lesson.subject&&l.id!==S.lesson.id&&isDone(l));
-    const nb=`<div class="lv-mynb"><details><summary>${T.nbTitle}</summary><p>${T.myNbAbout}${empty?` ${T.myNbEmpty}`:''}</p></details><button type="button" class="lv-mynbgo" data-act="mynb">${T.matOpen}</button></div>`;
+    const nb=`<div class="lv-mynb"><details><summary>${T.nbTitle}</summary><p>${chr()?T.myNbAbout.replace('Тьютор',tWho()):T.myNbAbout}${empty?` ${T.myNbEmpty}`:''}</p></details><button type="button" class="lv-mynbgo" data-act="mynb">${T.matOpen}</button></div>`;
     return `<section class="card lv-matsx"><b class="mh">${T.mats}</b>${nb}${fs.length?`<p class="small lv-matsh">${T.matsHint}</p>${files}`:''}</section>`;
   }
   async function sendFile(b){
@@ -975,6 +975,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const CHR_IMG=/^(\/(?!\/)|https:\/\/[A-Za-z0-9.-]+\/)[A-Za-z0-9_\-./]*\/$/;
   function tWho(){const c=chr();return c?esc(c.name):T.tutor}
   const TI=n=>{const c=chr();return c?`${c.img}${n}.webp`:`img/tutor/${n}.webp`}; // c.img проверен CHR_IMG: экранировать нечего
+  // в папке персонажа нет какой-то позы — вместо битой картинки та же поза Тьютора (ревью 11.12)
+  document.addEventListener('error',e=>{const im=e.target,c=chr();if(!c||!im||im.tagName!=='IMG')return;const src=im.getAttribute('src')||'';
+    if(src.startsWith(c.img)&&src.endsWith('.webp'))im.src='img/tutor/'+src.slice(c.img.length)},true);
   const tName=()=>S.game?tWho():`🧑‍🏫 ${T.tutor}`; // у эксперта без круглой «головы» avatar-80: её не узнавали (Эльвира 05.12); Тьютор целиком стоит у последнего ответа
   function tSay(pose,html,cls){return S.game?`<div class="lv-tsay${cls?' '+cls:''}">${pose?`<img class="lv-pose" src="${TI(pose)}" alt="" aria-hidden="true">`:''}<div class="lv-msg ai"><b>${tWho()}</b>${html}</div></div>`
     :`<div class="lv-msgs"><div class="lv-msg ai"><b>🧑‍🏫 ${T.tutor}</b>${html}</div></div>`}
