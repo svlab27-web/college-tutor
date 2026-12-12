@@ -19,6 +19,7 @@ const wasEdition = process.env.EDITION;
 let nextTg = 7_900_000_000_000 + Math.floor(Math.random() * 1e9) * 1000;
 let streamId = '';
 let lessonId = '';
+let authorTg = 0;
 
 const card = (text: string) => ({ text });
 const readStep = (id: string, read: Record<string, unknown>) => ({ id, title: `Шаг ${id}`, prompt: 'Прочитайте вслух', answer_type: 'read', read });
@@ -47,7 +48,7 @@ before(async () => {
   // курс потока задаёт автор (staff_assignments), как в course-map.db.test.ts
   const [{ id: authorId }] = await sql<{ id: string }[]>`
     insert into users (telegram_user_id, full_name, full_name_source, birth_year, role)
-    values (${++nextTg}, 'Автор Отметкин', 'roster', 1985, 'teacher') returning id`;
+    values (${(authorTg = ++nextTg)}, 'Автор Отметкин', 'roster', 1985, 'teacher') returning id`;
   await sql`insert into staff_assignments (user_id, group_id, role, subject_id) values (${authorId}, ${streamId}, 'teacher', ${SUBJECT})`;
   [{ id: lessonId }] = await sql<{ id: string }[]>`
     insert into lessons (subject_id, slug, title, version, content, language, is_published)
@@ -136,6 +137,24 @@ test('«Пройти урок заново» убирает отметки и re
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal('repeat' in (await mine(tg)), false);
   assert.equal('read_ok' in (await call('GET', `/api/lessons/${lessonId}`, tg)).body, false);
+});
+
+test('кабинет автора: «Трудное» — отметки «Ошибся» по тексту карточки во всех шагах, со знаком последней отметки', opts, async () => {
+  const tg = await participant();
+  const [{ id }] = await db()<{ id: string }[]>`select id from users where telegram_user_id = ${tg}`;
+  const calm = await participant(); // без ошибок — поля hard нет
+  await mark(calm, 'w1', [true, true]);
+  await mark(tg, 'w1', [false, true]); // ob ×1
+  await mark(tg, 'd1', [false, true, false]); // ob ×2, bob ×1
+  await mark(tg, 'd2', [true, true]); // bob в последний раз верно, obo без ошибок
+  const r = await call('GET', `/api/curator/progress?group_id=${streamId}`, authorTg);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const me = r.body.students.find((s: any) => s.id === id);
+  assert.deepEqual(me.hard, [{ text: 'ob', n: 2, ok: false }, { text: 'bob', n: 1, ok: true }]);
+  const [{ id: calmId }] = await db()<{ id: string }[]>`select id from users where telegram_user_id = ${calm}`;
+  assert.equal('hard' in r.body.students.find((s: any) => s.id === calmId), false);
+  // участнику в кабинет не попасть
+  assert.equal((await call('GET', `/api/curator/progress?group_id=${streamId}`, tg)).status, 403);
 });
 
 test('колледж: ни repeat, ни read_ok', opts, async () => {
