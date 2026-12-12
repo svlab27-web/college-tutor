@@ -1,7 +1,8 @@
 // Курс чтения: урок «Что далось вам сложнее всего» (Светлана 12.12). После урока участнику, у которого в последней серии шага
 // было «✗ Ошибся», на медали предлагают коротко почитать ещё раз только своё («Попробовать ещё раз» / «Позже»), на карте
 // пройденного урока — кнопка. Слова Светланы: «Сложнее всего вам дались эти звуки: …», «Эти звуки даются пока вам сложно: … Давайте
-// мы с вами ещё раз попробуем.» Серия на сервер не уходит. Без базы: вынутые функции в песочнице и разметка. Слова выдуманные.
+// мы с вами ещё раз попробуем.» Серия на сервер не уходит. Если и там «Ошибся» — повтор в начале следующего урока, перед первым шагом
+// (отметки прошлого урока с сервера). Без базы: вынутые функции в песочнице и разметка. Слова выдуманные.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -22,7 +23,7 @@ const fnSrc = (name: string) => {
   return learn.slice(at, i + 1);
 };
 const constSrc = (name: string) => { const m = new RegExp(`const ${name}=[^\\n]*`).exec(learn); assert.ok(m, name); return m[0]; };
-const XHTsrc = (() => { const at = learn.indexOf('const XHT={'); const end = learn.indexOf('};', learn.indexOf("again:l=>", at)); return learn.slice(at, end + 2); })();
+const XHTsrc = (() => { const at = learn.indexOf('const XHT={'); const end = learn.indexOf('};', learn.indexOf("wuGo:", at)); return learn.slice(at, end + 2); })();
 
 function load(S: Any, RD: Any = {}, store: Any = {}): Any {
   const ctx: Any = {
@@ -67,7 +68,7 @@ test('список: «Ошибся» в последней серии шага (
 test('слова Светланы: звук, звуки, слово, слова, фраза, вперемешку — род и число', () => {
   const c = load({ lesson: L });
   const it = (text: string, _mode: string) => ({ text, _mode });
-  const m = (l: Any[]) => c.XHT.medal(l), i = (l: Any[]) => c.XHT.intro(l), a = (l: Any[]) => c.XHT.again(l);
+  const m = (l: Any[]) => c.XHT.medal(l), i = (l: Any[]) => c.XHT.intro(l), a = (l: Any[]) => c.XHT.again(l, true);
   assert.equal(m([it('b', 'letters'), it('o', 'letters')]), 'Сложнее всего вам дались эти звуки: b, o. Мы попробуем ещё раз, и у вас точно получится.');
   assert.equal(i([it('b', 'letters'), it('o', 'letters')]), 'Эти звуки даются пока вам сложно: b, o. Давайте мы с вами ещё раз попробуем.');
   assert.equal(m([it('b', 'letters')]), 'Сложнее всего вам дался этот звук: b. Мы попробуем ещё раз, и у вас точно получится.');
@@ -77,9 +78,14 @@ test('слова Светланы: звук, звуки, слово, слова,
   assert.equal(m([it('Bob, obo!', 'phrase')]), 'Сложнее всего вам далась эта фраза: Bob, obo! Мы попробуем ещё раз, и у вас точно получится.'); // без второй точки
   assert.equal(i([it('bob', 'word'), it('Bob.', 'phrase')]), 'Эти слова даются пока вам сложно: bob, Bob. Давайте мы с вами ещё раз попробуем.');
   assert.equal(a([it('Bob.', 'phrase')]), 'Эту фразу я верну вам в начале следующего урока.');
-  assert.equal(m([it('b', 'letters'), it('bob', 'word')]), 'Сложнее всего вам дались эти звуки и слова: b, bob. Мы попробуем ещё раз, и у вас точно получится.');
-  assert.equal(a([it('b', 'letters'), it('bob', 'word')]), 'Эти звуки и слова я верну вам в начале следующего урока.');
+  assert.equal(m([it('b', 'letters'), it('bob', 'word')]), 'Сложнее всего вам дались этот звук и это слово: b, bob. Мы попробуем ещё раз, и у вас точно получится.');
+  assert.equal(m([it('b', 'letters'), it('bob', 'word'), it('obo', 'word')]), 'Сложнее всего вам дались этот звук и эти слова: b, bob, obo. Мы попробуем ещё раз, и у вас точно получится.');
+  assert.equal(a([it('b', 'letters'), it('bob', 'word')]), 'Этот звук и это слово я верну вам в начале следующего урока.');
+  assert.equal(a([it('b', 'letters'), it('Bob.', 'phrase')]), 'Этот звук и эту фразу я верну вам в начале следующего урока.');
+  assert.equal(i([it('b', 'letters'), it('o', 'letters'), it('bob', 'word')]), 'Эти звуки и это слово даются пока вам сложно: b, o, bob. Давайте мы с вами ещё раз попробуем.');
   assert.equal(c.XHT.ok, 'Вот видите, получилось! Теперь можно идти дальше.');
+  // следующего урока нет или он уже начат — повтор в его начале не обещаем
+  assert.equal(c.XHT.again([it('b', 'letters')], false), 'К повтору можно вернуться в любой момент: кнопка «Что далось вам сложнее всего» есть на карте урока.');
   for (const t of [c.XHT.ok, m([it('b', 'letters')]), i([it('b', 'letters')]), a([it('b', 'letters')])]) assert.doesNotMatch(t, /—|трудн|ошиб|буқв|букв/i);
 });
 
@@ -109,4 +115,35 @@ test('серия: своим экраном, на сервер не уходит
   assert.match(learn, /v==='xh'\?'xhback'/); // «‹ Назад» в панели
   assert.match(learn, /if\(S\.view==='xh'&&S\.xh\)\{const f=S\.xh\.from;S\.xh=null;if\(f==='map'\)showMap\(true\);else end\(\);return\}/); // «Назад» Telegram
   assert.match(learn, /if\(ok\)try\{localStorage\.setItem\(xhKey\(S\.xh\.L\),XHT\.names\(S\.xh\.l\)\)\}catch\(e\)\{\}/);
+});
+
+test('повтор в начале следующего урока: список по отметкам прошлого урока, слова, кто и когда его видит', () => {
+  const c = load({ lesson: L });
+  // отметки другого урока передаются явно: id шагов в уроках повторяются, RD этого урока не смешивается
+  const l = c.list(L, { r1: [false, true, true], r2: [true, true, false] });
+  assert.equal(names(c, l), 'b, obo');
+  assert.equal(names(c, load({ lesson: L }, { r1: { p: 3, q: [0, 1, 2], ok: [true, true, true] } }).list(L, { r1: [false, true, true] })), 'b');
+  assert.equal(c.list(L, { r1: [false] }).length, 0); // шаг сменился — отметки не по длине
+  const it = (text: string, _mode: string) => ({ text, _mode });
+  assert.equal(c.XHT.wuIntro([it('b', 'letters'), it('bob', 'word')]), 'На прошлом уроке сложнее всего вам дались этот звук и это слово: b, bob. Давайте мы с вами ещё раз попробуем.');
+  assert.equal(c.XHT.wuIntro([it('b', 'letters')]), 'На прошлом уроке сложнее всего вам дался этот звук: b. Давайте мы с вами ещё раз попробуем.');
+  for (const t of [c.XHT.wuOk, c.XHT.wuAgain([it('b', 'letters')]), c.XHT.wuGo, c.XHT.wuSkip]) assert.doesNotMatch(t, /—|трудн|страшн|со всеми/i);
+  // загрузка: только курс чтения, карта уроков, урок не начат и не пройден; прошлый урок — отдельным запросом, его read_ok
+  const wl = fnSrc('wuLoad');
+  assert.match(wl, /const P=S\.game&&brik\(\)&&!S\.solved\.size&&!\(S\.progress&&S\.progress\.completed_at\)&&prevLessonOf\(L\);if\(!P\)return;/);
+  assert.match(wl, /api\(`\/api\/lessons\/\$\{encodeURIComponent\(P\.id\)\}\?lang=\$\{lang\}`\)/);
+  assert.match(wl, /if\(!r\|\|!r\.ok\|\|S\.lesson!==L\|\|!r\.j\|\|!r\.j\.lesson\)return;/); // ушли из урока, пока грузилось
+  assert.match(wl, /if\(l\.length&&!xhDone\(PL,l\)\)S\.wu=\{L,P:PL,l\}/); // уже получилось на этом устройстве — без повтора
+  assert.match(learn, /wuLoad\(S\.lesson\);[^\n]*\n\s*if\(S\.game&&toEnd&&S\.progress&&S\.progress\.completed_at\)\{end\(\);return\}/);
+  // перед шагом с карты: ещё ни одного пройденного шага, не пропущен; после — тот же шаг, куда шли
+  assert.match(fnSrc('wuWant'), /if\(!W\|\|W\.L!==L\|\|S\.solved\.size\|\|S\.wuSkip===L\.id\|\|xhDone\(W\.P,W\.l\)\)return false;\n\s*xhBegin\(W\.P,W\.l,'map',\{L,lvl:i\}\);return true/);
+  assert.match(learn, /if\(a==='wugo'\|\|a==='wuskip'\)\{const w=S\.xh&&S\.xh\.wu;S\.xh=null;if\(!w\|\|S\.lesson!==w\.L\)return;S\.wuSkip=w\.L\.id;S\.view='map';lvlGo\(w\.lvl\);return\}/);
+  assert.match(learn, /if\(a==='xhgo'\)\{const X=S\.view==='xh'&&S\.xh;if\(X\)xhBegin\(X\.L,X\.l,X\.from,X\.wu\);else xhStart\(\);return\}/);
+  // обещание «верну в начале следующего урока» — только если следующий урок есть и ещё не начат
+  assert.match(learn, /tSay\('encourage',pr\(XHT\.again\(X\.l,xhNext\(X\.L\)\)\)\)/);
+  const nx = (list: Any[]) => { const k: Any = { S: { list }, pubOf: (ls: Any[]) => ls.filter((x) => x.is_published !== false) }; vm.runInNewContext(`${fnSrc('xhNext')}\nthis.f=xhNext;`, k); return k.f({ id: 'L1', subject: 'x' }); };
+  assert.equal(nx([{ id: 'L1', subject: 'x' }, { id: 'L2', subject: 'x' }]), true);
+  assert.equal(nx([{ id: 'L1', subject: 'x' }, { id: 'L2', subject: 'x', progress: { completed_steps: 2 } }]), false);
+  assert.equal(nx([{ id: 'L1', subject: 'x' }, { id: 'L2', subject: 'x', is_published: false }]), false);
+  assert.equal(nx([{ id: 'L1', subject: 'x' }]), false);
 });
