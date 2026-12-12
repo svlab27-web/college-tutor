@@ -633,7 +633,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const L=S.lesson,steps=L.steps,s=steps[S.idx],n=steps.length;
     const track=`<div class="track" aria-hidden="true">${steps.map((x,i)=>`<span class="${S.solved.has(x.id)?'done':i===S.idx?'current':''}"></span>`).join('')}</div>`;
     S.view='step';
-    const top=`<div class="lv-head">${S.game?`<button type="button" class="btn plain" data-act="map" style="padding-left:0">${T.mapBack}</button>${prevBtn()}`:`<button type="button" class="btn plain" data-act="list" style="padding-left:0">${T.all}</button>`}<div class="eyebrow">${esc(L.skill)}</div><h1>${esc(L.title)}</h1></div>`;
+    const top=`<div class="lv-head">${S.game?`<button type="button" class="btn plain" data-act="map" style="padding-left:0">${T.mapBack}</button>${prevBtn()}`:`<button type="button" class="btn plain" data-act="list" style="padding-left:0">${T.all}</button>`}${headOnce(L)?'':`<div class="eyebrow">${esc(L.skill)}</div><h1>${esc(L.title)}</h1>`}</div>`;
     const story=S.idx===0?`<section class="card" style="margin-bottom:14px"><div class="eyebrow">${T.story}</div><p class="lv-prompt" style="margin:8px 0 0">${esc(L.story)}</p>${L.material?`<details style="margin-top:10px"><summary class="small" style="cursor:pointer">${T.theory}</summary><p class="small lv-prompt" style="margin-top:8px">${esc(L.material)}</p></details>`:''}</section>`:(L.material?`<details class="small" style="margin:0 0 12px"><summary style="cursor:pointer">${T.theory}</summary><p class="lv-prompt" style="margin-top:8px">${esc(L.material)}</p></details>`:'');
     const html=header()+top+story+`<section class="card">${track}${stepHtml(s,S.idx,n)}</section>`;
     if(!keepPlayer(html))root.innerHTML=html;
@@ -997,9 +997,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // ── Курс чтения: шаг read — «Прочитайте вслух» / «Самодиктант». Серия карточек внутри шага со счётчиком
   // «2 из 6»; «Ошибся» — слово возвращается в конце серии; запись своего голоса для сравнения с образцом.
   // Звук — голос браузера (en-GB, медленно) как заглушка до записей диктора.
-  const R={first:'Сначала прочитайте сами, потом послушайте',of:(k,n,m)=>`${m==='letters'?'Звук':m==='phrase'?'Фраза':'Слово'} ${k} из ${n}`,retry:'Ещё раз: то, что не получилось',listen:'▶ Послушать',ok:'✓ Прочитал(а) верно',miss:'✗ Ошибся',show:'Показать ответ',
+  const R={first:'Сначала прочитайте сами, потом послушайте',of:(k,n,m)=>`${m==='letters'?'Звук':m==='phrase'?'Фраза':'Слово'} ${k} из ${n}`,retry:'Ещё раз: то, что не получилось',listen:'▶ Послушать',listenBrik:'▶ Послушать Брика',ok:'✓ Прочитал(а) верно',miss:'✗ Ошибся',show:'Показать ответ',
     secret:'секретное слово: без перевода, читаем по звукам',again:m=>m==='letters'?'Повторите звук ещё раз вслух, медленно. Этот звук я верну в конце серии.':m==='phrase'?'Прочитайте фразу ещё раз вслух, медленно, слово за словом.':'Прочитайте ещё раз вслух, медленно, по звукам. Это слово я верну в конце серии.',
-    rec:'Записать себя',recing:'Говорите… 3 с',mine:'▶ Мой голос',noMic:'Микрофон недоступен: проверьте разрешение.',noVoice:'Звук недоступен в этом браузере.',
+    rec:'Записать себя',recAgain:'Ещё раз',recing:n=>`Говорите: ${n}`,mine:'▶ Послушать себя',cmp:'Сравните на слух: Брик и вы.',noMic:'Микрофон недоступен: проверьте разрешение.',noVoice:'Звук недоступен в этом браузере.',
     saving:'Сохраняю…',saveFail:'Не получилось сохранить: нет связи.',saveAgain:'Сохранить ещё раз',clean:'Молодец, без ошибок',missN:n=>`Ошибок в серии: ${n}. Трудные слова отмечены, нажмите на слово, чтобы послушать ещё раз.`,
     dictDone:'Сверьте записи в тетради. Ошибки здесь не считаются: это тренировка руки и уха.',
     total:(m,n)=>`За тренировки Drill: ${m} ${plural(m,['ошибка','ошибки','ошибок'])} на ${n} словах.`,
@@ -1031,7 +1031,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       if(!on){rows+=`<div class="hs-row">${[...f.sn].map(x=>cb(x,'o')).join('')}<span class="hs-lb">${esc(f.t)}</span></div>`;continue}
       rows+=(c==='done'?[...f.w].reverse().map(w=>`<div class="hs-row"><button type="button" class="hs-w" data-act="hsw" data-t="${esc(w)}">${[...w].map(x=>`<span class="rd-cube ${cubeCls(x)}">${esc(x)}</span>`).join('')}</button></div>`).join(''):'') // этажи — только у пройденного урока (Эльвира 11.12, п. 3)
         +`<div class="hs-row hs-base">${[...f.sn].map(x=>cb(x)).join('')}<span class="hs-lb">${esc(f.t)}</span></div>`}
-    return `<section class="hs"><div class="hs-k">Дом из кубиков</div><p class="hs-p">Звуки урока лежат в фундаменте, а каждое прочитанное слово добавляет этаж. Нажмите на кубик или слово, чтобы послушать.</p>`
+    return `<section class="hs"><div class="hs-k">Дом из кирпичиков</div><p class="hs-p">Звуки урока лежат в фундаменте, а каждое прочитанное слово добавляет этаж. Нажмите на кирпичик или слово, чтобы послушать.</p>`
       +`<div class="hs-house"><svg class="hs-roof" width="150" height="40" viewBox="0 0 120 34" aria-hidden="true"><path d="M4 32L60 3l56 29z" fill="none" stroke="#9aa3b8" stroke-width="1.5" stroke-dasharray="4 3"/></svg>${rows}</div></section>`}
   // Сундучок (курс с Бриком, решение Светланы 11.12): каждый выученный звук-кубик ложится в сундучок, из него достаём кубики, когда читаем слова.
   // Звуки урока — из поля house.sounds (то же, что фундамент дома). На медали новые кубики падают в сундучок; в «Собери на слух» и «Собери слово» кубики внизу лежат в открытом сундучке.
@@ -1058,7 +1058,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Засчитывается с первой попытки; после двух неверных — «Показать ответ».
   const EAR={play:'▶ Послушать слово',check:'✓ Проверить',show:'Показать ответ',rate:[.4,.6,.85],au:['audio_seg','audio_mid','audio'],
     right:it=>`<strong>Верно!</strong> ${rbIc(it)}<strong>${esc(it.text)}</strong>${it.secret?': секретное слово, перевода нет.':it.tr?`: ${esc(it.tr)}.`:'.'}`,
-    wrong:'Не совсем. Послушайте ещё раз и проверьте каждый звук по порядку.',shown:it=>`Это слово <strong>${esc(it.text)}</strong>. Послушайте ещё раз и сравните со своими кубиками.`};
+    wrong:'Не совсем. Послушайте ещё раз и проверьте каждый звук по порядку.',shown:it=>`Это слово <strong>${esc(it.text)}</strong>. Послушайте ещё раз и сравните со своими кирпичиками.`};
   function earHtml(s){const r=s.read,its=r.items,x=rdOf(s);x.w=x.w||[];x.tries=x.tries||0;
     const it=its[x.q[x.p]],done=x.st==='ok'||x.st==='shown';
     const cnt=`<div class="rd-cnt"><span>${R.of(x.p+1,its.length,'word')}</span></div>`;
@@ -1075,10 +1075,10 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const cubes=(w,big,hl)=>{const a=[...w.replace(/\s/g,'')],h=hl==='first'?0:hl==='last'?a.length-1:-1;
     return a.map((c,i)=>`<span class="rd-cube ${h<0?cubeCls(c):i===h?'v':'c'}${big?' big':''}">${esc(c)}</span>`).join('')};
   // «Собери слово» (mode build): кубики выученных звуков внизу, ученик складывает слова; подсказки по уровню read.hint: 0 много, 1 средне, 2 мало
-  const RB={ph:'Нажимайте кубики внизу: они встанут сюда',clr:'↺ Заново',read:'▶ Прочитать слово',cnt:(k,n)=>`Найдено слов: ${k} из ${n}`,enough:'Хватит, дальше',
-    empty:'Сначала поставьте кубики: нажмите на звуки внизу.',again:'Это слово уже есть в списке. Попробуйте другое.',
+  const RB={ph:'Нажимайте кирпичики внизу: они встанут сюда',clr:'↺ Заново',read:'▶ Прочитать слово',cnt:(k,n)=>`Найдено слов: ${k} из ${n}`,enough:'Хватит, дальше',
+    empty:'Сначала поставьте кирпичики: нажмите на звуки внизу.',again:'Это слово уже есть в списке. Попробуйте другое.',
     found:(it,all)=>`<strong>${it.secret?'Есть секретное слово!':'Есть слово!'}</strong> ${rbIc(it)}<strong>${esc(it.text)}</strong>${it.secret?': перевода нет, это тренировка':it.tr?`: ${esc(it.tr)}`:''}. ${all?'Вы нашли все слова!':'Ищем дальше.'}`,
-    no:w=>`Слова «${esc(w)}» в английском нет, но вы прочитали его по звукам, а это тоже тренировка. Поменяйте кубики местами.`,
+    no:w=>`Слова «${esc(w)}» в английском нет, но вы прочитали его по звукам, а это тоже тренировка. Поменяйте кирпичики местами.`,
     sum:(k,n)=>`Вы собрали ${k} из ${n} слов. Нажмите на слово, чтобы послушать ещё раз.`,esum:(k,n)=>k===n?`Все ${n} слова собраны с первой попытки! Нажмите на слово, чтобы послушать ещё раз.`:`С первой попытки: ${k} из ${n}. Слова со значком ↻ послушайте ещё раз.`,hi:'▶ Послушать'};
   function buildHtml(s){const r=s.read,its=r.items,x=rdOf(s),h=r.hint||0;x.w=x.w||[];x.f=x.f||new Set();
     const hint=w=>{const n=w.length,sh=new Set();if(h===0){sh.add(0);if(n>=3)sh.add(n-1)}else if(h===1)sh.add(0);return [...w].map((c,i)=>sh.has(i)?`<b class="${cubeCls(c)==='v'?'rb-hv':''}">${esc(c)}</b>`:'_').join(' ')};
@@ -1130,20 +1130,23 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const x=rdOf(s);if(x.p>=x.q.length)return S.busy?`<p class="lv-prompt">${R.saving}</p>`:`<p class="lv-prompt">${R.saveFail}</p><div class="actions"><button type="button" class="btn primary" data-act="rdsave">${R.saveAgain}</button></div>`;
     if(r.mode==='build')return r.ear?earHtml(s):buildHtml(s);if(r.mode==='meet')return meetHtml(s);if(r.mode==='memo')return memoHtml(s);
     const i=x.q[x.p],it=its[i],retry=x.p>=its.length,dict=r.mode==='dict';
-    const cnt=`<div class="rd-cnt"><span>${retry?R.retry:R.of(x.p+1,its.length,r.mode)}</span><span class="rd-dots" aria-hidden="true">${its.map((_,j)=>`<span class="${x.ok[j]===true?'hit':x.ok[j]===false?'half':''}${j===i?' now':''}"></span>`).join('')}</span></div>`;
+    // один пункт в шаге — счётчика «1 из 1» нет (Светлана 12.12: тавтология); строка повтора «Ещё раз…» остаётся
+    const cnt=its.length<2&&!retry?'':`<div class="rd-cnt"><span>${retry?R.retry:R.of(x.p+1,its.length,r.mode)}</span><span class="rd-dots" aria-hidden="true">${its.map((_,j)=>`<span class="${x.ok[j]===true?'hit':x.ok[j]===false?'half':''}${j===i?' now':''}"></span>`).join('')}</span></div>`;
     const tr=x.tr&&it.tr?`<div class="rd-tr">${it.pic?`<span class="rd-pic" aria-hidden="true">${esc(it.pic)}</span>`:''}${r.mode==='phrase'?esc(it.tr):`<b>${esc(it.text)}</b> — ${esc(it.tr)}`}</div>`:'';
-    const listen=`<button type="button" class="btn secondary" data-act="rdplay">${R.listen}</button>`,next=`<button type="button" class="btn primary" data-act="rdnext">${T.next}</button>`;
+    const listen=`<button type="button" class="btn secondary" data-act="rdplay">${brik()?R.listenBrik:R.listen}</button>`,next=`<button type="button" class="btn primary" data-act="rdnext">${T.next}</button>`;
     // «Записать себя» (Светлана 12.12): большая оранжевая кнопка цвета кубика Брика с микрофоном, в одном ряду с «Послушать» и того же размера
-    const recb=dict?'':`<button type="button" class="btn rd-recb${x.recing?' on':''}" data-act="rdrec" ${x.recing?'disabled':''}>${MIC}<span>${x.recing?R.recing:R.rec}</span></button>`;
+    const recb=dict?'':`<button type="button" class="btn rd-recb${x.recing?' on':''}" data-act="rdrec" ${x.recing?'disabled':''}>${MIC}<span>${x.recing?R.recing(x.recLeft||3):x.rec?R.recAgain:R.rec}</span></button>`;
     let acts;
     if(x.tr)acts=recb+next;
     else if(x.miss)acts=listen+recb+next;
     else if(dict)acts=!x.heard?listen:!x.shown?listen+`<button type="button" class="btn primary" data-act="rdshow">${R.show}</button>`:next;
     else acts=listen+recb+(x.heard?`<button type="button" class="btn primary" data-act="rdok">${R.ok}</button><button type="button" class="btn secondary rd-missb" data-act="rdmiss">${R.miss}</button>`:'');
-    const rec=!dict&&x.rec?`<div class="rd-rec"><button type="button" class="btn plain lv-small" data-act="rdmine">${R.mine}</button></div>`:'';
+    const rec=!dict&&x.rec?`<div class="rd-rec"><button type="button" class="btn rd-mineb" data-act="rdmine">${R.mine}</button></div>`:'';
+    // подсказка над кнопками: до записи — «сначала сами», после записи в уроке с Бриком — сравнить на слух
+    const hint=dict||x.miss||x.tr?'':x.rec&&brik()?R.cmp:!x.heard?R.first:'';
     return (x.p===0&&!x.heard?tSay('listen',esc(s.prompt)):`<p class="lv-prompt">${esc(s.prompt)}</p>`)+cnt
       +`<div class="rd-card">${it.secret?`<div class="rd-secret">★ ${R.secret}</div>`:''}${rdBig(r,it,x)}${it.cue?`<div class="rd-cue">${esc(it.cue)}</div>`:''}${tr}</div>`
-      +(x.miss?tSay('hint',R.again(r.mode),'miss'):'')+(!dict&&!x.heard&&!x.miss&&!x.tr?`<p class="rd-first">${R.first}</p>`:'')+`<div class="actions rd-acts">${acts}</div>`+rec}
+      +(x.miss?tSay('hint',R.again(r.mode),'miss'):'')+(hint?`<p class="rd-first">${hint}</p>`:'')+`<div class="actions rd-acts">${acts}</div>`+rec}
   // итог серии: трудные слова (нажать — послушать), у счётных шагов — сумма ошибок дриллов урока и совет повторить завтра (много ошибок — темп слишком быстрый)
   function readSum(s){const r=s.read,its=r.items,x=RD[s.id]||{},ok=rdMarks(s); // отметок нет (старый ответ без них) — только слова
     const chips=`<div class="rd-chips">${its.map((it,j)=>`<button type="button" class="rd-chip${ok&&ok[j]===false?' bad':''}" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text.replace(/ /g,''))}">${esc(it.blend?it.text.replace(/ /g,''):it.text)}${it.tr?` <small>${esc(it.tr)}</small>`:''}</button>`).join('')}</div>`;
@@ -1165,13 +1168,16 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // запись относится к своей карточке: ушли дальше за 3 с — запись не привязываем и не проигрываем
   async function rdRec(s){const x=rdOf(s);if(x.recing)return;
     if(!navigator.mediaDevices||!window.MediaRecorder){say(R.noMic);return}
-    const p=x.p,j=x.q[x.p];x.recing=true;lesson();
+    const p=x.p,j=x.q[x.p];x.recing=true;x.recLeft=3;lesson();
     let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){x.recing=false;if(rdHere(s))lesson();say(R.noMic);return}
-    const mr=new MediaRecorder(st),ch=[];mr.ondataavailable=e=>ch.push(e.data);
-    mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());x.recing=false;const same=x.p===p&&x.q[x.p]===j;
-      if(same){if(x.rec)URL.revokeObjectURL(x.rec);x.rec=URL.createObjectURL(new Blob(ch,{type:mr.mimeType}))}
-      if(rdHere(s))lesson();if(same)new Audio(x.rec).play().catch(()=>{})};
-    mr.start();setTimeout(()=>mr.state!=='inactive'&&mr.stop(),3000)}
+    // запуск записи в try: в старых WebView на Android MediaRecorder или start() бросают ошибку — освобождаем микрофон и кнопку (Эльвира 12.12)
+    let mr,tk;const ch=[];
+    try{mr=new MediaRecorder(st);mr.ondataavailable=e=>ch.push(e.data);
+      mr.onstop=()=>{clearInterval(tk);st.getTracks().forEach(t=>t.stop());x.recing=false;const same=x.p===p&&x.q[x.p]===j;
+        if(same){if(x.rec)URL.revokeObjectURL(x.rec);x.rec=URL.createObjectURL(new Blob(ch,{type:mr.mimeType}))}
+        if(rdHere(s))lesson();if(same)new Audio(x.rec).play().catch(()=>{})};
+      mr.start();tk=setInterval(()=>{if(x.recLeft>1){x.recLeft--;if(rdHere(s))lesson()}},1000)}catch(e){clearInterval(tk);st.getTracks().forEach(t=>t.stop());x.recing=false;if(rdHere(s))lesson();say(R.noMic);return}
+    setTimeout(()=>mr.state!=='inactive'&&mr.stop(),3000)}
   function readClick(a,s,b){const x=rdOf(s),it=s.read.items[x.q[x.p]];
     if(a==='rdsave'){if(x.p>=x.q.length&&!S.busy)check(s,{disabled:false});return}
     if(a==='rdsay'){voice(s.read.items[+b.dataset.j],b.dataset.t);return}
@@ -1213,7 +1219,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 .rd-dots span{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e6dcc3;margin-left:5px}.rd-dots .hit{background:#14213D}.rd-dots .half{background:#c0392b}.rd-dots .now{box-shadow:0 0 0 2px #C9A24A}
 .rd-cue{margin-top:10px;font-size:15px;color:#555}.rd-secret{display:inline-block;font-size:12px;background:#fbf3e2;color:#7a5a1a;border-radius:10px;padding:3px 9px;margin-bottom:8px}
 .rd-tr{margin-top:12px;font-size:18px;animation:lvbounce .6s ease-out}.rd-pic{font-size:36px;display:block}
-.rd-rec{display:flex;gap:8px;justify-content:center;margin-top:4px}.rd-acts{align-items:stretch}.rd-acts .btn{flex:1 1 40%;padding-left:8px;padding-right:8px;white-space:nowrap}.rd-recb{background:#ff7a1a;color:#fff;white-space:nowrap;gap:6px;box-shadow:0 3px 0 #c95a06}.rd-recb:active{transform:translateY(2px);box-shadow:0 1px 0 #c95a06}.rd-recb:disabled{opacity:1}.rd-recb.on{animation:rdrecp 1s ease-in-out infinite}@keyframes rdrecp{50%{background:#ff9a4d}}.rd-missb,html.ed-expert .rd-missb{color:#8a1c1c}
+.rd-rec{display:flex;gap:8px;justify-content:center;margin-top:10px}.rd-mineb{flex:1;background:#fff3e8;color:#a34700;border:2px solid #ff7a1a;font-weight:700}.rd-acts{align-items:stretch}.rd-acts .btn{flex:1 1 40%;padding-left:8px;padding-right:8px;white-space:nowrap}.rd-recb{background:#ff7a1a;color:#fff;white-space:nowrap;gap:6px;box-shadow:0 3px 0 #c95a06}.rd-recb:active{transform:translateY(2px);box-shadow:0 1px 0 #c95a06}.rd-recb:disabled{opacity:1}.rd-recb.on{animation:rdrecp 1s ease-in-out infinite}@keyframes rdrecp{50%{background:#ff9a4d}}.rd-missb,html.ed-expert .rd-missb{color:#8a1c1c}
 .rd-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.rd-chip{font:600 20px Andika,"Golos",sans-serif;border:1.5px solid #C9A24A;background:#fff;border-radius:14px;padding:8px 14px;color:#14213D}
 .rd-chip small{font:400 13px "Golos",sans-serif;color:#666}.rd-chip.bad{border-color:#c0392b;background:#fdf0ee}
 .rd-pause{border:1px dashed #C9A24A;border-radius:14px;padding:10px 12px;margin-top:10px}.rd-pause p{margin:0 0 8px}
@@ -1879,6 +1885,9 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
   function withBack(a){const row='<div class="actions">';return a.startsWith(row)?row+backBtn()+fwdBtn()+a.slice(row.length):`${row}${backBtn()}${fwdBtn()}</div>${a}`}
   function isSkip(){return !!(window.Ed&&window.Ed.skip)}
   function isIntro(l){return !!(l&&l.intro===true)}
+  // Урок-знакомство в курсе с персонажем: название урока (в нём имя персонажа) только на обложке, на шагах его нет,
+  // чтобы на шагах с Бриком не путать персонажа и Брика (Светлана 12.12). «▶ Теория» над шагом остаётся.
+  function headOnce(L){return isIntro(L)&&!!chr()}
   function stepFwd(){const ls=levels(),li=lvOf(ls,S.idx);S.helpOpen=null;if(li<ls.length-1)enterLvl(li+1);else showMap(true)}
   function stepBack(){
     const ls=levels(),li=lvOf(ls,S.idx),lv=ls[li];S.helpOpen=null;
