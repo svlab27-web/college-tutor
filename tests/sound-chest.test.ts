@@ -21,10 +21,10 @@ const fnSrc = (name: string) => {
 const constSrc = (name: string) => new RegExp(`const ${name}=[^\\n]*`).exec(learn)![0];
 
 function load(S: object) {
-  const ctx: any = { S };
+  const ctx: any = { S, RD: {} };
   vm.runInNewContext(
-    `${constSrc('esc')}\n${constSrc('cubeCls')}\n${constSrc('brik')}\n${constSrc('CH')}\n${constSrc('CHG')}\n${constSrc('CH_OPEN')}\n${constSrc('CH_SHUT')}\n${constSrc('CH_BODY')}\n${constSrc('chestSvg')}\n`
-    + `${fnSrc('chestOf')}\n${fnSrc('chestWinHtml')}\n${fnSrc('trayHtml')}\nthis.chestOf=chestOf;this.chestWinHtml=chestWinHtml;this.trayHtml=trayHtml;`, ctx);
+    `${constSrc('esc')}\n${constSrc('cubeCls')}\n${constSrc('brik')}\n${constSrc('CH')}\n${constSrc('CHG')}\n${constSrc('CH_OPEN')}\n${constSrc('CH_SHUT')}\n${constSrc('CH_BODY')}\n${constSrc('chestSvg')}\n${constSrc('chSnd')}\n`
+    + `${fnSrc('chestOf')}\n${fnSrc('chestOk')}\n${fnSrc('chestWinHtml')}\n${fnSrc('trayHtml')}\nthis.chestOf=chestOf;this.chestWinHtml=chestWinHtml;this.trayHtml=trayHtml;`, ctx);
   return ctx;
 }
 

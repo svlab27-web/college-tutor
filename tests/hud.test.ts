@@ -41,7 +41,7 @@ const steps = [
 function client(extra: Any = {}, reply: Any = {}): Any {
   const ctx: Any = {
     S: { game: true, lesson: { steps }, view: 'map', lukSum: false, solved: new Set<string>(), neutral: new Set<string>(), first: {}, hints: {}, progress: null, canSave: false, stats: null, ...extra },
-    mute: false,
+    mute: false, chestBtn: () => '', // сундучок в шапке — tests/sound-chest-first-ok.test.ts
     window: { ApiHeaders: () => ({}) }, AbortController, setTimeout, clearTimeout,
     fetch: async () => ({ ok: true, status: 200, json: async () => reply }),
   };

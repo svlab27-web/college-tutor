@@ -157,10 +157,22 @@ async function loadLessons(sql: Sql, v: Viewer, lang: Lang, id?: string, subject
 // название, порядок и значок: без id и шагов, открыть такой урок нельзя (loadLessons его не вернёт). Автор курса
 // неопубликованные уроки и так видит в общем списке (is_published: false).
 const strOrNull = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
+// letters — звуки, которые урок даёт прочитать по одному (шаги read в режиме letters): вместе с house.sounds из них собирается сундучок (курс чтения)
+const isPlain = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+export function lettersOf(content: Obj): string {
+  const out = new Set<string>();
+  for (const s of Array.isArray(content.steps) ? content.steps : []) {
+    const r = isPlain(s) ? s.read : null;
+    if (isPlain(r) && r.mode === 'letters' && Array.isArray(r.items))
+      for (const it of r.items) if (isPlain(it) && typeof it.text === 'string' && /^[a-z]$/.test(it.text)) out.add(it.text);
+  }
+  return [...out].join('');
+}
 // intro — «Знакомство» без номера острова; house — звуки и слова урока для дома из кубиков (курс чтения)
-export function islandOf(content: Obj): { icon: string | null; short: string | null; short_acc: string | null; intro?: true; house?: Obj } {
+export function islandOf(content: Obj): { icon: string | null; short: string | null; short_acc: string | null; intro?: true; house?: Obj; letters?: string } {
+  const letters = lettersOf(content);
   return { icon: strOrNull(content.icon), short: strOrNull(content.short), short_acc: strOrNull(content.short_acc),
-    ...(content.intro === true ? { intro: true as const } : {}), ...(content.house && typeof content.house === 'object' && !Array.isArray(content.house) ? { house: content.house as Obj } : {}) };
+    ...(content.intro === true ? { intro: true as const } : {}), ...(content.house && typeof content.house === 'object' && !Array.isArray(content.house) ? { house: content.house as Obj } : {}), ...(letters ? { letters } : {}) };
 }
 async function soonLessons(sql: Sql, v: Viewer, only: string[] | null): Promise<Obj[]> {
   if (!isExpert() || v.staff || !v.user || !only?.length) return [];
