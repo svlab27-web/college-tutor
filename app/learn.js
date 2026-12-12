@@ -1101,8 +1101,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       +(x.f.size?`<div class="actions"><button type="button" class="btn ${all?'primary':'plain'}" data-act="rbdone">${all?T.next:RB.enough}</button></div>`:'')}
   // Знакомство с Бриком (mode meet): Тьютор представляет, Брик произносит свой звук (say: 'a', решение Светланы 10.12: без английских фраз не из методики)
   // Памятка автора курса (mode memo): текст автора дословно, списки «Делать / Не делать», кнопка «Понятно» (пункт 6 разбора, 10.12)
-  function memoHtml(s){const r=s.read,li=a=>(a||[]).map(t=>`<li>${esc(t)}</li>`).join('');
-    return tSay('listen',pr(s.prompt))+`<div class="rd-memo"><b>Делать</b><ul>${li(r.do)}</ul><b class="no">Не делать</b><ul class="no">${li(r.dont)}</ul></div>`
+  const memoList=r=>{const li=a=>(a||[]).map(t=>`<li>${esc(t)}</li>`).join('');return `<div class="rd-memo"><b>Делать</b><ul>${li(r.do)}</ul><b class="no">Не делать</b><ul class="no">${li(r.dont)}</ul></div>`};
+  function memoHtml(s){const r=s.read;
+    return tSay('listen',pr(s.prompt))+memoList(r)
       +`<div class="actions"><button type="button" class="btn primary" data-act="rbdone">Понятно</button></div>`}
   function meetHtml(s){const it=s.read.items[0],x=rdOf(s);
     return tSay('listen',pr(s.prompt))+`<div class="rd-kubw">${kubSvg(150)}</div><div class="rb-meet">${s.read.name?`<b>${esc(s.read.name)}</b>`:''}<p>${esc(it.text)}</p></div>`
@@ -1161,8 +1162,10 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const chips=`<div class="rd-chips${cubes?' rd-sumc':''}">${its.map((it,j)=>cubes?`<button type="button" class="rd-cube ${cubeCls(it.text)}${ok&&ok[j]===false?' bad':''}" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text)}">${esc(it.text)}</button>`:`<button type="button" class="rd-chip${ok&&ok[j]===false?' bad':''}" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text.replace(/ /g,''))}">${esc(it.blend?it.text.replace(/ /g,''):it.text)}${it.tr?` <small>${esc(it.tr)}</small>`:''}</button>`).join('')}</div>`;
     // под итогом: как послушать (если ошибок нет: при ошибках это уже сказано в реплике) и повтор шага целиком
     const tap=`<p class="rd-first">${R.tapSay(r.mode)}</p>`,redo=`<div class="actions"><button type="button" class="btn secondary rd-redo" data-act="rdredo">${R.redo}</button></div>`;
-    if(r.mode==='memo')return tSay('happy',esc(r.done||''));
-    if(r.mode==='meet')return r.done?tSay('happy',esc(r.done)):'';
+    if(r.mode==='memo')return memoList(r)+(r.done?tSay('happy',esc(r.done)):''); // пройденная памятка: список «Делать / Не делать» остаётся (Светлана 12.12)
+    // знакомство с персонажем пройдено: он сам, его слова и «Послушать» остаются на экране (Светлана 12.12: «где здесь сам Брик?»)
+    if(r.mode==='meet'){const it=its[0];return `<div class="rd-kubw">${kubSvg(150)}</div><div class="rb-meet">${r.name?`<b>${esc(r.name)}</b>`:''}<p>${esc(it.text)}</p></div>`
+      +`<div class="actions"><button type="button" class="btn secondary" data-act="rdsay" data-j="0" data-t="${esc(it.say||it.text)}">${r.hear?esc(r.hear):RB.hi}</button></div>`+(r.done?tSay('happy',esc(r.done)):'')}
     if(r.mode==='build'){const k=ok?ok.filter(v=>v===true).length:0;return (ok?tSay('happy',r.ear?RB.esum(k,its.length):RB.sum(k,its.length)):'')+`<div class="rd-chips">${its.map((it,j)=>r.ear||!ok||ok[j]?`<button type="button" class="rd-chip" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text)}">${rbIc(it)}${esc(it.text)}${it.tr?` <small>${esc(it.tr)}</small>`:''}${r.ear&&ok&&ok[j]===false?' <small class="rd-ag">↻ ещё раз</small>':''}</button>`:'').join('')}</div>`}
     if(!ok)return chips+tap+redo;
     const bad=ok.filter(v=>v===false).length;let msg=r.mode==='dict'?R.dictDone:bad?R.missN(bad):r.done?esc(r.done):R.clean;
@@ -1196,7 +1199,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     setTimeout(()=>mr.state!=='inactive'&&mr.stop(),3000)}
   function readClick(a,s,b){const x=rdOf(s),it=s.read.items[x.q[x.p]];
     if(a==='rdsave'){if(x.p>=x.q.length&&!S.busy)check(s,{disabled:false});return}
-    if(a==='rdsay'){voice(s.read.items[+b.dataset.j],b.dataset.t);return}
+    if(a==='rdsay'){voice(s.read.items[+b.dataset.j],b.dataset.t);if(s.read.mode==='meet')kubMouth(['!','a','t','*','!']);return}
     if(a==='rdredo'){const o=RD[s.id];if(o&&o.rec)URL.revokeObjectURL(o.rec);delete RD[s.id];rdOf(s).redo=true;lesson();return}
     if(a==='rddrill'){speak('drill');kubMouth([...'dril'],'.rd-kub.mini');return}
     if(a==='rdpause'){if(x.pz)return;x.pz=20;lesson();const t=setInterval(()=>{x.pz--;if(x.pz<=0){clearInterval(t);x.pz=0;x.pzDone=true;SND('step')}if(rdHere(s))lesson()},1000);return}
