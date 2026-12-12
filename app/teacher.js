@@ -468,6 +468,10 @@ const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейч�
   kinds:{video:'Видео',luk:'Вопросы по видео',independent:'Самостоятельная задача',task:'Задание'},
   back:'‹ К прогрессу',card:'Карточка участника',last:'Последнее занятие',never:'ещё не занимался(ась)',path:'Путь по уроку',now:'сейчас',
   why:'Почему «нужна поддержка»',whyLine:(a,h)=>`Урок не закончен: ${a} ${plural(a,['попытка','попытки','попыток'])}, ${h} ${plural(h,['подсказка','подсказки','подсказок'])}. Стоит написать участнику.`,other:'Другие уроки',noAnswers:'Ответы участника здесь не показываем, только путь по уроку и звёзды.',
+  hardTitle:'Трудное',hardSub:'Звуки и слова, где участник нажал «✗ Ошибся», по всем урокам. Число после × показывает, сколько раз.',hardOk:'✓ значит: в последний раз прочитал(а) верно.',
+  hardFlow:'Трудное у потока',hardFlowSub:'Звуки и слова, где участники чаще всего нажимали «✗ Ошибся», по всем урокам.',
+  hardLine:(p,n)=>`${p} ${plural(p,['участник','участника','участников'])}, ${n} ${plural(n,['раз','раза','раз'])}`,
+  noAnswersHard:'Ответы участника здесь не показываем, только путь по уроку, звёзды и отметки «✗ Ошибся».',
   starsAria:n=>`Звёзд: ${n} из 3`},
  kk:{lesson:'Сабақ',legendDone:'өтілді',legendCur:'қазір осында',legendAhead:'алда',
   hint:'Қатысушының сабақтағы жолын ашу үшін оны басыңыз.',noRank:'Әр қатысушы тек өз жолын көреді, қатысушылар арасында рейтинг жоқ.',
@@ -486,6 +490,10 @@ const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейч�
   kinds:{video:'Бейне',luk:'Бейне бойынша сұрақтар',independent:'Өз бетінше есеп',task:'Тапсырма'},
   back:'‹ Прогреске',card:'Қатысушы картасы',last:'Соңғы сабақ',never:'әлі оқымаған',path:'Сабақтағы жол',now:'қазір',
   why:'Неге «қолдау керек»',whyLine:(a,h)=>`Сабақ аяқталмаған: ${a} әрекет, ${h} кеңес. Қатысушыға жазған жөн.`,other:'Басқа сабақтар',noAnswers:'Қатысушының жауаптарын мұнда көрсетпейміз, тек сабақтағы жол мен жұлдыздар.',
+  hardTitle:'Қиындықтар',hardSub:'Қатысушы «✗ Ошибся» басқан дыбыстар мен сөздер, барлық сабақ бойынша. × кейінгі сан неше рет екенін көрсетеді.',hardOk:'✓ соңғы рет дұрыс оқығанын білдіреді.',
+  hardFlow:'Топтағы қиындықтар',hardFlowSub:'Қатысушылар «✗ Ошибся» жиі басқан дыбыстар мен сөздер, барлық сабақ бойынша.',
+  hardLine:(p,n)=>`${p} қатысушы, ${n} рет`,
+  noAnswersHard:'Қатысушының жауаптарын мұнда көрсетпейміз, тек сабақтағы жол, жұлдыздар және «✗ Ошибся» белгілері.',
   starsAria:n=>`Жұлдыз: ${n}/3`}}[lang];
 const MP={lesson:null,card:null,wait:null,linkFor:null,delArm:null,noteFor:null}; // lesson, card — выбранный урок карты, открытая карточка участника (id); wait — ждём файл в боте {slot,lesson,until,bot}; linkFor — поле ссылки у слота
 const medalTxt=l=>{const m=l&&l.medal;return m&&m.icon&&m.title?`${esc(m.icon)} ${esc(m.title)}`:TM.medalDone}; // медаль урока l (из файла урока) или общий вариант
@@ -502,6 +510,15 @@ function mapOf(l,x){const lv=l.levels||[],st=x&&x.stars||{},ss=stagesOf(l);
   const ci=done.indexOf(false),started=!!x;
   return {ss,done,stars,cur:started&&ci>=0?ci:-1,all:ss.length>0&&ci<0,started,medal:x&&x.medal||null,n:ss.length}}
 const starsTxt=n=>`<span class="mstars" role="img" aria-label="${TM.starsAria(n)}">${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i></span>`;
+// Курс чтения: «Трудное» — звуки и слова, где участник сам нажал «✗ Ошибся» (students[].hard с сервера; разбор кабинета Эльвиры 12.12, п. 1).
+// Отметка участника о себе, не его ответ. В карточке — участник, у потока — сколько участников и сколько раз, во всех уроках
+const hardChip=h=>`<span class="tag ${h.ok?'t-none':'t-draft'} hchip"><b>${esc(h.text)}</b> ×${h.n}${h.ok?' ✓':''}</span>`;
+function hardCard(r){const H=Array.isArray(r.s.hard)?r.s.hard:[];if(!H.length)return '';
+  return `<h3 style="margin:14px 0 6px;font-size:15px">${TM.hardTitle}</h3><div class="muted">${TM.hardSub}</div><div class="hchips">${H.slice(0,12).map(hardChip).join('')}</div>${H.slice(0,12).some(h=>h.ok)?`<div class="muted" style="margin-top:6px">${TM.hardOk}</div>`:''}`}
+function hardFlow(rows){const by=new Map();
+  rows.forEach(r=>(Array.isArray(r.s.hard)?r.s.hard:[]).forEach(h=>{const x=by.get(h.text)||{text:h.text,p:0,n:0};x.p++;x.n+=h.n;by.set(h.text,x)}));
+  const L=[...by.values()].sort((a,b)=>b.p-a.p||b.n-a.n||a.text.localeCompare(b.text)).slice(0,8);if(!L.length)return '';
+  return `<div class="card"><b>${TM.hardFlow}</b><div class="muted">${TM.hardFlowSub}</div>${L.map(x=>`<div class="row" style="margin-top:6px"><b class="grow hword">${esc(x.text)}</b><span class="muted">${TM.hardLine(x.p,x.n)}</span></div>`).join('')}</div>`}
 function mapStatus(m,stuck,l){
   if(m.medal)return `<span class="tag t-ok">${medalTxt(l)}</span>`;
   if(stuck.length)return `<span class="tag t-draft">${TM.support}</span>`;
@@ -525,7 +542,7 @@ function mapProgress(L,rows,hoursAgo){
     <p class="muted" style="margin:8px 0 0">${TM.noRank}</p></div>`;
   const ss=stagesOf(l),where=ss.map((v,i)=>({v,i,n:M.filter(x=>x.m.cur===i).length})).filter(x=>x.n);
   const whereCard=`<div class="card"><b>${TM.whereTitle}</b>${where.length?where.map(x=>`<div class="muted" style="margin-top:6px">${TM.whereLine(x.n,`${TM.levelOf(x.i+1,ss.length)}, ${stName(l,x.v)}`)}</div>`).join(''):`<div class="muted" style="margin-top:6px">${TM.whereNone}</div>`}</div>`;
-  return sel+tiles+list+whereCard+matsCard(l)}
+  return sel+tiles+list+hardFlow(rows)+whereCard+matsCard(l)}
 // E2a: «Материалы урока» с загрузкой — видео у шагов-видео (файл через бота или ссылка), файлы для участников
 function matsCard(l){
   const lv=l.levels,fs=Array.isArray(l.files)?l.files:[],ready=!!(LIVE&&LIVE.pr[LIVE.gid]&&LIVE.pr[LIVE.gid].files_ready&&l.can_upload);
@@ -564,9 +581,10 @@ function mapCard(r,l,all,hoursAgo){
     <div class="card"><div class="muted">${TM.card}</div><b style="font-size:18px">${esc(r.s.full_name||'—')}</b>${r.s.can_save_progress?'':` <span class="tag t-none">${TP.demoTag}</span>`}
     <div class="muted" style="margin-top:4px">${TM.last}: ${last} · ${esc(l.title)}: ${m.medal?medalTxt(l):m.started?(m.all?TM.allLevels:TM.levelOf(m.cur+1,m.n)):TM.notStarted}</div>
     ${stuck.length?`<div class="mnote"><b>${TM.why}</b>${stuck.map(w=>`<div>${esc(w)}</div>`).join('')}</div>`:''}
+    ${hardCard(r)}
     <h3 style="margin:14px 0 6px;font-size:15px">${TM.path}</h3>${path}
     ${others?`<h3 style="margin:14px 0 6px;font-size:15px">${TM.other}</h3>${others}`:''}
-    <p class="muted" style="margin:12px 0 0">${TM.noAnswers}</p></div>`}
+    <p class="muted" style="margin:12px 0 0">${hardCard(r)?TM.noAnswersHard:TM.noAnswers}</p></div>`}
 
 // ── Отчёт педагогу (GET /api/teacher/report, docs/teacher-report.md): за день / неделю, имена — только здесь ──
 const RT={ru:{tab:'Отчёт',title:'Отчёт по группе',sub:'Только факты из журнала: кто занимался, где застряли, какие термины и ошибки повторяются. Имена студентов — только здесь, в Telegram приходят одни числа.',

@@ -4,6 +4,7 @@
 // (её педагогов, api/_lib/groupSubjects.ts), а без педагогов в группе — все, как у студентов.
 // Студенты × уроки: пройдено шагов, текущий шаг, последняя активность, попытки, подсказки,
 // самостоятельная — решена / с первой попытки. Ответы студентов наружу не отдаём.
+// Курс чтения: «Трудное» участника — его собственные отметки «✗ Ошибся» по звукам и словам (hardOf).
 
 import { db } from '../db';
 import { groupSubjects } from '../groupSubjects';
@@ -14,6 +15,48 @@ import { consentVersion, profileStatus, todayInKazakhstan } from '../profile';
 import { requireIdentity } from '../session';
 import { hintsSolve, stepAttempts } from './lessons';
 import { requireGroup, requireStaff, staffGroups } from '../staff';
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Звук или слово участника, где он сам отметил «✗ Ошибся»: n — сколько серий с ошибкой, ok — последняя отметка (true — прочитал верно). */
+export type Hard = { text: string; n: number; ok: boolean };
+
+/** Тексты карточек шагов read урока: «шаг» → [текст карточки 0, 1, …] — по ним разбираются отметки серии { ok: [...] }.
+ *  Только шаги с кнопкой «✗ Ошибся» (звуки, слова, фразы): в диктанте, сборке слова, знакомстве и памятке её нет. */
+const MISS_MODES = ['letters', 'word', 'phrase'];
+export function readItemsOf(content: Obj): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const s of Array.isArray(content.steps) ? content.steps : []) {
+    if (!isObj(s) || s.answer_type !== 'read' || typeof s.id !== 'string' || !isObj(s.read) || !Array.isArray(s.read.items)) continue;
+    if (!MISS_MODES.includes(String(s.read.mode))) continue;
+    out.set(s.id, s.read.items.map((it) => (isObj(it) && typeof it.text === 'string' ? it.text.trim() : '')));
+  }
+  return out;
+}
+
+/**
+ * Курс чтения: «Трудное» в кабинете (разбор кабинета Эльвиры 12.12, п. 1). Каждая серия шага read пишет попытку
+ * { ok: [...] } — по карточке шага: false, если участник нажал «✗ Ошибся». Считаем по тексту карточки во всех шагах
+ * и уроках: n — серий с «Ошибся», ok — отметка последней серии. Строки — по времени, от старых к новым.
+ * Сначала больше ошибок, при равенстве — ещё не прочитанное верно, дальше по алфавиту.
+ */
+export function hardOf(rows: { lesson_id: string; step_id: string; ok: unknown }[], itemsOf: (lessonId: string, stepId: string) => string[] | undefined): Hard[] {
+  const by = new Map<string, Hard>();
+  for (const r of rows) {
+    const items = itemsOf(r.lesson_id, r.step_id);
+    if (!items || !Array.isArray(r.ok) || r.ok.length !== items.length) continue; // шаг сменился в новой версии урока
+    r.ok.forEach((v, j) => {
+      const text = items[j];
+      if (!text || typeof v !== 'boolean') return;
+      const h = by.get(text) ?? { text, n: 0, ok: true };
+      if (!v) h.n++;
+      h.ok = v;
+      by.set(text, h);
+    });
+  }
+  return [...by.values()].filter((h) => h.n > 0).sort((a, b) => b.n - a.n || Number(a.ok) - Number(b.ok) || a.text.localeCompare(b.text));
+}
 
 export async function getCuratorProgress(req: Request): Promise<Response> {
   const identity = requireIdentity(req);
@@ -113,6 +156,21 @@ export async function getCuratorProgress(req: Request): Promise<Response> {
     };
   };
 
+  // Курс чтения: отметки серий «Прочитал / Ошибся» участников группы → «Трудное» (hardOf). Тексты карточек — из той версии урока,
+  // по которой отвечали: у прежней версии шаги могли смениться
+  const marks = await sql<{ user_id: string; lesson_id: string; step_id: string; ok: unknown }[]>`
+    select a.user_id, a.lesson_id, a.step_id, a.answer -> 'ok' as ok
+      from attempts a
+      join group_members m on m.user_id = a.user_id and m.group_id = ${groupId} and m.role = 'student'
+     where jsonb_typeof(a.answer -> 'ok') = 'array'
+     order by a.created_at, a.id`;
+  const markLessons = [...new Set(marks.map((r) => r.lesson_id))].filter((id) => !visible || visible.has(id));
+  const itemsBy = new Map<string, Map<string, string[]>>();
+  if (markLessons.length) {
+    for (const l of await sql<{ id: string; content: Obj }[]>`select id, content from lessons where id = any(${markLessons}::uuid[])`) itemsBy.set(l.id, readItemsOf(l.content));
+  }
+  const hardOfUser = (userId: string) => hardOf(marks.filter((r) => r.user_id === userId), (lessonId, stepId) => itemsBy.get(lessonId)?.get(stepId));
+
   // E2a: материалы урока для кабинета (что загружено). Нет таблиц (018 не применена) — files_ready: false, загрузку прячем.
   let files: Awaited<ReturnType<typeof filesOf>> = [];
   let filesReady = true;
@@ -147,6 +205,7 @@ export async function getCuratorProgress(req: Request): Promise<Response> {
         hasParentalConsent: s.parental,
         today,
       }).canSaveProgress,
+      ...((h) => (h.length ? { hard: h } : {}))(hardOfUser(s.id)),
       lessons: Object.fromEntries(
         stats
           .filter((r) => r.user_id === s.id && (!visible || visible.has(r.lesson_id)))
