@@ -109,9 +109,9 @@ function client(solved: string[], extra: Any = {}): Any {
     },
     T, esc, root: { innerHTML: '', querySelector: () => null }, header: () => '', back: () => {}, window: { scrollTo: () => {} }, matchMedia: () => ({ matches: false }),
   };
-  const consts = ['TI', 'passed', 'starsHtml', 'lvSteps', 'stageOf', 'stOfLv', 'lvNoOf', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'lukPlus', 'curLv', 'partOf', 'isPartLv', 'confetti', 'prevSt', 'prevBtn'];
+  const consts = ['cubeCls', 'enMark', 'pr', 'brik', 'TI', 'passed', 'starsHtml', 'lvSteps', 'stageOf', 'stOfLv', 'lvNoOf', 'lvPassed', 'lvOf', 'lukHits', 'lvStars', 'lukPlus', 'curLv', 'partOf', 'isPartLv', 'confetti', 'prevSt', 'prevBtn'];
   vm.runInNewContext(`${consts.map(constSrc).join('\n')}
-    ${['starsFor', 'levels', 'stations', 'tSay', 'reactHtml', 'nextShot', 'lukShoot', 'showLuk', 'backBtn', 'withBack', 'fwdBtn', 'isSkip', 'lukSay', 'chr', 'tWho'].map(fnSrc).join('\n')}
+    ${['starsFor', 'levels', 'stations', 'tSay', 'reactHtml', 'nextShot', 'lukEcho', 'lukShoot', 'showLuk', 'backBtn', 'withBack', 'fwdBtn', 'isSkip', 'lukSay', 'chr', 'tWho'].map(fnSrc).join('\n')}
     this.render=()=>{showLuk();return root.innerHTML};`, ctx);
   return ctx;
 }
@@ -243,7 +243,7 @@ test('стрела (макет 06.12): от лука в центр кольца 
   assert.equal(shoot(true, true).anims.length, 1);
   // разметка: стрела после ответа сервера, у промаха тоже; попадание — стрела в кольце (и при пересмотре)
   assert.match(learn, /if\(res\.correct!==null\)S\.lukAnim=s\.id\}/);
-  assert.match(learn, /if\(shoot\)lukShoot\(\);\n {2}\}/);
+  assert.match(learn, /if\(shoot\)lukShoot\(shoot\);\n {2}\}/);
   assert.match(learn, /<span class="ring" aria-hidden="true">\$\{isHit\?'<i class="lv-stuck lv-arw"><\/i>':''\}<\/span>/);
   assert.match(learn, /\.lv-target\.fly \.lv-stuck:not\(\.in\)\{opacity:0\}\.lv-target\.fly \.t\{animation:lvlate \.5s step-end\}/);
   assert.doesNotMatch(learn, /prefers-reduced-motion/); // Светлана 08.12: анимация игры всегда, и при «Уменьшении движения»

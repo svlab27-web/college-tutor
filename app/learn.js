@@ -765,9 +765,11 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Промах: стрела проходит мимо кольца и тает за краем сцены, надпись «мимо», звук miss. Без движения по настройке системы — только звук
   // Светлана 08.12: анимация игры (стрела, промах, искры, конфетти, прыжки Тьютора) — всегда, и при «Уменьшении движения»
   // на телефоне: в Telegram на её iPhone тир стоял без стрелы и конфетти. Это ответ игры на действие человека, не украшение
-  function lukShoot(){const sc=root.querySelector('.lv-targets'),t=sc&&sc.querySelector('.lv-target.fly'),a=sc&&sc.querySelector('.lv-arrow'),b=sc&&sc.querySelector('.lv-archer');
+  // попадание в выстреле со звуком (Светлана 12.12): после удара ещё раз звучит верный ответ — звук мишени или слово из вопроса
+  function lukEcho(s,t){const v=s&&s.say&&((s.say.options||[])[+t.dataset.shot]||s.say.q);if(v)setTimeout(()=>{if(S.view==='luk')voice(v,v.text,undefined,'',v.lang)},550)}
+  function lukShoot(s){const sc=root.querySelector('.lv-targets'),t=sc&&sc.querySelector('.lv-target.fly'),a=sc&&sc.querySelector('.lv-arrow'),b=sc&&sc.querySelector('.lv-archer');
     if(!t)return;const miss=t.classList.contains('miss'),ring=t.querySelector('.ring'),st=ring&&ring.querySelector('.lv-stuck');
-    if(!a||!b||!ring||!a.animate){if(st)st.classList.add('in');SND(miss?'miss':'hit');return}
+    if(!a||!b||!ring||!a.animate){if(st)st.classList.add('in');SND(miss?'miss':'hit');if(!miss)lukEcho(s,t);return}
     const r=sc.getBoundingClientRect(),q=b.getBoundingClientRect(),g=ring.getBoundingClientRect(),x0=q.left-r.left+q.width*.82,y0=q.top-r.top+q.height*.42,
       x=g.left-r.left+g.width/2,y=g.top-r.top+g.height/2,gw=g.width,at=(px,py,an)=>`translate(${px}px,${py}px) rotate(${an}rad)`;
     if(!miss){const an=Math.atan2(y-y0,x-x0),L=59;
@@ -776,7 +778,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
         ring.classList.remove('lv-wob');void ring.offsetWidth;ring.classList.add('lv-wob');
         const fl=document.createElement('i');fl.className='lv-flash';ring.appendChild(fl);setTimeout(()=>fl.remove(),500);
         for(let k=0;k<10;k++){const sp=document.createElement('i');sp.className='lv-spark';sp.style.setProperty('--r',(k*36+8)+'deg');ring.appendChild(sp);setTimeout(()=>sp.remove(),700)}
-        SND('hit')};
+        SND('hit');lukEcho(s,t)};
       return}
     // промах (Светлана 07.12): стрела летит из лука мимо мишени (сбоку и выше кольца, как в закрытой версии) и улетает за край сцены,
     // медленно и ровно, не тая: человек видит весь полёт. Скорость постоянная; «мимо» и звук — когда стрела поравнялась с мишенью
@@ -792,7 +794,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     S.view='luk';
     const top=`<div class="lv-head"><button type="button" class="btn plain" data-act="map" style="padding-left:0">${T.mapBack}</button>${prevBtn()}<div class="eyebrow">${esc(L.skill)}</div><h1>${esc(L.title)}</h1></div>`;
     const lvNo=lvNoOf(ls,ls.indexOf(lv));
-    let body,shoot=false;
+    let body,shoot=null;
     if(S.lukSum){
       const hits=lukHits(lv),k3=lvStars(lv),li=ls.indexOf(lv),ss=stations(ls);
       // как в закрытой v2: Тьютор в прыжке, ✓ попадание с первого выстрела, 💡 с подсказкой; реплика о части видео (номер части из урока:
@@ -803,7 +805,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       const meter=`<div class="lv-meterh">${T.lukToMedal}</div><div class="lv-meter" role="progressbar" aria-label="${T.lukToMedal}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`;
       body=`<section class="card lv-luksum">${confetti()}${k3?`<span class="lv-plus" aria-hidden="true">+${k3} ⭐</span>`:''}<div class="step-header"><span>${lvNo}</span></div><img class="lv-endpose" src="${TI('jump')}" alt="" aria-hidden="true"><h2>${T.lukDone}</h2>${starsHtml(k3)}<div class="lv-streak" aria-hidden="true">${shots.map(x=>`<i>${starsFor(x)===3?'✓':'💡'}</i>`).join('')}</div><p>${T.lukSum(hits,n)}</p>${hits<n?`<p class="small">${T.lukRetry(n-hits)}</p>`:''}${say}${meter}<div class="actions" style="justify-content:center">${(()=>{const nx=ls[ls.indexOf(lv)+1];return isPartLv(nx)&&(lvPassed(nx)||ls.indexOf(nx)===curLv(ls))?`<button type="button" class="btn primary" data-act="lwatch">${T.vWatchOn}</button><button type="button" class="btn plain" data-act="lend" data-map="1">${T.toMap}</button>`:`<button type="button" class="btn primary" data-act="lend">${T.next}</button>`})()}</div></section>`;
     }else{
-      const res=S.result[s.id],hit=S.solved.has(s.id),done=passed(s),miss=S.miss[s.id]||new Set(),fly=S.lukAnim===s.id&&!!res,w=(S.reveal[s.id]||{}).why||s.why;shoot=fly;
+      const res=S.result[s.id],hit=S.solved.has(s.id),done=passed(s),miss=S.miss[s.id]||new Set(),fly=S.lukAnim===s.id&&!!res,w=(S.reveal[s.id]||{}).why||s.why;shoot=fly?s:null;
       const prev=S.lastAttempt&&S.lastAttempt[s.id];if(!done&&!res&&prev&&prev.correct===false&&!S.hints[s.id]&&(s.hints||[]).length)S.hints[s.id]=1; // промах был в прошлый раз — подсказка снова на экране
       const dots=`<div class="lv-dots" aria-hidden="true">${shots.map((x,j)=>`<span class="${passed(x)?(starsFor(x)===3?'hit':'half'):''}${j===k?' now':''}"></span>`).join('')}</div>`;
       const targets=`<div class="lv-targets${done?' done':''}">${(s.options||[]).map((o,j)=>{
@@ -818,13 +820,13 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       const pv=ls[ls.indexOf(lv)-1],rew=!done&&miss.size&&isPartLv(pv)?`<div class="actions"><button type="button" class="btn plain" data-act="lrew">${T.vRewatch}</button></div>`:'';
       const act=withBack(done?`<div class="actions"><button type="button" class="btn primary" data-act="lnext">${last?T.lukToSum:T.lukNext}</button></div>`:rew);
       const story=(S.idx===0&&L.story?`<section class="card" style="margin-bottom:14px"><div class="eyebrow">${T.story}</div><p class="lv-prompt" style="margin:8px 0 0">${esc(L.story)}</p></section>`:'')+(L.material?`<details class="small" style="margin:0 0 12px"><summary style="cursor:pointer">${T.theory}</summary><p class="lv-prompt" style="margin-top:8px">${esc(L.material)}</p></details>`:'');
-      body=`${story}<section class="card"><div class="step-header"><span>${lvNo} · ${T.lukShot(k+1,n)}</span></div>${dots}<h2>${esc(s.title)}</h2><p class="lv-prompt">${esc(s.prompt)}</p>${lukSay(s)}${aim}${targets}${hints}${fb}${act}</section>`;
+      body=`${story}<section class="card"><div class="step-header"><span>${lvNo} · ${T.lukShot(k+1,n)}</span></div>${dots}<h2>${esc(s.title)}</h2><p class="lv-prompt${brik()?' lv-luq':''}">${pr(s.prompt,s)}</p>${lukSay(s)}${aim}${targets}${hints}${fb}${act}</section>`;
       S.lukAnim=null;
     }
     root.innerHTML=header()+top+body;
     back(true);
     if(toTop)window.scrollTo(0,0);
-    if(shoot)lukShoot();
+    if(shoot)lukShoot(shoot);
   }
   // Следующий выстрел: первый непройденный после текущего, иначе любой непройденный; серия уже пройдена — просто по порядку
   function nextShot(lv){const rest=lv.idx.filter(i=>!passed(S.lesson.steps[i])),k=lv.idx.indexOf(S.idx);
@@ -986,7 +988,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function reactHtml(s,res,hintLines){
     if(res.correct===true){const ser=res.series||0,luk=s.game==='luk';
       const w=luk&&((S.reveal[s.id]||{}).why||s.why); // «Лук»: «В яблочко! +1 ⭐» только с первого выстрела (звезда засчитана) и «почему верно» из урока
-      return tSay(ser>=3&&ser%2===1?'jump':'happy',`<strong>${luk?(starsFor(s)===3?(lukPlus(s)?T.lukBull:T.lukBullMax):T.lukHitLate):res.first?T.rOk:T.rOkLate}</strong>${ser>=2?`<span class="lv-ser">${T.rSeries(ser)}</span>`:''}${w?`<p>${esc(w)}</p>`:''}`,ser>=3&&ser%2===1?'jump':'')}
+      return tSay(ser>=3&&ser%2===1?'jump':'happy',`<strong>${luk?(starsFor(s)===3?(lukPlus(s)?T.lukBull:T.lukBullMax):T.lukHitLate):res.first?T.rOk:T.rOkLate}</strong>${ser>=2?`<span class="lv-ser">${T.rSeries(ser)}</span>`:''}${w?`<p>${pr(w,s)}</p>`:''}`,ser>=3&&ser%2===1?'jump':'')}
     return tSay('hint',`<strong>${esc(res.feedback||(s.game==='luk'?T.lukMiss:T.rMiss))}</strong>${res.parts?` ${T.partsBad}`:''}${hintLines}`,'miss')}
   // Серия верных с первой попытки (в этом заходе в урок): не с первой — серия с нуля; промах — ещё и сразу первая подсказка
   // (не в самостоятельной). Просмотр видео — не ответ: ни серии, ни реакции.
@@ -997,9 +999,10 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // ── Курс чтения: шаг read — «Прочитайте вслух» / «Самодиктант». Серия карточек внутри шага со счётчиком
   // «2 из 6»; «Ошибся» — слово возвращается в конце серии; запись своего голоса для сравнения с образцом.
   // Звук — голос браузера (en-GB, медленно) как заглушка до записей диктора.
-  const R={first:'Сначала прочитайте сами, потом послушайте',of:(k,n,m)=>`${m==='letters'?'Звук':m==='phrase'?'Фраза':'Слово'} ${k} из ${n}`,retry:'Ещё раз: то, что не получилось',listen:'▶ Послушать',listenBrik:'▶ Послушать Брика',ok:'✓ Прочитал(а) верно',miss:'✗ Ошибся',show:'Показать ответ',
+  const R={first:b=>`Сначала прочитайте сами, потом нажмите «${b?R.listenBrik:R.listen}» и отметьте, верно ли прочитали.`,of:(k,n,m)=>`${m==='letters'?'Звук':m==='phrase'?'Фраза':'Слово'} ${k} из ${n}`,retry:'Ещё раз: то, что не получилось',listen:'▶ Послушать',listenBrik:'▶ Послушать Брика',ok:'✓ Прочитал(а) верно',miss:'✗ Ошибся',show:'Показать ответ',
     secret:'секретное слово: без перевода, читаем по звукам',again:m=>m==='letters'?'Повторите звук ещё раз вслух, медленно. Этот звук я верну в конце серии.':m==='phrase'?'Прочитайте фразу ещё раз вслух, медленно, слово за словом.':'Прочитайте ещё раз вслух, медленно, по звукам. Это слово я верну в конце серии.',
-    rec:'Записать себя',recAgain:'Ещё раз',recing:n=>`Говорите: ${n}`,mine:'▶ Послушать себя',cmp:'Сравните на слух: Брик и вы.',noMic:'Микрофон недоступен: проверьте разрешение.',noVoice:'Звук недоступен в этом браузере.',
+    rec:'Записать себя',recAgain:'Ещё раз',recing:n=>`Говорите: ${n}`,mine:'▶ Послушать себя',cmp:'Сравните на слух: Брик и вы.',noMic:'Микрофон недоступен: проверьте разрешение.',noMicDesk:'В Telegram на компьютере микрофон не работает. Откройте курс в Telegram на телефоне или в Telegram Web в браузере.',
+    tapSay:m=>`Нажмите на ${m==='letters'&&brik()?'кирпичик':m==='phrase'?'фразу':m==='letters'?'звук':'слово'}, чтобы послушать.`,redo:'↻ Пройти шаг ещё раз',noVoice:'Звук недоступен в этом браузере.',
     saving:'Сохраняю…',saveFail:'Не получилось сохранить: нет связи.',saveAgain:'Сохранить ещё раз',clean:'Молодец, без ошибок',missN:n=>`Ошибок в серии: ${n}. Трудные слова отмечены, нажмите на слово, чтобы послушать ещё раз.`,
     dictDone:'Сверьте записи в тетради. Ошибки здесь не считаются: это тренировка руки и уха.',
     total:(m,n)=>`За тренировки Drill: ${m} ${plural(m,['ошибка','ошибки','ошибок'])} на ${n} словах.`,
@@ -1018,6 +1021,10 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function kubMouth(seq,sel){setTimeout(()=>{const v=document.querySelector(sel||'.rd-kub:not(.mini)');if(!v)return;const m=v.querySelector('.rd-km'),air=v.querySelector('.rd-kair');
     seq.forEach((c,i)=>setTimeout(()=>{m.innerHTML=KM[kmOf(c)];air.style.opacity=c==='s'?1:0},i*450));setTimeout(()=>{m.innerHTML=KM.rest;air.style.opacity=0},seq.length*450+900)},30)}
   const cubeCls=c=>'aeiou'.includes(c)?'v':'c';
+  // курс с Бриком: английское в задании и пояснении выделяем шрифтом кирпичиков и синим (Светлана 12.12: «звук а нужно выделить»);
+  // то, что персонаж прочитал неверно (поле шага wrong), — красным, чтобы разница была видна сразу: верное синим, ошибка красным
+  const enMark=(t,bad)=>esc(t).replace(/(^|[^A-Za-z&#0-9])([A-Za-z]+)(?![A-Za-z])/g,(m,p,w)=>`${p}<span class="lv-en${(bad||[]).includes(w)?' bad':''}">${w}</span>`);
+  const pr=(t,s)=>brik()?enMark(t,s&&Array.isArray(s.wrong)?s.wrong:null):esc(t);
   const MIC='<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
   // Брик (кубик-проводник со ртом) — только в уроке с полем brik: true; знакомство с ним (mode meet) — всегда с ним
   const brik=()=>!!(S.lesson&&S.lesson.brik===true),kubw=sz=>brik()?`<div class="rd-kubw">${kubSvg(sz)}</div>`:'';
@@ -1066,7 +1073,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const play=`<button type="button" class="btn secondary" data-act="rbplay">${EAR.play}</button>`;
     const acts=done?play+`<button type="button" class="btn primary" data-act="rbnext">${T.next}</button>`
       :play+(x.w.length?`<button type="button" class="btn primary" data-act="rbcheck">${EAR.check}</button>`:'');
-    return (x.msg?tSay(x.msgPose||'listen',x.msg,x.msgPose==='hint'?'miss':''):tSay('listen',esc(s.prompt)))+cnt
+    return (x.msg?tSay(x.msgPose||'listen',x.msg,x.msgPose==='hint'?'miss':''):tSay('listen',pr(s.prompt)))+cnt
       +`${kubw(104)}<div class="rb-slot${done?' joined':''}">${slot}</div>`
       +(done?'':trayHtml(r.letters)
         +`<div class="actions"><button type="button" class="btn plain" data-act="rbclr">${RB.clr}</button>${x.tries>=2?`<button type="button" class="btn plain" data-act="rbshow">${EAR.show}</button>`:''}</div>`)
@@ -1086,7 +1093,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       :`<span class="rb-empty">${h<2||it.secret?rbIc(it):''}${hint(it.text)}</span>`).join('');
     const slot=x.w.length?x.w.map((c,i)=>`<button type="button" class="rd-cube ${cubeCls(c)}" data-act="rbdel" data-i="${i}">${esc(c)}</button>`).join(''):`<span class="rb-ph">${RB.ph}</span>`;
     const all=x.f.size===its.length;
-    return (x.msg?tSay(x.msgPose||'listen',x.msg,x.msgPose==='hint'?'miss':''):tSay('listen',esc(s.prompt)))
+    return (x.msg?tSay(x.msgPose||'listen',x.msg,x.msgPose==='hint'?'miss':''):tSay('listen',pr(s.prompt)))
       +`${kubw(104)}<div class="rb-slot${x.joined?' joined':''}">${slot}</div>`
       +trayHtml(r.letters)
       +`<div class="actions"><button type="button" class="btn secondary" data-act="rbclr">${RB.clr}</button><button type="button" class="btn primary" data-act="rbread">${RB.read}</button></div>`
@@ -1095,10 +1102,10 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Знакомство с Бриком (mode meet): Тьютор представляет, Брик произносит свой звук (say: 'a', решение Светланы 10.12: без английских фраз не из методики)
   // Памятка автора курса (mode memo): текст автора дословно, списки «Делать / Не делать», кнопка «Понятно» (пункт 6 разбора, 10.12)
   function memoHtml(s){const r=s.read,li=a=>(a||[]).map(t=>`<li>${esc(t)}</li>`).join('');
-    return tSay('listen',esc(s.prompt))+`<div class="rd-memo"><b>Делать</b><ul>${li(r.do)}</ul><b class="no">Не делать</b><ul class="no">${li(r.dont)}</ul></div>`
+    return tSay('listen',pr(s.prompt))+`<div class="rd-memo"><b>Делать</b><ul>${li(r.do)}</ul><b class="no">Не делать</b><ul class="no">${li(r.dont)}</ul></div>`
       +`<div class="actions"><button type="button" class="btn primary" data-act="rbdone">Понятно</button></div>`}
   function meetHtml(s){const it=s.read.items[0],x=rdOf(s);
-    return tSay('listen',esc(s.prompt))+`<div class="rd-kubw">${kubSvg(150)}</div><div class="rb-meet">${s.read.name?`<b>${esc(s.read.name)}</b>`:''}<p>${esc(it.text)}</p></div>`
+    return tSay('listen',pr(s.prompt))+`<div class="rd-kubw">${kubSvg(150)}</div><div class="rb-meet">${s.read.name?`<b>${esc(s.read.name)}</b>`:''}<p>${esc(it.text)}</p></div>`
       +`<div class="actions"><button type="button" class="btn secondary" data-act="rdplay">${s.read.hear?esc(s.read.hear):RB.hi}</button>${x.heard?`<button type="button" class="btn primary" data-act="rbdone">${T.next}</button>`:''}</div>`}
   // отметки серии «Прочитал / Ошибся»: только что пройденная серия, иначе последняя записанная на сервере (read_ok урока) — переживают перезагрузку
   function rdMarks(s){const x=RD[s.id];if(x&&x.p>=x.q.length)return x.ok;const o=S.rdOk&&S.rdOk[s.id];
@@ -1126,7 +1133,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Тренировки Drill (поле read.drill): под названием маленький Брик говорит «drill» по-английски, рядом перевод (Светлана 09.12)
   function readHtml(s){return (s.read.drill===true&&!S.solved.has(s.id)?`<div class="rd-drill">${brik()?kubSvg(40,'mini'):''}<button type="button" class="btn secondary" data-act="rddrill">▶ Drill</button><span>тренировка</span></div>`:'')+readHtml0(s)}
   function readHtml0(s){const r=s.read,its=r.items;
-    if(S.solved.has(s.id))return `<p class="lv-prompt">${esc(s.prompt)}</p>`+readSum(s);
+    if(S.solved.has(s.id)&&!(RD[s.id]&&RD[s.id].redo))return `<p class="lv-prompt">${pr(s.prompt,s)}</p>`+readSum(s);
     const x=rdOf(s);if(x.p>=x.q.length)return S.busy?`<p class="lv-prompt">${R.saving}</p>`:`<p class="lv-prompt">${R.saveFail}</p><div class="actions"><button type="button" class="btn primary" data-act="rdsave">${R.saveAgain}</button></div>`;
     if(r.mode==='build')return r.ear?earHtml(s):buildHtml(s);if(r.mode==='meet')return meetHtml(s);if(r.mode==='memo')return memoHtml(s);
     const i=x.q[x.p],it=its[i],retry=x.p>=its.length,dict=r.mode==='dict';
@@ -1143,44 +1150,54 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     else acts=listen+recb+(x.heard?`<button type="button" class="btn primary" data-act="rdok">${R.ok}</button><button type="button" class="btn secondary rd-missb" data-act="rdmiss">${R.miss}</button>`:'');
     const rec=!dict&&x.rec?`<div class="rd-rec"><button type="button" class="btn rd-mineb" data-act="rdmine">${R.mine}</button></div>`:'';
     // подсказка над кнопками: до записи — «сначала сами», после записи в уроке с Бриком — сравнить на слух
-    const hint=dict||x.miss||x.tr?'':x.rec&&brik()?R.cmp:!x.heard?R.first:'';
-    return (x.p===0&&!x.heard?tSay('listen',esc(s.prompt)):`<p class="lv-prompt">${esc(s.prompt)}</p>`)+cnt
+    const hint=x.noMic||(dict||x.miss||x.tr?'':x.rec&&brik()?R.cmp:!x.heard?R.first(brik()):'');
+    return (x.p===0&&!x.heard?tSay('listen',pr(s.prompt)):`<p class="lv-prompt">${pr(s.prompt)}</p>`)+cnt
       +`<div class="rd-card">${it.secret?`<div class="rd-secret">★ ${R.secret}</div>`:''}${rdBig(r,it,x)}${it.cue?`<div class="rd-cue">${esc(it.cue)}</div>`:''}${tr}</div>`
       +(x.miss?tSay('hint',R.again(r.mode),'miss'):'')+(hint?`<p class="rd-first">${hint}</p>`:'')+`<div class="actions rd-acts">${acts}</div>`+rec}
   // итог серии: трудные слова (нажать — послушать), у счётных шагов — сумма ошибок дриллов урока и совет повторить завтра (много ошибок — темп слишком быстрый)
   function readSum(s){const r=s.read,its=r.items,x=RD[s.id]||{},ok=rdMarks(s); // отметок нет (старый ответ без них) — только слова
-    const chips=`<div class="rd-chips">${its.map((it,j)=>`<button type="button" class="rd-chip${ok&&ok[j]===false?' bad':''}" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text.replace(/ /g,''))}">${esc(it.blend?it.text.replace(/ /g,''):it.text)}${it.tr?` <small>${esc(it.tr)}</small>`:''}</button>`).join('')}</div>`;
+    // звуки в курсе с Бриком — кирпичиками своего цвета (Светлана 12.12: «где здесь прослушать?»), трудный — с красной рамкой
+    const cubes=brik()&&r.mode==='letters'&&its.every(it=>/^[a-z]$/.test(it.text));
+    const chips=`<div class="rd-chips${cubes?' rd-sumc':''}">${its.map((it,j)=>cubes?`<button type="button" class="rd-cube ${cubeCls(it.text)}${ok&&ok[j]===false?' bad':''}" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text)}">${esc(it.text)}</button>`:`<button type="button" class="rd-chip${ok&&ok[j]===false?' bad':''}" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text.replace(/ /g,''))}">${esc(it.blend?it.text.replace(/ /g,''):it.text)}${it.tr?` <small>${esc(it.tr)}</small>`:''}</button>`).join('')}</div>`;
+    // под итогом: как послушать (если ошибок нет: при ошибках это уже сказано в реплике) и повтор шага целиком
+    const tap=`<p class="rd-first">${R.tapSay(r.mode)}</p>`,redo=`<div class="actions"><button type="button" class="btn secondary rd-redo" data-act="rdredo">${R.redo}</button></div>`;
     if(r.mode==='memo')return tSay('happy',esc(r.done||''));
     if(r.mode==='meet')return r.done?tSay('happy',esc(r.done)):'';
     if(r.mode==='build'){const k=ok?ok.filter(v=>v===true).length:0;return (ok?tSay('happy',r.ear?RB.esum(k,its.length):RB.sum(k,its.length)):'')+`<div class="rd-chips">${its.map((it,j)=>r.ear||!ok||ok[j]?`<button type="button" class="rd-chip" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text)}">${rbIc(it)}${esc(it.text)}${it.tr?` <small>${esc(it.tr)}</small>`:''}${r.ear&&ok&&ok[j]===false?' <small class="rd-ag">↻ ещё раз</small>':''}</button>`:'').join('')}</div>`}
-    if(!ok)return chips;
+    if(!ok)return chips+tap+redo;
     const bad=ok.filter(v=>v===false).length;let msg=r.mode==='dict'?R.dictDone:bad?R.missN(bad):r.done?esc(r.done):R.clean;
     const cs=S.lesson.steps.filter(z=>z.answer_type==='read'&&z.read.count),lastC=cs[cs.length-1];
     if(r.count&&lastC===s&&cs.every(rdMarks)){const n=cs.reduce((a,z)=>a+z.read.items.length,0),m=cs.reduce((a,z)=>a+rdMarks(z).filter(v=>v===false).length,0);
       msg+=`<p><strong>${R.total(m,n)}</strong></p>`}
     const pz=typeof r.pause==='string'&&r.pause.trim()?`<div class="rd-pause"><p>${esc(r.pause)}</p><button type="button" class="btn secondary" data-act="rdpause">${x.pz?R.pauseLeft(x.pz):x.pzDone?R.pauseDone:R.pauseGo}</button></div>`:'';
-    return tSay(bad>=3?'encourage':'happy',msg)+chips+pz}
-  function rdFinish(s){const x=rdOf(s);x.heard=x.shown=x.miss=x.tr=false;if(x.rec){URL.revokeObjectURL(x.rec);x.rec=null}
-    if(x.p<x.q.length){lesson();return}S.busy=true;lesson();S.busy=false;check(s,{disabled:false}).finally(()=>{if(rdHere(s)&&!S.solved.has(s.id))lesson()})}
+    return tSay(bad>=3?'encourage':'happy',msg)+chips+(bad?'':tap)+pz+redo}
+  function rdFinish(s){const x=rdOf(s);x.heard=x.shown=x.miss=x.tr=false;x.noMic=null;if(x.rec){URL.revokeObjectURL(x.rec);x.rec=null}
+    if(x.p<x.q.length){lesson();return}
+    if(x.redo){x.redo=false;SND('step');lesson();return} // повтор пройденного шага: на сервер не отправляем, итог — по новым отметкам
+    S.busy=true;lesson();S.busy=false;check(s,{disabled:false}).finally(()=>{if(rdHere(s)&&!S.solved.has(s.id))lesson()})}
+  // Telegram на компьютере не даёт микрофон приложению (проверено на прогоне 12.12: Telegram Desktop на Mac); в Telegram Web в браузере даёт
+  const tgDesk=()=>{const p=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.platform;return p==='tdesktop'||p==='macos'};
   // шаг s ещё на экране: таймеры записи и паузы не перерисовывают другой шаг, урок или карту
   const rdHere=s=>S.view==='step'&&!!S.lesson&&S.lesson.steps[S.idx]===s;
   // одна запись за раз (recing ставим до запроса микрофона: двойное нажатие не запускает второй рекордер);
   // запись относится к своей карточке: ушли дальше за 3 с — запись не привязываем и не проигрываем
   async function rdRec(s){const x=rdOf(s);if(x.recing)return;
-    if(!navigator.mediaDevices||!window.MediaRecorder){say(R.noMic);return}
+    const noMic=()=>{if(tgDesk()){x.noMic=R.noMicDesk;if(rdHere(s))lesson()}else say(R.noMic)};
+    if(!navigator.mediaDevices||!window.MediaRecorder){noMic();return}
     const p=x.p,j=x.q[x.p];x.recing=true;x.recLeft=3;lesson();
-    let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){x.recing=false;if(rdHere(s))lesson();say(R.noMic);return}
+    let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){x.recing=false;if(rdHere(s))lesson();noMic();return}
     // запуск записи в try: в старых WebView на Android MediaRecorder или start() бросают ошибку — освобождаем микрофон и кнопку (Эльвира 12.12)
     let mr,tk;const ch=[];
     try{mr=new MediaRecorder(st);mr.ondataavailable=e=>ch.push(e.data);
       mr.onstop=()=>{clearInterval(tk);st.getTracks().forEach(t=>t.stop());x.recing=false;const same=x.p===p&&x.q[x.p]===j;
         if(same){if(x.rec)URL.revokeObjectURL(x.rec);x.rec=URL.createObjectURL(new Blob(ch,{type:mr.mimeType}))}
         if(rdHere(s))lesson();if(same)new Audio(x.rec).play().catch(()=>{})};
-      mr.start();tk=setInterval(()=>{if(x.recLeft>1){x.recLeft--;if(rdHere(s))lesson()}},1000)}catch(e){clearInterval(tk);st.getTracks().forEach(t=>t.stop());x.recing=false;if(rdHere(s))lesson();say(R.noMic);return}
+      mr.start();tk=setInterval(()=>{if(x.recLeft>1){x.recLeft--;if(rdHere(s))lesson()}},1000)}catch(e){clearInterval(tk);st.getTracks().forEach(t=>t.stop());x.recing=false;if(rdHere(s))lesson();noMic();return}
     setTimeout(()=>mr.state!=='inactive'&&mr.stop(),3000)}
   function readClick(a,s,b){const x=rdOf(s),it=s.read.items[x.q[x.p]];
     if(a==='rdsave'){if(x.p>=x.q.length&&!S.busy)check(s,{disabled:false});return}
     if(a==='rdsay'){voice(s.read.items[+b.dataset.j],b.dataset.t);return}
+    if(a==='rdredo'){const o=RD[s.id];if(o&&o.rec)URL.revokeObjectURL(o.rec);delete RD[s.id];rdOf(s).redo=true;lesson();return}
     if(a==='rddrill'){speak('drill');kubMouth([...'dril'],'.rd-kub.mini');return}
     if(a==='rdpause'){if(x.pz)return;x.pz=20;lesson();const t=setInterval(()=>{x.pz--;if(x.pz<=0){clearInterval(t);x.pz=0;x.pzDone=true;SND('step')}if(rdHere(s))lesson()},1000);return}
     if(a==='rbadd'){if(x.w.length>=6)return;const c=b.dataset.c;x.w.push(c);x.joined=false;x.msg=null;lesson();kubMouth([c]);const v=sndOf(s.read.sounds,c);voice(v,v.say||c);return}
@@ -1208,7 +1225,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(a==='rdmiss'){const j=x.q[x.p];if(x.ok[j]===null){x.ok[j]=false;x.q.push(j)}x.miss=true;lesson();return}
     if(a==='rdnext'){if(s.read.mode==='dict'){const j=x.q[x.p];if(x.ok[j]===null)x.ok[j]=true}x.p++;rdFinish(s);return}}
   // «Лук» со звуком: кнопка «Послушать» у вопроса и «▶ Звук N» у вариантов (say.q, say.options)
-  function lukSay(s){const v=s.say;if(!v)return '';const b=(i,l)=>`<button type="button" class="btn secondary lv-small" data-act="lsay" data-i="${i}">${l}</button>`;
+  function lukSay(s){const v=s.say;if(!v)return '';const b=(i,l)=>`<button type="button" class="btn ${brik()?'rd-lsayb':'secondary lv-small'}" data-act="lsay" data-i="${i}">${l}</button>`;
     return `<div class="rd-lsay">${v.q?b('q',R.listen):''}${Array.isArray(v.options)?v.options.map((_,j)=>b(j,R.snd(j+1))).join(''):''}</div>`}
   {const st=document.createElement('style');st.textContent=`
 .rd-cnt{display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px;font-weight:700;font-size:14px;color:#14213D}
@@ -1221,9 +1238,10 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 .rd-tr{margin-top:12px;font-size:18px;animation:lvbounce .6s ease-out}.rd-pic{font-size:36px;display:block}
 .rd-rec{display:flex;gap:8px;justify-content:center;margin-top:10px}.rd-mineb{flex:1;background:#fff3e8;color:#a34700;border:2px solid #ff7a1a;font-weight:700}.rd-acts{align-items:stretch}.rd-acts .btn{flex:1 1 40%;padding-left:8px;padding-right:8px;white-space:nowrap}.rd-recb{background:#ff7a1a;color:#fff;white-space:nowrap;gap:6px;box-shadow:0 3px 0 #c95a06}.rd-recb:active{transform:translateY(2px);box-shadow:0 1px 0 #c95a06}.rd-recb:disabled{opacity:1}.rd-recb.on{animation:rdrecp 1s ease-in-out infinite}@keyframes rdrecp{50%{background:#ff9a4d}}.rd-missb,html.ed-expert .rd-missb{color:#8a1c1c}
 .rd-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.rd-chip{font:600 20px Andika,"Golos",sans-serif;border:1.5px solid #C9A24A;background:#fff;border-radius:14px;padding:8px 14px;color:#14213D}
-.rd-chip small{font:400 13px "Golos",sans-serif;color:#666}.rd-chip.bad{border-color:#c0392b;background:#fdf0ee}
+.rd-chip small{font:400 13px "Golos",sans-serif;color:#666}.rd-chip.bad{border-color:#c0392b;background:#fdf0ee}.rd-sumc{gap:0;margin:8px 0 4px}.rd-sumc .rd-cube{cursor:pointer;width:34px;height:34px;font-size:22px;margin:14px 12px 0 0}.rd-cube.bad{outline:3px solid #c0392b;outline-offset:4px}.rd-redo{width:100%}
 .rd-pause{border:1px dashed #C9A24A;border-radius:14px;padding:10px 12px;margin-top:10px}.rd-pause p{margin:0 0 8px}
-.rd-lsay{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+.rd-lsay{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.rd-lsayb{flex:1 1 40%;background:#fff3e8;color:#a34700;border:2px solid #ff7a1a;font-weight:700;font-size:16px}
+.lv-luq{font-size:19px;line-height:1.45;font-weight:600;color:#0f1b33}.lv-en{font-family:Andika,"Golos",sans-serif;font-weight:700;font-size:1.12em;letter-spacing:.02em;color:#012169}.lv-en.bad{color:#C8102E}
 .rd-kubw{display:flex;justify-content:center;margin:4px 0 6px}
 .rd-cubes{display:flex;justify-content:center;flex-wrap:wrap}
 .rd-cube{position:relative;display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;margin:10px 10px 0 0;padding:0;border:0;border-radius:3px;background:var(--f);color:#fff;font:700 32px Andika,"Golos",sans-serif;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18);cursor:default;transition:margin .9s cubic-bezier(.4,1.4,.5,1)}
