@@ -17,5 +17,5 @@ test('на экранах курса чтения «кирпичики»: сло
 
 test('запись: ошибка запуска MediaRecorder освобождает микрофон и кнопку', () => {
   assert.match(learn, /try\{mr=new MediaRecorder\(st\);/);
-  assert.match(learn, /mr\.start\(\)\}catch\(e\)\{st\.getTracks\(\)\.forEach\(t=>t\.stop\(\)\);x\.recing=false;if\(rdHere\(s\)\)lesson\(\);say\(R\.noMic\);return\}/);
+  assert.match(learn, /mr\.start\(\);tk=setInterval\([^\n]*?\}catch\(e\)\{clearInterval\(tk\);st\.getTracks\(\)\.forEach\(t=>t\.stop\(\)\);x\.recing=false;if\(rdHere\(s\)\)lesson\(\);say\(R\.noMic\);return\}/);
 });

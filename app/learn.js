@@ -633,7 +633,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const L=S.lesson,steps=L.steps,s=steps[S.idx],n=steps.length;
     const track=`<div class="track" aria-hidden="true">${steps.map((x,i)=>`<span class="${S.solved.has(x.id)?'done':i===S.idx?'current':''}"></span>`).join('')}</div>`;
     S.view='step';
-    const top=`<div class="lv-head">${S.game?`<button type="button" class="btn plain" data-act="map" style="padding-left:0">${T.mapBack}</button>${prevBtn()}`:`<button type="button" class="btn plain" data-act="list" style="padding-left:0">${T.all}</button>`}<div class="eyebrow">${esc(L.skill)}</div><h1>${esc(L.title)}</h1></div>`;
+    const top=`<div class="lv-head">${S.game?`<button type="button" class="btn plain" data-act="map" style="padding-left:0">${T.mapBack}</button>${prevBtn()}`:`<button type="button" class="btn plain" data-act="list" style="padding-left:0">${T.all}</button>`}${headOnce(L)?'':`<div class="eyebrow">${esc(L.skill)}</div><h1>${esc(L.title)}</h1>`}</div>`;
     const story=S.idx===0?`<section class="card" style="margin-bottom:14px"><div class="eyebrow">${T.story}</div><p class="lv-prompt" style="margin:8px 0 0">${esc(L.story)}</p>${L.material?`<details style="margin-top:10px"><summary class="small" style="cursor:pointer">${T.theory}</summary><p class="small lv-prompt" style="margin-top:8px">${esc(L.material)}</p></details>`:''}</section>`:(L.material?`<details class="small" style="margin:0 0 12px"><summary style="cursor:pointer">${T.theory}</summary><p class="lv-prompt" style="margin-top:8px">${esc(L.material)}</p></details>`:'');
     const html=header()+top+story+`<section class="card">${track}${stepHtml(s,S.idx,n)}</section>`;
     if(!keepPlayer(html))root.innerHTML=html;
@@ -997,9 +997,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // ── Курс чтения: шаг read — «Прочитайте вслух» / «Самодиктант». Серия карточек внутри шага со счётчиком
   // «2 из 6»; «Ошибся» — слово возвращается в конце серии; запись своего голоса для сравнения с образцом.
   // Звук — голос браузера (en-GB, медленно) как заглушка до записей диктора.
-  const R={first:'Сначала прочитайте сами, потом послушайте',of:(k,n,m)=>`${m==='letters'?'Звук':m==='phrase'?'Фраза':'Слово'} ${k} из ${n}`,retry:'Ещё раз: то, что не получилось',listen:'▶ Послушать',ok:'✓ Прочитал(а) верно',miss:'✗ Ошибся',show:'Показать ответ',
+  const R={first:'Сначала прочитайте сами, потом послушайте',of:(k,n,m)=>`${m==='letters'?'Звук':m==='phrase'?'Фраза':'Слово'} ${k} из ${n}`,retry:'Ещё раз: то, что не получилось',listen:'▶ Послушать',listenBrik:'▶ Послушать Брика',ok:'✓ Прочитал(а) верно',miss:'✗ Ошибся',show:'Показать ответ',
     secret:'секретное слово: без перевода, читаем по звукам',again:m=>m==='letters'?'Повторите звук ещё раз вслух, медленно. Этот звук я верну в конце серии.':m==='phrase'?'Прочитайте фразу ещё раз вслух, медленно, слово за словом.':'Прочитайте ещё раз вслух, медленно, по звукам. Это слово я верну в конце серии.',
-    rec:'Записать себя',recing:'Говорите… 3 с',mine:'▶ Мой голос',noMic:'Микрофон недоступен: проверьте разрешение.',noVoice:'Звук недоступен в этом браузере.',
+    rec:'Записать себя',recAgain:'Ещё раз',recing:n=>`Говорите: ${n}`,mine:'▶ Послушать себя',cmp:'Сравните на слух: Брик и вы.',noMic:'Микрофон недоступен: проверьте разрешение.',noVoice:'Звук недоступен в этом браузере.',
     saving:'Сохраняю…',saveFail:'Не получилось сохранить: нет связи.',saveAgain:'Сохранить ещё раз',clean:'Молодец, без ошибок',missN:n=>`Ошибок в серии: ${n}. Трудные слова отмечены, нажмите на слово, чтобы послушать ещё раз.`,
     dictDone:'Сверьте записи в тетради. Ошибки здесь не считаются: это тренировка руки и уха.',
     total:(m,n)=>`За тренировки Drill: ${m} ${plural(m,['ошибка','ошибки','ошибок'])} на ${n} словах.`,
@@ -1130,20 +1130,23 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const x=rdOf(s);if(x.p>=x.q.length)return S.busy?`<p class="lv-prompt">${R.saving}</p>`:`<p class="lv-prompt">${R.saveFail}</p><div class="actions"><button type="button" class="btn primary" data-act="rdsave">${R.saveAgain}</button></div>`;
     if(r.mode==='build')return r.ear?earHtml(s):buildHtml(s);if(r.mode==='meet')return meetHtml(s);if(r.mode==='memo')return memoHtml(s);
     const i=x.q[x.p],it=its[i],retry=x.p>=its.length,dict=r.mode==='dict';
-    const cnt=`<div class="rd-cnt"><span>${retry?R.retry:R.of(x.p+1,its.length,r.mode)}</span><span class="rd-dots" aria-hidden="true">${its.map((_,j)=>`<span class="${x.ok[j]===true?'hit':x.ok[j]===false?'half':''}${j===i?' now':''}"></span>`).join('')}</span></div>`;
+    // один пункт в шаге — счётчика «1 из 1» нет (Светлана 12.12: тавтология); строка повтора «Ещё раз…» остаётся
+    const cnt=its.length<2&&!retry?'':`<div class="rd-cnt"><span>${retry?R.retry:R.of(x.p+1,its.length,r.mode)}</span><span class="rd-dots" aria-hidden="true">${its.map((_,j)=>`<span class="${x.ok[j]===true?'hit':x.ok[j]===false?'half':''}${j===i?' now':''}"></span>`).join('')}</span></div>`;
     const tr=x.tr&&it.tr?`<div class="rd-tr">${it.pic?`<span class="rd-pic" aria-hidden="true">${esc(it.pic)}</span>`:''}${r.mode==='phrase'?esc(it.tr):`<b>${esc(it.text)}</b> — ${esc(it.tr)}`}</div>`:'';
-    const listen=`<button type="button" class="btn secondary" data-act="rdplay">${R.listen}</button>`,next=`<button type="button" class="btn primary" data-act="rdnext">${T.next}</button>`;
+    const listen=`<button type="button" class="btn secondary" data-act="rdplay">${brik()?R.listenBrik:R.listen}</button>`,next=`<button type="button" class="btn primary" data-act="rdnext">${T.next}</button>`;
     // «Записать себя» (Светлана 12.12): большая оранжевая кнопка цвета кубика Брика с микрофоном, в одном ряду с «Послушать» и того же размера
-    const recb=dict?'':`<button type="button" class="btn rd-recb${x.recing?' on':''}" data-act="rdrec" ${x.recing?'disabled':''}>${MIC}<span>${x.recing?R.recing:R.rec}</span></button>`;
+    const recb=dict?'':`<button type="button" class="btn rd-recb${x.recing?' on':''}" data-act="rdrec" ${x.recing?'disabled':''}>${MIC}<span>${x.recing?R.recing(x.recLeft||3):x.rec?R.recAgain:R.rec}</span></button>`;
     let acts;
     if(x.tr)acts=recb+next;
     else if(x.miss)acts=listen+recb+next;
     else if(dict)acts=!x.heard?listen:!x.shown?listen+`<button type="button" class="btn primary" data-act="rdshow">${R.show}</button>`:next;
     else acts=listen+recb+(x.heard?`<button type="button" class="btn primary" data-act="rdok">${R.ok}</button><button type="button" class="btn secondary rd-missb" data-act="rdmiss">${R.miss}</button>`:'');
-    const rec=!dict&&x.rec?`<div class="rd-rec"><button type="button" class="btn plain lv-small" data-act="rdmine">${R.mine}</button></div>`:'';
+    const rec=!dict&&x.rec?`<div class="rd-rec"><button type="button" class="btn rd-mineb" data-act="rdmine">${R.mine}</button></div>`:'';
+    // подсказка над кнопками: до записи — «сначала сами», после записи в уроке с Бриком — сравнить на слух
+    const hint=dict||x.miss||x.tr?'':x.rec&&brik()?R.cmp:!x.heard?R.first:'';
     return (x.p===0&&!x.heard?tSay('listen',esc(s.prompt)):`<p class="lv-prompt">${esc(s.prompt)}</p>`)+cnt
       +`<div class="rd-card">${it.secret?`<div class="rd-secret">★ ${R.secret}</div>`:''}${rdBig(r,it,x)}${it.cue?`<div class="rd-cue">${esc(it.cue)}</div>`:''}${tr}</div>`
-      +(x.miss?tSay('hint',R.again(r.mode),'miss'):'')+(!dict&&!x.heard&&!x.miss&&!x.tr?`<p class="rd-first">${R.first}</p>`:'')+`<div class="actions rd-acts">${acts}</div>`+rec}
+      +(x.miss?tSay('hint',R.again(r.mode),'miss'):'')+(hint?`<p class="rd-first">${hint}</p>`:'')+`<div class="actions rd-acts">${acts}</div>`+rec}
   // итог серии: трудные слова (нажать — послушать), у счётных шагов — сумма ошибок дриллов урока и совет повторить завтра (много ошибок — темп слишком быстрый)
   function readSum(s){const r=s.read,its=r.items,x=RD[s.id]||{},ok=rdMarks(s); // отметок нет (старый ответ без них) — только слова
     const chips=`<div class="rd-chips">${its.map((it,j)=>`<button type="button" class="rd-chip${ok&&ok[j]===false?' bad':''}" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text.replace(/ /g,''))}">${esc(it.blend?it.text.replace(/ /g,''):it.text)}${it.tr?` <small>${esc(it.tr)}</small>`:''}</button>`).join('')}</div>`;
@@ -1165,15 +1168,15 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // запись относится к своей карточке: ушли дальше за 3 с — запись не привязываем и не проигрываем
   async function rdRec(s){const x=rdOf(s);if(x.recing)return;
     if(!navigator.mediaDevices||!window.MediaRecorder){say(R.noMic);return}
-    const p=x.p,j=x.q[x.p];x.recing=true;lesson();
+    const p=x.p,j=x.q[x.p];x.recing=true;x.recLeft=3;lesson();
     let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){x.recing=false;if(rdHere(s))lesson();say(R.noMic);return}
     // запуск записи в try: в старых WebView на Android MediaRecorder или start() бросают ошибку — освобождаем микрофон и кнопку (Эльвира 12.12)
-    let mr;const ch=[];
+    let mr,tk;const ch=[];
     try{mr=new MediaRecorder(st);mr.ondataavailable=e=>ch.push(e.data);
-      mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());x.recing=false;const same=x.p===p&&x.q[x.p]===j;
+      mr.onstop=()=>{clearInterval(tk);st.getTracks().forEach(t=>t.stop());x.recing=false;const same=x.p===p&&x.q[x.p]===j;
         if(same){if(x.rec)URL.revokeObjectURL(x.rec);x.rec=URL.createObjectURL(new Blob(ch,{type:mr.mimeType}))}
         if(rdHere(s))lesson();if(same)new Audio(x.rec).play().catch(()=>{})};
-      mr.start()}catch(e){st.getTracks().forEach(t=>t.stop());x.recing=false;if(rdHere(s))lesson();say(R.noMic);return}
+      mr.start();tk=setInterval(()=>{if(x.recLeft>1){x.recLeft--;if(rdHere(s))lesson()}},1000)}catch(e){clearInterval(tk);st.getTracks().forEach(t=>t.stop());x.recing=false;if(rdHere(s))lesson();say(R.noMic);return}
     setTimeout(()=>mr.state!=='inactive'&&mr.stop(),3000)}
   function readClick(a,s,b){const x=rdOf(s),it=s.read.items[x.q[x.p]];
     if(a==='rdsave'){if(x.p>=x.q.length&&!S.busy)check(s,{disabled:false});return}
@@ -1216,7 +1219,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 .rd-dots span{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e6dcc3;margin-left:5px}.rd-dots .hit{background:#14213D}.rd-dots .half{background:#c0392b}.rd-dots .now{box-shadow:0 0 0 2px #C9A24A}
 .rd-cue{margin-top:10px;font-size:15px;color:#555}.rd-secret{display:inline-block;font-size:12px;background:#fbf3e2;color:#7a5a1a;border-radius:10px;padding:3px 9px;margin-bottom:8px}
 .rd-tr{margin-top:12px;font-size:18px;animation:lvbounce .6s ease-out}.rd-pic{font-size:36px;display:block}
-.rd-rec{display:flex;gap:8px;justify-content:center;margin-top:4px}.rd-acts{align-items:stretch}.rd-acts .btn{flex:1 1 40%;padding-left:8px;padding-right:8px;white-space:nowrap}.rd-recb{background:#ff7a1a;color:#fff;white-space:nowrap;gap:6px;box-shadow:0 3px 0 #c95a06}.rd-recb:active{transform:translateY(2px);box-shadow:0 1px 0 #c95a06}.rd-recb:disabled{opacity:1}.rd-recb.on{animation:rdrecp 1s ease-in-out infinite}@keyframes rdrecp{50%{background:#ff9a4d}}.rd-missb,html.ed-expert .rd-missb{color:#8a1c1c}
+.rd-rec{display:flex;gap:8px;justify-content:center;margin-top:10px}.rd-mineb{flex:1;background:#fff3e8;color:#a34700;border:2px solid #ff7a1a;font-weight:700}.rd-acts{align-items:stretch}.rd-acts .btn{flex:1 1 40%;padding-left:8px;padding-right:8px;white-space:nowrap}.rd-recb{background:#ff7a1a;color:#fff;white-space:nowrap;gap:6px;box-shadow:0 3px 0 #c95a06}.rd-recb:active{transform:translateY(2px);box-shadow:0 1px 0 #c95a06}.rd-recb:disabled{opacity:1}.rd-recb.on{animation:rdrecp 1s ease-in-out infinite}@keyframes rdrecp{50%{background:#ff9a4d}}.rd-missb,html.ed-expert .rd-missb{color:#8a1c1c}
 .rd-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.rd-chip{font:600 20px Andika,"Golos",sans-serif;border:1.5px solid #C9A24A;background:#fff;border-radius:14px;padding:8px 14px;color:#14213D}
 .rd-chip small{font:400 13px "Golos",sans-serif;color:#666}.rd-chip.bad{border-color:#c0392b;background:#fdf0ee}
 .rd-pause{border:1px dashed #C9A24A;border-radius:14px;padding:10px 12px;margin-top:10px}.rd-pause p{margin:0 0 8px}
@@ -1882,6 +1885,9 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
   function withBack(a){const row='<div class="actions">';return a.startsWith(row)?row+backBtn()+fwdBtn()+a.slice(row.length):`${row}${backBtn()}${fwdBtn()}</div>${a}`}
   function isSkip(){return !!(window.Ed&&window.Ed.skip)}
   function isIntro(l){return !!(l&&l.intro===true)}
+  // Урок-знакомство в курсе с персонажем: название урока (в нём имя персонажа) только на обложке, на шагах его нет,
+  // чтобы на шагах с Бриком не путать персонажа и Брика (Светлана 12.12). «▶ Теория» над шагом остаётся.
+  function headOnce(L){return isIntro(L)&&!!chr()}
   function stepFwd(){const ls=levels(),li=lvOf(ls,S.idx);S.helpOpen=null;if(li<ls.length-1)enterLvl(li+1);else showMap(true)}
   function stepBack(){
     const ls=levels(),li=lvOf(ls,S.idx),lv=ls[li];S.helpOpen=null;
