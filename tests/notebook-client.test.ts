@@ -55,7 +55,7 @@ test('личные данные: ответ убираем из переписк
 });
 
 test('на шаге open нет «Объясни мой ответ», «Спросить тьютора» и кнопки «Проверить»', () => {
-  assert.match(js, /s\.answer_type!=='video'&&s\.answer_type!=='open'&&!isPers\(s\)\)btns\.push/);
+  assert.match(js, /s\.answer_type!=='video'&&s\.answer_type!=='open'&&!isPers\(s\)&&!\(s\.answer_type==='read'&&s\.read&&\(s\.read\.mode==='meet'\|\|s\.read\.mode==='memo'\)\)\)btns\.push/); // и не на знакомстве с Бриком и памятке (Эльвира 11.12, п. 11)
   assert.match(js, /!t\.open&&s\.answer_type!=='open'&&!isPers\(s\)\)btns\.push/);
   assert.match(js, /\$\{s\.answer_type==='open'\|\|s\.answer_type==='read'\|\|isPers\(s\)\?'':`<button type="button" class="btn primary" data-act="check"/); // и у личных заданий A15б
 });

@@ -44,7 +44,7 @@
     streak:n=>`🔥 ${n} ${plural(n,['день','дня','дней'])} подряд`,streakStart:'🔥 Начни серию сегодня',streakToday:'сегодня уже занимался(ась) ✓',streakKeep:'позанимайся сегодня, чтобы не прервать',
     skills:(a,b)=>`Навыков освоено: ${a} из ${b}`,demoMedal:'В демо значок не сохраняется.',
     nameErr:'Ошибка в ФИО?',nameTitle:'Как правильно пишутся ваши фамилия, имя, отчество?',nameSent:'Отправлено — куратор исправит.',
-    tutor:'Тьютор',fromLesson:'📘 Подсказка из урока',explain:'🧑‍🏫 Объясни мой ответ',explainMine:'Объясни мой ответ',ask:'💬 Спросить тьютора',reply:'Ответить тьютору',gotIt:'Понятно',
+    tutor:'Тьютор',fromLesson:'📘 Подсказка из урока',explain:'🧑‍🏫 Объясни мой ответ',explainMine:'Объясни мой ответ',ask:'💬 Спросить тьютора',askChr:'💬 Задать вопрос',reply:'Ответить тьютору',gotIt:'Понятно',
     terms:'Термины урока',whatIs:x=>`Что значит «${x}»?`,thinking:'Тьютор думает…',tutorPh:'Пиши только вопрос по уроку — без имён и личного',
     left:n=>`Ещё вопросов по этому шагу сегодня: ${n}`,tutorFail:'Тьютор не ответил. Проверь интернет и спроси ещё раз.',
     vOpen:'▶ Смотреть видео ↗',vOut:'Не показывается видео? Смотреть видео ↗',vText:'Текст видео',vDone:'Видео просмотрено — дальше',
@@ -128,7 +128,7 @@
     streak:n=>`🔥 Қатарынан ${n} күн`,streakStart:'🔥 Серияны бүгін баста',streakToday:'бүгін оқыдың ✓',streakKeep:'серия үзілмеуі үшін бүгін оқы',
     skills:(a,b)=>`Меңгерілген дағдылар: ${a}/${b}`,demoMedal:'Демода белгі сақталмайды.',
     nameErr:'Аты-жөнде қате бар ма?',nameTitle:'Тегіңіз, атыңыз, әкеңіздің аты қалай дұрыс жазылады?',nameSent:'Жіберілді — куратор түзетеді.',
-    tutor:'Тьютор',fromLesson:'📘 Сабақтан кеңес',explain:'🧑‍🏫 Жауабымды түсіндір',explainMine:'Жауабымды түсіндір',ask:'💬 Тьютордан сұрау',reply:'Тьюторға жауап беру',gotIt:'Түсінікті',
+    tutor:'Тьютор',fromLesson:'📘 Сабақтан кеңес',explain:'🧑‍🏫 Жауабымды түсіндір',explainMine:'Жауабымды түсіндір',ask:'💬 Тьютордан сұрау',askChr:'💬 Сұрақ қою',reply:'Тьюторға жауап беру',gotIt:'Түсінікті',
     terms:'Сабақ терминдері',whatIs:x=>`«${x}» деген не?`,thinking:'Тьютор ойлануда…',tutorPh:'Тек сабақ бойынша сұрақ жаз — есімсіз және жеке мәліметсіз',
     left:n=>`Бүгін осы қадам бойынша тағы сұрақ: ${n}`,tutorFail:'Тьютор жауап бермеді. Интернетті тексеріп, қайта сұра.',
     vOpen:'▶ Бейнені көру ↗',vOut:'Бейне көрінбей ме? Бейнені көру ↗',vText:'Бейне мәтіні',vDone:'Бейне қаралды — әрі қарай',
@@ -811,7 +811,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
         return `<button type="button" class="lv-target${isHit?' hit':''}${fly&&res.answered===j?' fly':''}${isMiss?' miss':''}" data-shot="${j}"${isHit||isMiss?` aria-label="${esc(o)}, ${isHit?T.lukHitTag:T.lukMissTag}"`:''} ${done||isMiss||S.busy?'disabled':''}><span class="ring" aria-hidden="true">${isHit?'<i class="lv-stuck lv-arw"></i>':''}</span>${isHit&&fly&&starsFor(s)===3&&lukPlus(s)?'<span class="lv-plus" aria-hidden="true">+1 ⭐</span>':''}<span class="t">${esc(o)}</span></button>`}).join('')}<span class="lv-archerbox" style="grid-row:${Math.ceil((s.options||[]).length/2)+1}"><img class="lv-archer" src="${TI('bow')}" alt="" aria-hidden="true"><i class="lv-ashadow"></i></span><i class="lv-arrow lv-arw" aria-hidden="true"></i></div>`; // Тьютор с луком стоит на земле под мишенями (решение Светланы 06.12)
       const hs=s.hints||[],shown=S.hints[s.id]||0;
       const hl=hs.slice(0,shown).map(h=>`<p>💡 ${esc(h)}</p>`).join('');
-      const hints=shown&&!(res&&res.correct===false)?`<div class="lv-hints">${hl}</div>`:''; // A12: промах — подсказка в реакции Тьютора; иначе списком (Тьютор уже на экране)
+      const hints=shown&&!res&&!done?`<div class="lv-hints">${hl}</div>`:''; // A12: промах — подсказка в реакции Тьютора; до выстрела — списком; после попадания старой подсказки нет (Эльвира 11.12, п. 14)
       const aim=!res&&!done?`<div class="lv-msgs"><div class="lv-msg ai"><b>${tWho()}</b>${k===0?T.lukHow:T.lukAim}</div></div>`:''; // Тьютор с луком уже стоит в сцене: здесь только его слова
       const fb=res&&res.correct!==null?`<div role="status">${reactHtml(s,res,res.correct===false?hl:'')}</div>`:res?`<div class="feedback${res.correct===true?'':res.correct===null?' neutral':' warn'}" role="status">${res.correct===false?esc(res.feedback||T.lukMiss):`${res.correct===true?T.lukHit+' ':''}${esc(res.feedback||'')}`}</div>`:done?`<div class="feedback" role="status">${T.lukHit}${w?` ${esc(w)}`:''}</div>`:''; // пройден раньше (другой сеанс) — без отметки мишени
       const last=nextShot(lv)===null;
@@ -999,7 +999,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Звук — голос браузера (en-GB, медленно) как заглушка до записей диктора.
   const R={first:'Сначала прочитайте сами, потом послушайте',of:(k,n,m)=>`${m==='letters'?'Звук':m==='phrase'?'Фраза':'Слово'} ${k} из ${n}`,retry:'Ещё раз: то, что не получилось',listen:'▶ Послушать',ok:'✓ Прочитал(а) верно',miss:'✗ Ошибся',show:'Показать ответ',
     secret:'секретное слово: без перевода, читаем по звукам',again:m=>m==='letters'?'Повторите звук ещё раз вслух, медленно. Этот звук я верну в конце серии.':m==='phrase'?'Прочитайте фразу ещё раз вслух, медленно, слово за словом.':'Прочитайте ещё раз вслух, медленно, по звукам. Это слово я верну в конце серии.',
-    rec:'🎙 Записать себя',recing:'🎙 Говорите… 3 с',mine:'▶ Мой голос',noMic:'Микрофон недоступен: проверьте разрешение.',noVoice:'Звук недоступен в этом браузере.',
+    rec:'Записать себя',recing:'Говорите… 3 с',mine:'▶ Мой голос',noMic:'Микрофон недоступен: проверьте разрешение.',noVoice:'Звук недоступен в этом браузере.',
     saving:'Сохраняю…',saveFail:'Не получилось сохранить: нет связи.',saveAgain:'Сохранить ещё раз',clean:'Молодец, без ошибок',missN:n=>`Ошибок в серии: ${n}. Трудные слова отмечены, нажмите на слово, чтобы послушать ещё раз.`,
     dictDone:'Сверьте записи в тетради. Ошибки здесь не считаются: это тренировка руки и уха.',
     total:(m,n)=>`За тренировки Drill: ${m} ${plural(m,['ошибка','ошибки','ошибок'])} на ${n} словах.`,
@@ -1018,6 +1018,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function kubMouth(seq,sel){setTimeout(()=>{const v=document.querySelector(sel||'.rd-kub:not(.mini)');if(!v)return;const m=v.querySelector('.rd-km'),air=v.querySelector('.rd-kair');
     seq.forEach((c,i)=>setTimeout(()=>{m.innerHTML=KM[kmOf(c)];air.style.opacity=c==='s'?1:0},i*450));setTimeout(()=>{m.innerHTML=KM.rest;air.style.opacity=0},seq.length*450+900)},30)}
   const cubeCls=c=>'aeiou'.includes(c)?'v':'c';
+  const MIC='<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
   // Брик (кубик-проводник со ртом) — только в уроке с полем brik: true; знакомство с ним (mode meet) — всегда с ним
   const brik=()=>!!(S.lesson&&S.lesson.brik===true),kubw=sz=>brik()?`<div class="rd-kubw">${kubSvg(sz)}</div>`:'';
   // Дом из кубиков на карте курса (вариант 3, выбор Светланы 08.12): звуки урока — фундамент, каждое слово — этаж.
@@ -1028,10 +1029,30 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     let rows='';
     for(let i=fl.length-1;i>=0;i--){const l=fl[i],f={t:shortOf(l),sn:l.house.sounds,w:l.house.words.map(String)},c=st(l),on=c==='done'||c==='now';
       if(!on){rows+=`<div class="hs-row">${[...f.sn].map(x=>cb(x,'o')).join('')}<span class="hs-lb">${esc(f.t)}</span></div>`;continue}
-      rows+=[...f.w].reverse().map(w=>`<div class="hs-row"><button type="button" class="hs-w${c==='done'?'':' pl'}" data-act="hsw" data-t="${esc(w)}">${[...w].map(x=>`<span class="rd-cube ${cubeCls(x)}">${esc(x)}</span>`).join('')}</button></div>`).join('')
+      rows+=(c==='done'?[...f.w].reverse().map(w=>`<div class="hs-row"><button type="button" class="hs-w" data-act="hsw" data-t="${esc(w)}">${[...w].map(x=>`<span class="rd-cube ${cubeCls(x)}">${esc(x)}</span>`).join('')}</button></div>`).join(''):'') // этажи — только у пройденного урока (Эльвира 11.12, п. 3)
         +`<div class="hs-row hs-base">${[...f.sn].map(x=>cb(x)).join('')}<span class="hs-lb">${esc(f.t)}</span></div>`}
     return `<section class="hs"><div class="hs-k">Дом из кубиков</div><p class="hs-p">Звуки урока лежат в фундаменте, а каждое прочитанное слово добавляет этаж. Нажмите на кубик или слово, чтобы послушать.</p>`
       +`<div class="hs-house"><svg class="hs-roof" width="150" height="40" viewBox="0 0 120 34" aria-hidden="true"><path d="M4 32L60 3l56 29z" fill="none" stroke="#9aa3b8" stroke-width="1.5" stroke-dasharray="4 3"/></svg>${rows}</div></section>`}
+  // Сундучок (курс с Бриком, решение Светланы 11.12): каждый выученный звук-кубик ложится в сундучок, из него достаём кубики, когда читаем слова.
+  // Звуки урока — из поля house.sounds (то же, что фундамент дома). На медали новые кубики падают в сундучок; в «Собери на слух» и «Собери слово» кубики внизу лежат в открытом сундучке.
+  const CH={add:a=>`${a.length===1?'Новый звук':'Новые звуки'}: ${a.join(', ')}`};
+  // Сундучок с сокровищами, объёмный, в проекции кубиков (передняя стенка, правая боковая, полукруглая крышка с торцом); открытый — крышка откинута назад, изнутри золотой свет. Кубики внутри не видны.
+  const CHG='<defs><linearGradient id="chxw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a35a26"/><stop offset="1" stop-color="#5c2b0c"/></linearGradient><linearGradient id="chxg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".55" stop-color="#e0a72e"/><stop offset="1" stop-color="#a8730f"/></linearGradient><radialGradient id="chxl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6c8"/><stop offset=".5" stop-color="#ffd24d" stop-opacity=".8"/><stop offset="1" stop-color="#ffb300" stop-opacity="0"/></radialGradient></defs>';
+  const CH_OPEN='<g class="ch-o"><polygon points="38,70 188,70 196,14 46,14" fill="#4a2108" stroke="url(#chxg)" stroke-width="4" stroke-linejoin="round"/><polygon points="54,64 180,64 185,22 58,22" fill="#3a1905"/><polygon points="188.0,70.0 199.9,66.0 204.5,62.0 207.8,58.0 210.2,54.0 211.9,50.0 213.2,46.0 214.0,42.0 214.3,38.0 214.2,34.0 213.6,30.0 212.3,26.0 210.3,22.0 206.8,18.0 196.0,14.0" fill="#5a2a0b"/><polygon points="14,86 164,86 188,70 38,70" fill="#241003"/><ellipse cx="101" cy="76" rx="100" ry="34" fill="url(#chxl)"/><path d="M82 46l3 8 8 3-8 3-3 8-3-8-8-3 8-3zM134 34l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff8d6"/></g>';
+  const CH_SHUT='<g class="ch-s"><polygon points="14.0,86.0 15.7,71.5 17.4,65.5 19.1,61.2 20.9,57.9 22.6,55.4 24.3,53.4 26.0,52.0 27.7,51.1 29.4,50.8 179.4,50.8 177.7,51.1 176.0,52.0 174.3,53.4 172.6,55.4 170.9,57.9 169.1,61.2 167.4,65.5 165.7,71.5 164.0,86.0" fill="url(#chxw)"/><polygon points="34.0,86.0 35.7,71.5 37.4,65.5 39.1,61.2 40.9,57.9 42.6,55.4 44.3,53.4 46.0,52.0 47.7,51.1 49.4,50.8 61.4,50.8 59.7,51.1 58.0,52.0 56.3,53.4 54.6,55.4 52.9,57.9 51.1,61.2 49.4,65.5 47.7,71.5 46.0,86.0" fill="url(#chxg)"/><polygon points="132.0,86.0 133.7,71.5 135.4,65.5 137.1,61.2 138.9,57.9 140.6,55.4 142.3,53.4 144.0,52.0 145.7,51.1 147.4,50.8 159.4,50.8 157.7,51.1 156.0,52.0 154.3,53.4 152.6,55.4 150.9,57.9 149.1,61.2 147.4,65.5 145.7,71.5 144.0,86.0" fill="url(#chxg)"/><polygon points="164.0,86.0 165.7,71.5 167.4,65.5 169.1,61.2 170.9,57.9 172.6,55.4 174.3,53.4 176.0,52.0 177.7,51.1 179.4,50.8 181.1,51.1 182.9,52.1 184.6,54.1 186.3,57.8 188.0,70.0" fill="#5a2a0b"/><polyline points="164.0,86.0 165.7,71.5 167.4,65.5 169.1,61.2 170.9,57.9 172.6,55.4 174.3,53.4 176.0,52.0 177.7,51.1 179.4,50.8 181.1,51.1 182.9,52.1 184.6,54.1 186.3,57.8 188.0,70.0" fill="none" stroke="url(#chxg)" stroke-width="3"/><path d="M30 74Q60 58 100 57" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="4" stroke-linecap="round"/></g>';
+  const CH_BODY='<polygon points="164,86 188,70 188,130 164,146" fill="#4f2409"/><polygon points="170,82 176,78 176,138 170,142" fill="url(#chxg)" opacity=".9"/><rect x="14" y="86" width="150" height="60" fill="url(#chxw)"/><path d="M17 106h144M17 126h144" stroke="#3d1a05" stroke-opacity=".45" stroke-width="2"/><rect x="34" y="86" width="12" height="60" fill="url(#chxg)"/><rect x="132" y="86" width="12" height="60" fill="url(#chxg)"/><rect x="12" y="140" width="154" height="8" rx="3" fill="url(#chxg)"/><polygon points="166,140 190,124 190,132 166,148" fill="#a8730f"/><rect x="11" y="82" width="156" height="8" rx="3" fill="url(#chxg)"/><rect x="76" y="78" width="26" height="32" rx="6" fill="url(#chxg)" stroke="#9a6a0e" stroke-width="1.5"/><circle cx="89" cy="91" r="4.5" fill="#3a1a05"/><path d="M86.5 93h5l1.5 10h-8z" fill="#3a1a05"/>';
+  const chestSvg=cls=>`<svg class="ch-svg${cls?' '+cls:''}" viewBox="0 0 220 170" aria-hidden="true">${CHG}${CH_OPEN}${CH_SHUT}${CH_BODY}</svg>`;
+  // Звуки сундучка к этому уроку: все уроки курса с house до текущего включительно (по порядку списка курса); новые — звуки текущего урока
+  function chestOf(L){if(!brik()||!L)return null; // house есть у урока в списке курса (S.list), в самом уроке его нет
+    const ls=(S.list||[]).filter(l=>l.subject===L.subject&&l.house&&typeof l.house.sounds==='string'),k=ls.findIndex(l=>l.id===L.id);if(k<0)return null;
+    return {old:[...ls.slice(0,k).map(l=>l.house.sounds).join('')],add:[...ls[k].house.sounds]}}
+  // Медаль: сундучок открыт, новые кубики по одному падают в него и скрываются внутри; после последнего крышка закрывается
+  function chestWinHtml(L){const c=chestOf(L);if(!c)return '';const t=i=>(0.6+i*0.45).toFixed(2),shut=(0.6+c.add.length*0.45+0.5).toFixed(2);
+    const fall=c.add.map((x,i)=>`<span class="rd-cube ${cubeCls(x)} ch-in" style="--x:${(i%2?1:-1)*(8+i*3)}px;animation-delay:${t(i)}s">${esc(x)}</span>`).join('');
+    return `<div class="ch-win"><div class="ch ch-anim" style="--shut:${shut}s"><div class="ch-fall">${fall}</div>${chestSvg()}</div><p class="ch-p">${esc(CH.add(c.add))}</p></div>`}
+  // Кубики внизу «Собери на слух» и «Собери слово»; в курсе с Бриком их достаём из открытого сундучка (он стоит над кубиками)
+  function trayHtml(ls){const t=(ls||[]).map(c=>`<button type="button" class="rd-cube ${cubeCls(c)}" data-act="rbadd" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+    return brik()?`<div class="ch-tray">${chestSvg('open')}<div class="rb-tray">${t}</div></div>`:`<div class="rb-tray">${t}</div>`}
   // «Собери на слух» (read.ear): Брик произносит её слово, человек собирает из кубиков, «Проверить». Подсказка уровнем — темпом речи,
   // три темпа, у каждого своя запись автора: hint 0 — audio_seg (по звукам медленно), 1 — audio_mid (быстрее), 2 — audio (слитно); нет записи — голос браузера в этом темпе. Картинка и перевод — только после верной сборки.
   // Засчитывается с первой попытки; после двух неверных — «Показать ответ».
@@ -1047,7 +1068,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       :play+(x.w.length?`<button type="button" class="btn primary" data-act="rbcheck">${EAR.check}</button>`:'');
     return (x.msg?tSay(x.msgPose||'listen',x.msg,x.msgPose==='hint'?'miss':''):tSay('listen',esc(s.prompt)))+cnt
       +`${kubw(104)}<div class="rb-slot${done?' joined':''}">${slot}</div>`
-      +(done?'':`<div class="rb-tray">${(r.letters||[]).map(c=>`<button type="button" class="rd-cube ${cubeCls(c)}" data-act="rbadd" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`
+      +(done?'':trayHtml(r.letters)
         +`<div class="actions"><button type="button" class="btn plain" data-act="rbclr">${RB.clr}</button>${x.tries>=2?`<button type="button" class="btn plain" data-act="rbshow">${EAR.show}</button>`:''}</div>`)
       +`<div class="actions">${acts}</div>`}
   // hl (read.hl, тренировки с меняющимся звуком): меняющийся звук красный, остальные кубики тёмно-синие. 'first' | 'last'
@@ -1067,7 +1088,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const all=x.f.size===its.length;
     return (x.msg?tSay(x.msgPose||'listen',x.msg,x.msgPose==='hint'?'miss':''):tSay('listen',esc(s.prompt)))
       +`${kubw(104)}<div class="rb-slot${x.joined?' joined':''}">${slot}</div>`
-      +`<div class="rb-tray">${(r.letters||[]).map(c=>`<button type="button" class="rd-cube ${cubeCls(c)}" data-act="rbadd" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`
+      +trayHtml(r.letters)
       +`<div class="actions"><button type="button" class="btn secondary" data-act="rbclr">${RB.clr}</button><button type="button" class="btn primary" data-act="rbread">${RB.read}</button></div>`
       +`<div class="rd-cnt"><span>${RB.cnt(x.f.size,its.length)}</span></div><div class="rd-chips">${list}</div>`
       +(x.f.size?`<div class="actions"><button type="button" class="btn ${all?'primary':'plain'}" data-act="rbdone">${all?T.next:RB.enough}</button></div>`:'')}
@@ -1112,15 +1133,17 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const cnt=`<div class="rd-cnt"><span>${retry?R.retry:R.of(x.p+1,its.length,r.mode)}</span><span class="rd-dots" aria-hidden="true">${its.map((_,j)=>`<span class="${x.ok[j]===true?'hit':x.ok[j]===false?'half':''}${j===i?' now':''}"></span>`).join('')}</span></div>`;
     const tr=x.tr&&it.tr?`<div class="rd-tr">${it.pic?`<span class="rd-pic" aria-hidden="true">${esc(it.pic)}</span>`:''}${r.mode==='phrase'?esc(it.tr):`<b>${esc(it.text)}</b> — ${esc(it.tr)}`}</div>`:'';
     const listen=`<button type="button" class="btn secondary" data-act="rdplay">${R.listen}</button>`,next=`<button type="button" class="btn primary" data-act="rdnext">${T.next}</button>`;
+    // «Записать себя» (Светлана 12.12): большая оранжевая кнопка цвета кубика Брика с микрофоном, в одном ряду с «Послушать» и того же размера
+    const recb=dict?'':`<button type="button" class="btn rd-recb${x.recing?' on':''}" data-act="rdrec" ${x.recing?'disabled':''}>${MIC}<span>${x.recing?R.recing:R.rec}</span></button>`;
     let acts;
-    if(x.tr)acts=next;
-    else if(x.miss)acts=listen+next;
+    if(x.tr)acts=recb+next;
+    else if(x.miss)acts=listen+recb+next;
     else if(dict)acts=!x.heard?listen:!x.shown?listen+`<button type="button" class="btn primary" data-act="rdshow">${R.show}</button>`:next;
-    else acts=listen+(x.heard?`<button type="button" class="btn primary" data-act="rdok">${R.ok}</button><button type="button" class="btn plain rd-missb" data-act="rdmiss">${R.miss}</button>`:'');
-    const rec=dict?'':`<div class="rd-rec"><button type="button" class="btn plain lv-small" data-act="rdrec" ${x.recing?'disabled':''}>${x.recing?R.recing:R.rec}</button>${x.rec?`<button type="button" class="btn plain lv-small" data-act="rdmine">${R.mine}</button>`:''}</div>`;
+    else acts=listen+recb+(x.heard?`<button type="button" class="btn primary" data-act="rdok">${R.ok}</button><button type="button" class="btn secondary rd-missb" data-act="rdmiss">${R.miss}</button>`:'');
+    const rec=!dict&&x.rec?`<div class="rd-rec"><button type="button" class="btn plain lv-small" data-act="rdmine">${R.mine}</button></div>`:'';
     return (x.p===0&&!x.heard?tSay('listen',esc(s.prompt)):`<p class="lv-prompt">${esc(s.prompt)}</p>`)+cnt
       +`<div class="rd-card">${it.secret?`<div class="rd-secret">★ ${R.secret}</div>`:''}${rdBig(r,it,x)}${it.cue?`<div class="rd-cue">${esc(it.cue)}</div>`:''}${tr}</div>`
-      +(x.miss?tSay('hint',R.again(r.mode),'miss'):'')+(!dict&&!x.heard&&!x.miss&&!x.tr?`<p class="rd-first">${R.first}</p>`:'')+`<div class="actions">${acts}</div>`+rec}
+      +(x.miss?tSay('hint',R.again(r.mode),'miss'):'')+(!dict&&!x.heard&&!x.miss&&!x.tr?`<p class="rd-first">${R.first}</p>`:'')+`<div class="actions rd-acts">${acts}</div>`+rec}
   // итог серии: трудные слова (нажать — послушать), у счётных шагов — сумма ошибок дриллов урока и совет повторить завтра (много ошибок — темп слишком быстрый)
   function readSum(s){const r=s.read,its=r.items,x=RD[s.id]||{},ok=rdMarks(s); // отметок нет (старый ответ без них) — только слова
     const chips=`<div class="rd-chips">${its.map((it,j)=>`<button type="button" class="rd-chip${ok&&ok[j]===false?' bad':''}" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text.replace(/ /g,''))}">${esc(it.blend?it.text.replace(/ /g,''):it.text)}${it.tr?` <small>${esc(it.tr)}</small>`:''}</button>`).join('')}</div>`;
@@ -1138,12 +1161,17 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(x.p<x.q.length){lesson();return}S.busy=true;lesson();S.busy=false;check(s,{disabled:false}).finally(()=>{if(rdHere(s)&&!S.solved.has(s.id))lesson()})}
   // шаг s ещё на экране: таймеры записи и паузы не перерисовывают другой шаг, урок или карту
   const rdHere=s=>S.view==='step'&&!!S.lesson&&S.lesson.steps[S.idx]===s;
-  async function rdRec(s){const x=rdOf(s);
+  // одна запись за раз (recing ставим до запроса микрофона: двойное нажатие не запускает второй рекордер);
+  // запись относится к своей карточке: ушли дальше за 3 с — запись не привязываем и не проигрываем
+  async function rdRec(s){const x=rdOf(s);if(x.recing)return;
     if(!navigator.mediaDevices||!window.MediaRecorder){say(R.noMic);return}
-    let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){say(R.noMic);return}
+    const p=x.p,j=x.q[x.p];x.recing=true;lesson();
+    let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){x.recing=false;if(rdHere(s))lesson();say(R.noMic);return}
     const mr=new MediaRecorder(st),ch=[];mr.ondataavailable=e=>ch.push(e.data);
-    mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());if(x.rec)URL.revokeObjectURL(x.rec);x.rec=URL.createObjectURL(new Blob(ch,{type:mr.mimeType}));x.recing=false;if(rdHere(s))lesson();new Audio(x.rec).play().catch(()=>{})};
-    x.recing=true;lesson();mr.start();setTimeout(()=>mr.state!=='inactive'&&mr.stop(),3000)}
+    mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());x.recing=false;const same=x.p===p&&x.q[x.p]===j;
+      if(same){if(x.rec)URL.revokeObjectURL(x.rec);x.rec=URL.createObjectURL(new Blob(ch,{type:mr.mimeType}))}
+      if(rdHere(s))lesson();if(same)new Audio(x.rec).play().catch(()=>{})};
+    mr.start();setTimeout(()=>mr.state!=='inactive'&&mr.stop(),3000)}
   function readClick(a,s,b){const x=rdOf(s),it=s.read.items[x.q[x.p]];
     if(a==='rdsave'){if(x.p>=x.q.length&&!S.busy)check(s,{disabled:false});return}
     if(a==='rdsay'){voice(s.read.items[+b.dataset.j],b.dataset.t);return}
@@ -1185,7 +1213,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
 .rd-dots span{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e6dcc3;margin-left:5px}.rd-dots .hit{background:#14213D}.rd-dots .half{background:#c0392b}.rd-dots .now{box-shadow:0 0 0 2px #C9A24A}
 .rd-cue{margin-top:10px;font-size:15px;color:#555}.rd-secret{display:inline-block;font-size:12px;background:#fbf3e2;color:#7a5a1a;border-radius:10px;padding:3px 9px;margin-bottom:8px}
 .rd-tr{margin-top:12px;font-size:18px;animation:lvbounce .6s ease-out}.rd-pic{font-size:36px;display:block}
-.rd-rec{display:flex;gap:8px;justify-content:center;margin-top:4px}.rd-missb{color:#8a1c1c}
+.rd-rec{display:flex;gap:8px;justify-content:center;margin-top:4px}.rd-acts{align-items:stretch}.rd-acts .btn{flex:1 1 40%;padding-left:8px;padding-right:8px;white-space:nowrap}.rd-recb{background:#ff7a1a;color:#fff;white-space:nowrap;gap:6px;box-shadow:0 3px 0 #c95a06}.rd-recb:active{transform:translateY(2px);box-shadow:0 1px 0 #c95a06}.rd-recb:disabled{opacity:1}.rd-recb.on{animation:rdrecp 1s ease-in-out infinite}@keyframes rdrecp{50%{background:#ff9a4d}}.rd-missb,html.ed-expert .rd-missb{color:#8a1c1c}
 .rd-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.rd-chip{font:600 20px Andika,"Golos",sans-serif;border:1.5px solid #C9A24A;background:#fff;border-radius:14px;padding:8px 14px;color:#14213D}
 .rd-chip small{font:400 13px "Golos",sans-serif;color:#666}.rd-chip.bad{border-color:#c0392b;background:#fdf0ee}
 .rd-pause{border:1px dashed #C9A24A;border-radius:14px;padding:10px 12px;margin-top:10px}.rd-pause p{margin:0 0 8px}
@@ -1203,6 +1231,15 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
 .rb-slot .rd-cube{margin:10px 12px 0 0}.rb-slot.joined{border-style:solid;border-color:#ff7a1a}
 .rb-ph{font-size:14px;color:#999;text-align:center}.rb-tray{display:flex;justify-content:center;flex-wrap:wrap;margin:0 0 10px}
 .rb-empty{font:700 18px Andika,"Golos",sans-serif;color:#b9ae94;border:1.5px dashed #e6dcc3;border-radius:14px;padding:8px 12px;letter-spacing:.08em}.rb-empty b{color:#012169}.rb-empty b.rb-hv{color:#C8102E}
+.ch{position:relative;width:200px;margin:58px auto 4px}.ch-svg{display:block;width:200px;height:155px;overflow:visible}
+.ch-svg .ch-s{display:none}.ch-anim .ch-svg .ch-s{display:inline;opacity:0;animation:chshut .35s ease-in var(--shut) both}.ch-anim .ch-svg .ch-o{animation:chopen .35s ease-in var(--shut) both}
+@keyframes chshut{to{opacity:1}}@keyframes chopen{to{opacity:0}}
+.ch-anim{animation:chhop .5s ease-out calc(var(--shut) + .3s) both}@keyframes chhop{40%{transform:translateY(-8px) scale(1.04)}100%{transform:none}}
+.ch-fall{position:absolute;left:0;right:0;top:-150px;height:228px;overflow:hidden;pointer-events:none}
+.ch-fall .rd-cube{position:absolute;left:70px;bottom:0;width:44px;height:44px;margin:0;font-size:26px;animation:chin .75s cubic-bezier(.45,0,.9,.6) both}
+@keyframes chin{0%{opacity:0;transform:translate(var(--x),-76px) rotate(-18deg)}12%{opacity:1}100%{opacity:1;transform:translate(0,60px) rotate(8deg)}}
+.ch-win{margin:6px 0 10px;text-align:center}.ch-p{margin:2px 0 0;font-size:14px;color:#6B7590}
+.ch-tray .ch-svg{width:124px;height:96px;margin:6px auto 0}.ch-tray .rb-tray{position:relative}
 .hs{max-width:420px;margin:0 auto 8px;padding:14px 12px 16px;border-radius:20px;background:var(--white);box-shadow:0 2px 10px #0001}.hs-k{font:800 18px Nunito,"Golos",sans-serif}.hs-p{font-size:13px;color:#4A5878;margin:4px 0 6px}
 .hs-house{display:flex;flex-direction:column;align-items:center}.hs-row{display:flex;align-items:flex-end;justify-content:center;position:relative}.hs-base{border-top:3px solid #C9CFDD;padding-top:4px;margin-top:4px}
 .hs-lb{position:absolute;left:100%;bottom:6px;margin-left:6px;font-size:11px;color:#6B7590;white-space:nowrap}.hs .rd-cube{width:32px;height:32px;font-size:20px;margin:7px 7px 0 0}
@@ -1296,9 +1333,9 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
     const btns=[];
     // «Объясни мой ответ» — по попытке этой сессии или по последней попытке с сервера (шаг проверяли раньше, #79)
     const att=res&&res.attempt_id&&res.correct!==null?{id:res.attempt_id,correct:res.correct}:(S.lastAttempt&&S.lastAttempt[s.id]?{id:S.lastAttempt[s.id].attempt_id,correct:S.lastAttempt[s.id].correct}:null);
-    if(!s.independent&&att&&s.answer_type!=='video'&&s.answer_type!=='open'&&!isPers(s))btns.push(`<button type="button" class="btn ${att.correct?'plain':'secondary'}" data-act="tex" ${t.busy?'disabled':''}>${T.explain}</button>`);
+    if(!s.independent&&att&&s.answer_type!=='video'&&s.answer_type!=='open'&&!isPers(s)&&!(s.answer_type==='read'&&s.read&&(s.read.mode==='meet'||s.read.mode==='memo')))btns.push(`<button type="button" class="btn ${att.correct?'plain':'secondary'}" data-act="tex" ${t.busy?'disabled':''}>${T.explain}</button>`);
     // всегда «Спросить тьютора» и обычной кнопкой с контуром — бледное «Ответить тьютору» принимали за выключенное (живая проверка 01.12)
-    if(!s.independent&&!t.open&&s.answer_type!=='open'&&!isPers(s))btns.push(`<button type="button" class="btn secondary" data-act="task" ${t.busy?'disabled':''}>${T.ask}</button>`);
+    if(!s.independent&&!t.open&&s.answer_type!=='open'&&!isPers(s))btns.push(`<button type="button" class="btn secondary" data-act="task" ${t.busy?'disabled':''}>${chr()?T.askChr:T.ask}</button>`);
     const chips=terms.length?`<div class="lv-terms"><span>${T.terms}:</span>${terms.map(x=>`<button type="button" data-term="${x.i}" ${t.busy?'disabled':''}>${esc(x.term)}</button>`).join('')}</div>`:'';
     const lastAi=t.msgs.map(m=>m.who==='ai'&&!m.fb).lastIndexOf(true); // у эксперта последний ответ Тьютора с фигурой, как в пузыре «Лука»
     const wait=t.busy&&!t.nearBusy,msgs=t.msgs.length||wait?`<div class="lv-msgs" data-tmsgs>${t.msgs.map((m,i)=>m.who==='me'?`<div class="lv-msg me">${esc(m.text)}</div>`:m.who==='note'?`<div class="lv-msg note">${esc(m.text)}</div>`:S.game&&i===lastAi?tSay('clarify',codeSpans(esc(m.text))):`<div class="lv-msg ai${m.fb?' fb':''}"><b>${m.fb?T.fromLesson:tName()}</b>${codeSpans(esc(m.text))}</div>`).join('')}${wait?`<div class="lv-msg note">${T.thinking}</div>`:''}</div>`:'';
@@ -1762,7 +1799,7 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
     const L=S.lesson,ls=levels(),ss=stations(ls),lm=lMedal(L);
     const total=ss.reduce((a,st)=>a+Math.min(...st.lv.map(j=>lvStars(ls[j]))),0);
     const wn=readWin(L);
-    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(''))}</p><h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p class="small">${wn?`${total} ⭐ · ${wn.meta}`:T.lmMeta(total,3*ss.length,ss.length)}${S.canSave?'':' · '+T.notSaved}</p>${wn?tSay(wn.m>=3?'encourage':'happy',esc(wn.say)):''}${extra}${resultHtml()}<div class="lv-row2"><button type="button" class="btn secondary" data-act="awards">${T.awNb}</button><button type="button" class="btn primary" data-act="list">${useIslands(S.list.filter(l=>l.subject===S.lesson.subject))?T.crsBack:T.back}</button></div></section>`}
+    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(''))}</p><h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p class="small">${wn?`${total} ⭐ · ${wn.meta}`:T.lmMeta(total,3*ss.length,ss.length)}${S.canSave?'':' · '+T.notSaved}</p>${wn?tSay(wn.m>=3?'encourage':'happy',esc(wn.say)):''}${wn?chestWinHtml(L):''}${extra}${resultHtml()}<div class="lv-row2"><button type="button" class="btn secondary" data-act="awards">${T.awNb}</button><button type="button" class="btn primary" data-act="list">${useIslands(S.list.filter(l=>l.subject===S.lesson.subject))?T.crsBack:T.back}</button></div></section>`}
 
   function end(){
     const L=S.lesson,tot=L.steps.length,n=S.solved.size;const p=S.progress;
