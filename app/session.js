@@ -41,6 +41,7 @@
     expired:'Срок ссылки истёк. Попросите у куратора новую.',
     invalid:'Ссылка не найдена. Проверьте, что открыли её целиком, или попросите у куратора новую.',
     already_registered:'Ваш Telegram уже привязан к другой записи. Если это ошибка — напишите куратору.',
+    paid_only:'Ссылка открывается после оплаты.',not_paid:'Оплата ещё не дошла. Подождите минуту и откройте ссылку ещё раз.',extended:g=>`Доступ к «${g}» продлён.`, // оплата — только у эксперта (paid.ts), тексты — terms.js
     demo:'Пока работает демо: прогресс не сохраняется.',ok:'Понятно'
   },kk:{
     joined:g=>`Сіз «${g}» тобына кірдіңіз. Қош келдіңіз!`,
@@ -50,6 +51,7 @@
     expired:'Сілтеменің мерзімі өтті. Куратордан жаңасын сұраңыз.',
     invalid:'Сілтеме табылмады. Оны толық ашқаныңызды тексеріңіз немесе куратордан жаңасын сұраңыз.',
     already_registered:'Сіздің Telegram басқа жазбаға байланған. Қате болса — кураторға жазыңыз.',
+    paid_only:'Сілтеме төлемнен кейін ашылады.',not_paid:'Төлем әлі жетпеді. Бір минут күтіп, сілтемені қайта ашыңыз.',extended:g=>`«${g}» қолжетімділігі ұзартылды.`,
     demo:'Әзірге демо жұмыс істейді: прогресс сақталмайды.',ok:'Түсінікті'
   }}[lang];
 
@@ -62,7 +64,7 @@
   window.showJoinNotice=function(me){
     if(window.Ed)window.Ed.apply('session',T,lang);
     const j=me&&me.join;if(!j||!j.status)return;
-    const good=j.status==='joined'||j.status==='already_yours';
+    const good=j.status==='joined'||j.status==='already_yours'||j.status==='extended'; // extended — новая оплата продлила срок (paid.ts)
     // Эксперт: только что заполнил анкету (terms.js, Ed.joinForm) — после перезагрузки сервер скажет already_yours, а это вход
     let fresh=false;try{fresh=j.status==='already_yours'&&sessionStorage.getItem('ed-joined')!==null;sessionStorage.removeItem('ed-joined')}catch(e){}
     const msg=good?T[fresh?'joined':j.status](j.group?j.group.title:''):`${T[j.status]||T.invalid} ${T.demo}`.trim();

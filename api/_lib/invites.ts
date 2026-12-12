@@ -15,7 +15,10 @@ export type JoinStatus =
   | 'expired'
   | 'revoked'
   | 'course' // ссылка курса (#108 ②): Telegram не в базе — экран попросит ФИО, год и согласие (POST /api/join)
-  | 'full'; // ссылка курса: входов больше, чем разрешил автор
+  | 'full' // ссылка курса: входов больше, чем разрешил автор
+  | 'paid_only' // платная ссылка курса (023): войти можно только кнопкой из сообщения об оплате
+  | 'not_paid' // кнопка оплаты (p_…): оплата ещё не дошла от Акселя
+  | 'extended'; // кнопка оплаты: участник уже в потоке, новая оплата — срок продлён
 
 export interface JoinResult {
   status: JoinStatus;
@@ -27,7 +30,7 @@ const TOKEN_FORMAT = /^[A-Za-z0-9_-]{16,64}$/; // как invites_token_format в
 
 // start_param бывает и не приглашением (демо-ссылки startapp=student / teacher)
 export function isInviteToken(value: string | undefined): value is string {
-  return value !== undefined && TOKEN_FORMAT.test(value) && !value.startsWith('c_'); // c_ — ссылка курса (courseLinks.ts)
+  return value !== undefined && TOKEN_FORMAT.test(value) && !value.startsWith('c_') && !value.startsWith('p_'); // c_ — ссылка курса (courseLinks.ts), p_ — оплата (paid.ts)
 }
 
 interface InviteRow {

@@ -32,7 +32,7 @@
       if(!(me&&me.registered&&me.user&&(me.user.role==='teacher'||me.user.role==='admin')))reveal();
       // Автор открыл ссылку своего курса — смотрит курс участником (анкета, уроки, тьютор); кабинет — из меню бота
       const st=me&&me.join&&me.join.status;
-      const asPupil=/^c_/.test(sp)&&(st==='course'||st==='joined'||st==='already_yours');
+      const asPupil=/^[cp]_/.test(sp)&&(st==='course'||st==='joined'||st==='already_yours');
       if(me&&me.registered&&asPupil&&st==='course'&&window.Ed&&window.Ed.joinForm){reveal();window.Ed.joinForm(me);return}
       if(me&&me.registered){
         const staff=me.user&&(me.user.role==='teacher'||me.user.role==='admin');

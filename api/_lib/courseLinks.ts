@@ -44,27 +44,30 @@ export interface CourseLinkRow {
   joins: number;
   access_days: number | null;
   revoked: boolean;
+  paid: boolean; // платная ссылка (023): участник входит только по оплате (paid.ts), автор — как раньше
 }
 
-async function findLink(sql: Sql, token: string, lock = false): Promise<CourseLinkRow | undefined> {
+export async function findLink(sql: Sql, token: string, lock = false): Promise<CourseLinkRow | undefined> {
   const [row] = lock
     ? await sql<CourseLinkRow[]>`
-        select c.token, c.group_id, g.title as group_title, c.max_joins, c.joins, c.access_days,
+        select c.token, c.group_id, g.title as group_title, c.max_joins, c.joins, c.access_days, c.paid,
                (c.revoked_at is not null) as revoked
           from course_links c join groups g on g.id = c.group_id
          where c.token = ${token} for update of c`
     : await sql<CourseLinkRow[]>`
-        select c.token, c.group_id, g.title as group_title, c.max_joins, c.joins, c.access_days,
+        select c.token, c.group_id, g.title as group_title, c.max_joins, c.joins, c.access_days, c.paid,
                (c.revoked_at is not null) as revoked
           from course_links c join groups g on g.id = c.group_id
          where c.token = ${token}`;
   return row;
 }
 
-/** Почему по ссылке не войти; null — можно. */
-function closed(link: CourseLinkRow | undefined): JoinResult | null {
+/** Почему по ссылке не войти; null — можно. viaPay — вход по оплате (paid.ts): предел входов не действует. */
+export function closed(link: CourseLinkRow | undefined, viaPay = false): JoinResult | null {
   if (!link) return { status: 'invalid' };
   if (link.revoked) return { status: 'revoked' };
+  if (viaPay) return null;
+  if (link.paid) return { status: 'paid_only' }; // платный курс: по самой ссылке не войти, только кнопкой из сообщения об оплате
   if (link.joins >= link.max_joins) return { status: 'full' };
   return null;
 }
@@ -79,30 +82,35 @@ export async function previewCourse(sql: Sql, token: string): Promise<JoinResult
   return closed(link) ?? { status: 'course', group: { id: link!.group_id, title: link!.group_title } };
 }
 
-/** Вступить в поток по ссылке — в открытой транзакции, ссылка уже проверена и заблокирована. */
-async function addMember(tx: postgres.TransactionSql, link: CourseLinkRow, userId: string): Promise<boolean> {
+/**
+ * Вступить в поток по ссылке — в открытой транзакции, ссылка уже проверена и заблокирована.
+ * periods — сколько сроков access_days сразу (оплачено несколько заказов до входа, paid.ts);
+ * viaPay — вход по оплате: в предел входов ссылки (joins) не считаем.
+ */
+export async function addMember(tx: postgres.TransactionSql, link: CourseLinkRow, userId: string, periods = 1, viaPay = false): Promise<boolean> {
+  const days = link.access_days === null ? null : link.access_days * Math.max(1, periods);
   const added = await tx`
     insert into group_members (group_id, user_id, role, course_link, access_until)
     values (${link.group_id}, ${userId}, 'student', ${link.token},
             -- до конца N-го дня от сегодняшнего по Казахстану (UTC+5) — как продление в кабинете (routes/courseLink.ts)
-            case when ${link.access_days}::int is null then null
-                 else ((((now() at time zone 'UTC') + interval '5 hours')::date + ${link.access_days}::int + 1)::timestamp
+            case when ${days}::int is null then null
+                 else ((((now() at time zone 'UTC') + interval '5 hours')::date + ${days}::int + 1)::timestamp
                        at time zone 'UTC') - interval '5 hours' end)
     on conflict (group_id, user_id) do nothing`;
   if (!added.count) return false;
-  await tx`update course_links set joins = joins + 1 where token = ${link.token}`;
+  if (!viaPay) await tx`update course_links set joins = joins + 1 where token = ${link.token}`;
   return true;
 }
 
 /** Автор (куратор) этого потока — сотрудник может пройти свой курс участником (решение Эльвиры 05.12). */
-async function isAuthorOf(sql: Sql, groupId: string, userId: string): Promise<boolean> {
+export async function isAuthorOf(sql: Sql, groupId: string, userId: string): Promise<boolean> {
   const [row] = await sql`
     select 1 from staff_assignments where group_id = ${groupId} and user_id = ${userId} and role = 'curator'`;
   return !!row;
 }
 
 /** Автор вступает в свой поток участником: место в пределе входов не занимает, «доступ до» — без срока. */
-async function addAuthor(tx: postgres.TransactionSql, link: CourseLinkRow, userId: string): Promise<void> {
+export async function addAuthor(tx: postgres.TransactionSql, link: CourseLinkRow, userId: string): Promise<void> {
   await tx`
     insert into group_members (group_id, user_id, role, course_link)
     values (${link.group_id}, ${userId}, 'student', ${link.token})
@@ -161,17 +169,30 @@ export interface Registration {
 /**
  * Анкета нового участника по ссылке курса: запись участника, поток, согласие — одной транзакцией.
  * Возвращает id участника и итог; при отказе ничего не пишет.
+ * contact — вход по оплате (startapp=p_<#Contact.ID#>, paid.ts): ссылка курса берётся из оплаты, оплата
+ * привязывается к новому участнику, срок — по числу оплаченных заказов.
  */
 export async function registerByCourse(
   sql: postgres.Sql,
   token: string,
   r: Registration,
+  contact?: string,
 ): Promise<{ userId: string | null; join: JoinResult }> {
   try {
     return await sql.begin(async (tx) => {
+      let periods = 1;
+      if (contact) {
+        const [pay] = await tx<{ course_link: string; paid_count: number; used_count: number; user_id: string | null }[]>`
+          select course_link, paid_count, used_count, user_id from paid_access where contact_id = ${contact} for update`;
+        if (!pay) return { userId: null, join: { status: 'not_paid' } };
+        if (pay.user_id) return { userId: null, join: { status: 'used' } };
+        token = pay.course_link;
+        periods = pay.paid_count - pay.used_count;
+      }
       const link = await findLink(tx, token, true);
-      const no = closed(link);
-      if (no) return { userId: null, join: no };
+      const no = closed(link, !!contact);
+      // Платная ссылка без оплаты — только автору этого потока (проверка ниже); остальным отказ
+      if (no && no.status !== 'paid_only') return { userId: null, join: no };
       const [taken] = await tx<{ id: string; role: string }[]>`select id, role from users where telegram_user_id = ${r.telegramUserId}`;
       if (taken) {
         // Автор этого потока прислал анкету участника: согласие — ему, ФИО из кабинета не меняем
@@ -185,11 +206,17 @@ export async function registerByCourse(
         await addAuthor(tx, link!, taken.id);
         return { userId: taken.id, join: { status: 'joined', group: { id: link!.group_id, title: link!.group_title } } };
       }
+      if (no) return { userId: null, join: no };
       const [{ id }] = await tx<{ id: string }[]>`
         insert into users (telegram_user_id, full_name, full_name_source, birth_year, birth_date, role, ui_language)
         values (${r.telegramUserId}, ${r.fullName}, 'self', ${r.birthYear}, ${r.birthDate}, 'student', ${r.language})
         returning id`;
-      await addMember(tx, link!, id);
+      await addMember(tx, link!, id, periods, !!contact);
+      if (contact) {
+        await tx`
+          update paid_access set user_id = ${id}, used_count = paid_count, claimed_at = coalesce(claimed_at, now())
+           where contact_id = ${contact}`;
+      }
       await tx`
         insert into consents (user_id, telegram_user_id, kind, doc_version, granted_via)
         values (${id}, ${r.telegramUserId}, 'personal_data', ${r.consentVersion}, 'telegram')`;

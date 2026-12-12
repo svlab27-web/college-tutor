@@ -48,6 +48,7 @@ import { postHelp } from './routes/help';
 import { postRestart } from './routes/restart';
 import { getLesson, getLessons, getNotebook, postAnswer } from './routes/lessons';
 import { getMe, postJoin, postMe } from './routes/me';
+import { postAksel } from './paid';
 import { deleteLessonFile, getLessonFile, postLessonFiles, postLessonFileSend } from './routes/lessonFiles';
 import { getCuratorProgress } from './routes/progress';
 import { getTeacherReport, getTeacherTelegram, postTeacherNotify, postTeacherTelegram } from './routes/report';
@@ -65,6 +66,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/help': { POST: postHelp },
   '/api/restart': { POST: postRestart }, // эксперт: «Пройти урок / курс заново» (план 07.12, п. 17)
   '/api/bot': { POST: postBot },
+  '/api/aksel': { GET: postAksel, POST: postAksel }, // эксперт: оплата в Акселе → доступ к платному курсу (paid.ts)
   '/api/web/link': { POST: postWebLink },
   '/api/web/login': { POST: postWebLogin },
   '/api/web/logout': { POST: postWebLogout },

@@ -234,7 +234,7 @@
     S.game=expert; // A11 «Проходка»: у эксперта урок открывается картой уровней; колледж — как раньше
     // Автор, открывший ссылку своего курса, проходит его участником (role.js); остальные сотрудники — в кабинете
     const tgSp=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe&&Telegram.WebApp.initDataUnsafe.start_param)||'';
-    const asPupil=expert&&/^c_/.test(tgSp)&&me&&me.join&&(me.join.status==='joined'||me.join.status==='already_yours');
+    const asPupil=expert&&/^[cp]_/.test(tgSp)&&me&&me.join&&(me.join.status==='joined'||me.join.status==='already_yours');
     if(me&&me.registered&&me.user&&(me.user.role==='teacher'||me.user.role==='admin')&&!asPupil){showProto();return} // куратор — в кабинете
     if(!me){showProto();whenReady(()=>say(T.offline));return}
     S.me=me;
