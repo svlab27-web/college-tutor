@@ -1031,7 +1031,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       if(!on){rows+=`<div class="hs-row">${[...f.sn].map(x=>cb(x,'o')).join('')}<span class="hs-lb">${esc(f.t)}</span></div>`;continue}
       rows+=(c==='done'?[...f.w].reverse().map(w=>`<div class="hs-row"><button type="button" class="hs-w" data-act="hsw" data-t="${esc(w)}">${[...w].map(x=>`<span class="rd-cube ${cubeCls(x)}">${esc(x)}</span>`).join('')}</button></div>`).join(''):'') // этажи — только у пройденного урока (Эльвира 11.12, п. 3)
         +`<div class="hs-row hs-base">${[...f.sn].map(x=>cb(x)).join('')}<span class="hs-lb">${esc(f.t)}</span></div>`}
-    return `<section class="hs"><div class="hs-k">Дом из кубиков</div><p class="hs-p">Звуки урока лежат в фундаменте, а каждое прочитанное слово добавляет этаж. Нажмите на кубик или слово, чтобы послушать.</p>`
+    return `<section class="hs"><div class="hs-k">Дом из кирпичиков</div><p class="hs-p">Звуки урока лежат в фундаменте, а каждое прочитанное слово добавляет этаж. Нажмите на кирпичик или слово, чтобы послушать.</p>`
       +`<div class="hs-house"><svg class="hs-roof" width="150" height="40" viewBox="0 0 120 34" aria-hidden="true"><path d="M4 32L60 3l56 29z" fill="none" stroke="#9aa3b8" stroke-width="1.5" stroke-dasharray="4 3"/></svg>${rows}</div></section>`}
   // Сундучок (курс с Бриком, решение Светланы 11.12): каждый выученный звук-кубик ложится в сундучок, из него достаём кубики, когда читаем слова.
   // Звуки урока — из поля house.sounds (то же, что фундамент дома). На медали новые кубики падают в сундучок; в «Собери на слух» и «Собери слово» кубики внизу лежат в открытом сундучке.
@@ -1058,7 +1058,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Засчитывается с первой попытки; после двух неверных — «Показать ответ».
   const EAR={play:'▶ Послушать слово',check:'✓ Проверить',show:'Показать ответ',rate:[.4,.6,.85],au:['audio_seg','audio_mid','audio'],
     right:it=>`<strong>Верно!</strong> ${rbIc(it)}<strong>${esc(it.text)}</strong>${it.secret?': секретное слово, перевода нет.':it.tr?`: ${esc(it.tr)}.`:'.'}`,
-    wrong:'Не совсем. Послушайте ещё раз и проверьте каждый звук по порядку.',shown:it=>`Это слово <strong>${esc(it.text)}</strong>. Послушайте ещё раз и сравните со своими кубиками.`};
+    wrong:'Не совсем. Послушайте ещё раз и проверьте каждый звук по порядку.',shown:it=>`Это слово <strong>${esc(it.text)}</strong>. Послушайте ещё раз и сравните со своими кирпичиками.`};
   function earHtml(s){const r=s.read,its=r.items,x=rdOf(s);x.w=x.w||[];x.tries=x.tries||0;
     const it=its[x.q[x.p]],done=x.st==='ok'||x.st==='shown';
     const cnt=`<div class="rd-cnt"><span>${R.of(x.p+1,its.length,'word')}</span></div>`;
@@ -1075,10 +1075,10 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const cubes=(w,big,hl)=>{const a=[...w.replace(/\s/g,'')],h=hl==='first'?0:hl==='last'?a.length-1:-1;
     return a.map((c,i)=>`<span class="rd-cube ${h<0?cubeCls(c):i===h?'v':'c'}${big?' big':''}">${esc(c)}</span>`).join('')};
   // «Собери слово» (mode build): кубики выученных звуков внизу, ученик складывает слова; подсказки по уровню read.hint: 0 много, 1 средне, 2 мало
-  const RB={ph:'Нажимайте кубики внизу: они встанут сюда',clr:'↺ Заново',read:'▶ Прочитать слово',cnt:(k,n)=>`Найдено слов: ${k} из ${n}`,enough:'Хватит, дальше',
-    empty:'Сначала поставьте кубики: нажмите на звуки внизу.',again:'Это слово уже есть в списке. Попробуйте другое.',
+  const RB={ph:'Нажимайте кирпичики внизу: они встанут сюда',clr:'↺ Заново',read:'▶ Прочитать слово',cnt:(k,n)=>`Найдено слов: ${k} из ${n}`,enough:'Хватит, дальше',
+    empty:'Сначала поставьте кирпичики: нажмите на звуки внизу.',again:'Это слово уже есть в списке. Попробуйте другое.',
     found:(it,all)=>`<strong>${it.secret?'Есть секретное слово!':'Есть слово!'}</strong> ${rbIc(it)}<strong>${esc(it.text)}</strong>${it.secret?': перевода нет, это тренировка':it.tr?`: ${esc(it.tr)}`:''}. ${all?'Вы нашли все слова!':'Ищем дальше.'}`,
-    no:w=>`Слова «${esc(w)}» в английском нет, но вы прочитали его по звукам, а это тоже тренировка. Поменяйте кубики местами.`,
+    no:w=>`Слова «${esc(w)}» в английском нет, но вы прочитали его по звукам, а это тоже тренировка. Поменяйте кирпичики местами.`,
     sum:(k,n)=>`Вы собрали ${k} из ${n} слов. Нажмите на слово, чтобы послушать ещё раз.`,esum:(k,n)=>k===n?`Все ${n} слова собраны с первой попытки! Нажмите на слово, чтобы послушать ещё раз.`:`С первой попытки: ${k} из ${n}. Слова со значком ↻ послушайте ещё раз.`,hi:'▶ Послушать'};
   function buildHtml(s){const r=s.read,its=r.items,x=rdOf(s),h=r.hint||0;x.w=x.w||[];x.f=x.f||new Set();
     const hint=w=>{const n=w.length,sh=new Set();if(h===0){sh.add(0);if(n>=3)sh.add(n-1)}else if(h===1)sh.add(0);return [...w].map((c,i)=>sh.has(i)?`<b class="${cubeCls(c)==='v'?'rb-hv':''}">${esc(c)}</b>`:'_').join(' ')};
@@ -1167,11 +1167,14 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(!navigator.mediaDevices||!window.MediaRecorder){say(R.noMic);return}
     const p=x.p,j=x.q[x.p];x.recing=true;lesson();
     let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){x.recing=false;if(rdHere(s))lesson();say(R.noMic);return}
-    const mr=new MediaRecorder(st),ch=[];mr.ondataavailable=e=>ch.push(e.data);
-    mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());x.recing=false;const same=x.p===p&&x.q[x.p]===j;
-      if(same){if(x.rec)URL.revokeObjectURL(x.rec);x.rec=URL.createObjectURL(new Blob(ch,{type:mr.mimeType}))}
-      if(rdHere(s))lesson();if(same)new Audio(x.rec).play().catch(()=>{})};
-    mr.start();setTimeout(()=>mr.state!=='inactive'&&mr.stop(),3000)}
+    // запуск записи в try: в старых WebView на Android MediaRecorder или start() бросают ошибку — освобождаем микрофон и кнопку (Эльвира 12.12)
+    let mr;const ch=[];
+    try{mr=new MediaRecorder(st);mr.ondataavailable=e=>ch.push(e.data);
+      mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());x.recing=false;const same=x.p===p&&x.q[x.p]===j;
+        if(same){if(x.rec)URL.revokeObjectURL(x.rec);x.rec=URL.createObjectURL(new Blob(ch,{type:mr.mimeType}))}
+        if(rdHere(s))lesson();if(same)new Audio(x.rec).play().catch(()=>{})};
+      mr.start()}catch(e){st.getTracks().forEach(t=>t.stop());x.recing=false;if(rdHere(s))lesson();say(R.noMic);return}
+    setTimeout(()=>mr.state!=='inactive'&&mr.stop(),3000)}
   function readClick(a,s,b){const x=rdOf(s),it=s.read.items[x.q[x.p]];
     if(a==='rdsave'){if(x.p>=x.q.length&&!S.busy)check(s,{disabled:false});return}
     if(a==='rdsay'){voice(s.read.items[+b.dataset.j],b.dataset.t);return}
