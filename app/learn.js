@@ -496,7 +496,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function hud(o){
     if(!S.game)return '';o=o||{};
     const v=S.view,inLv=v==='step'||v==='luk'&&!S.lukSum;
-    const bk=o.back!==undefined?o.back:v==='awards'?(S.awFrom?'awback':'list'):S.lesson?(v==='map'?'list':inLv?'map':null):null; // «Награды» — назад к карте курса, как hud('course')
+    const bk=o.back!==undefined?o.back:v==='awards'?(S.awFrom?'awback':'list'):v==='xh'?'xhback':S.lesson?(v==='map'?'list':inLv?'map':null):null; // «Награды» — назад к карте курса, как hud('course')
     let ring=o.ring;
     if(S.lesson&&ring===undefined){const ls=levels(),ss=stations(ls);
       ring=ss.filter(x=>x.lv.every(j=>lvPassed(ls[j]))).length/(ss.length||1)}
@@ -624,12 +624,14 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const steps=S.lesson.steps;const cur=S.progress&&S.progress.current_step;
     S.idx=Math.max(0,cur?steps.findIndex(s=>s.id===cur):0); // продолжаем с того же шага
     S.justDone=null;S.neutral=new Set();S.entered=null;S.miss={};S.lukSum=false;S.lukAnim=null;
+    wuLoad(S.lesson); // курс чтения: повтор прошлого урока перед первым шагом, в фоне
     if(S.game&&toEnd&&S.progress&&S.progress.completed_at){end();return} // карта курса: «Мои награды и тетрадь» — итог пройденного урока
     S.game?showMap(true):lesson(true);
   }
 
   // ── Урок ──────────────────────────────────────────────────
   function lesson(toTop){
+    if(S.view==='xh'&&S.xh){xhShow(toTop);return} // серия урока «сложнее всего» перерисовывается своим экраном
     const L=S.lesson,steps=L.steps,s=steps[S.idx],n=steps.length;
     const track=`<div class="track" aria-hidden="true">${steps.map((x,i)=>`<span class="${S.solved.has(x.id)?'done':i===S.idx?'current':''}"></span>`).join('')}</div>`;
     S.view='step';
@@ -669,7 +671,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const lukPlus=s=>{const ls=levels(),j=S.lesson.steps.indexOf(s),lv=ls[lvOf(ls,j)];return !lv||lv.idx.filter(i=>i<=j&&starsFor(S.lesson.steps[i])===3).length<=3};
   const curLv=ls=>{const i=ls.findIndex(l=>!lvPassed(l));return i<0?ls.length:i};
   // Перерисовать тот экран, где участник сейчас (карта, итог, «Лук», шаг, список)
-  function redrawView(){if(S.view==='map')showMap();else if(S.view==='end')end();else if(S.view==='luk'&&S.lesson)showLuk();else if(S.view==='step'&&S.lesson){keepInputs();lesson()}else list()}
+  function redrawView(){if(S.view==='map')showMap();else if(S.view==='end')end();else if(S.view==='luk'&&S.lesson)showLuk();else if(S.view==='xh'&&S.xh)xhShow();else if(S.view==='step'&&S.lesson){keepInputs();lesson()}else list()}
   // Карта в фирменном виде (макет страницы 1, 07.12): основа — кадр макета 390×400 (гора, вершина с флажком наверху). Две верхние
   // остановки тропы — точно как в макете; у длинного урока остальные идут ниже по склону через MSTEP, сцена растёт вниз.
   const MAPW=390,MSTEP=96,MTOP=[[262,196],[112,318]],MSUM={l:124,y:102,d:22},MFEET=[40,70,90]; // MFEET: ступни Тьютора ниже центра остановки — слева, справа, у верхней правой (там гора уже) // MSUM: Тьютор на вершине — левый край, ступни, запас сверху
@@ -735,7 +737,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const dur=cs?(cs.lv.flatMap(j=>ls[j].idx).map(q=>vidDur(steps[q])).find(t=>t>0)||0):0;
     const title=all?T.mapMedal:(cs.g?esc(cs.g):clv.luk?T.lukName(clv.idx.length):esc(cx.title));
     const later=!all&&cx.video&&shots?`<p class="sub">${T.mapAsk(shots)}</p>`:''; // Светлана 07.12: строку «Материалы можно открыть позже» убрали
-    const card=`<div class="lv-mcard"><div class="k">${all?T.mapAll:`${T.levelOf(sci+1,sn)}${dur?` · ${T.mapDur(mmss(dur))}`:''}`}</div><div class="tt">${title}</div>${later}${all?`<button type="button" class="lv-start" data-act="end">${T.mapGet}</button>`:`<button type="button" class="lv-start" data-lvl="${ci}">${cx.video?T.mapWatch:T.go}</button>`}${prevLessonBtn(L)}${isSkip()&&!all&&ss[sci+1]?`<button type="button" class="btn plain lv-small lv-prevl" data-lvl="${ss[sci+1].lv[0]}">Следующий шаг →</button>`:''}</div>`;
+    const card=`<div class="lv-mcard"><div class="k">${all?T.mapAll:`${T.levelOf(sci+1,sn)}${dur?` · ${T.mapDur(mmss(dur))}`:''}`}</div><div class="tt">${title}</div>${later}${all?`<button type="button" class="lv-start" data-act="end">${T.mapGet}</button>`:`<button type="button" class="lv-start" data-lvl="${ci}">${cx.video?T.mapWatch:T.go}</button>`}${all?xhMapBtn(L):''}${prevLessonBtn(L)}${isSkip()&&!all&&ss[sci+1]?`<button type="button" class="btn plain lv-small lv-prevl" data-lvl="${ss[sci+1].lv[0]}">Следующий шаг →</button>`:''}</div>`;
     // header() на карте отдаёт только верхнюю панель и плашку демо-режима; шапка урока — тёмно-синей карточкой над сценой
     root.innerHTML=header()+`<div class="lv-mapscr">${coverHtml(L,sn)}${scene}${card}</div>`+matsHtml()+nbHtml();
     if(all)addRestart('.lv-mcard','lrestart'); // урок пройден — «↺ Пройти урок заново» (п. 17)
@@ -835,6 +837,12 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // «‹ Предыдущий уровень» (решение Светланы 06.12): с уровня 2 и дальше — прошлый уровень карты в режиме повтора
   const prevSt=()=>{const ls=levels(),ss=stations(ls),k=stOfLv(ss,lvOf(ls,S.idx));return k>0?ss[k-1]:null};
   const prevBtn=()=>prevSt()?`<button type="button" class="btn plain" data-act="prevlv">${T.prevLv}</button>`:'';
+  // Светлана 07.12: вернулся в уровень — видео показываем всегда, даже просмотренное; после него — тир с первого непройденного выстрела
+  // видео уже просмотрено, а тир этапа не пройден — после конца части сразу тир, как в первый раз (без «Дальше →»)
+  function lvlGo(i){const ls=levels(),ss=stations(ls),lv=ls[i];
+      const st=ss[stOfLv(ss,i)],j=st?st.lv[0]:i;
+      if(j<i&&isVidLv(ls[j])){enterLvl(j);if(!lvPassed(lv))S.flow=true;return}
+      enterLvl(i)}
   function enterLvl(i,play){const ls=levels(),lv=ls[i];if(!lv)return;
     stopMap();S.helpOpen=null;S.entered={lvl:i,was:lvPassed(lv)};S.lukSum=false;S.flow=!!play||!lvPassed(lv);
     if(lv.luk){const j=lv.idx.find(k=>!passed(S.lesson.steps[k]));S.idx=j===undefined?lv.idx[0]:j;showLuk(true);return} // продолжаем с первого непройденного выстрела
@@ -963,6 +971,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   let backOn=false;
   function back(on){const bb=tg.BackButton;if(!bb)return;if(on&&!backOn){bb.onClick(onBack);backOn=true}on?bb.show():bb.hide()}
   function onBack(){
+    if(S.view==='xh'&&S.xh){const f=S.xh.from;S.xh=null;if(f==='map')showMap(true);else end();return} // урок «сложнее всего» — туда, откуда пришли
     if(S.game&&S.lesson&&(S.view==='step'||S.view==='luk'||S.view==='end')){S.helpOpen=null;showMap(true);return} // из уровня и с итога — на карту урока
     if(S.view==='awards'&&S.awFrom){awBack();return}
     if(S.lesson||S.view==='awards'||root.querySelector('.lv-end')){S.helpOpen=null;reloadList()}}
@@ -1158,7 +1167,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     speak(txt,lang,rate)}
   function speak(t,lang,rate){try{const ss=window.speechSynthesis;if(!ss){say(R.noVoice);return}ss.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=lang||'en-GB';u.rate=rate||.7;
     const vs=ss.getVoices(),v=vs.find(v=>v.lang===u.lang)||vs.find(v=>v.lang&&v.lang.slice(0,2)===u.lang.slice(0,2));if(v)u.voice=v;ss.speak(u)}catch(e){say(R.noVoice)}}
-  function rdBig(r,it,x){const dict=r.mode==='dict';
+  function rdBig(r0,it,x){const r=it._mode?{mode:it._mode,hl:it._hl,fw:it._fw}:r0,dict=r.mode==='dict'; // урок «сложнее всего»: у карточки режим её шага
     if(dict&&!x.shown)return `<div class="rd-big rd-hidden" aria-label="?">${it.text.replace(/\s/g,'').split('').map(()=>'?').join(' ')}</div>`;
     if(r.mode==='letters')return `${kubw(110)}<div class="rd-big rd-cubes">${cubes(it.text,true)}</div>`;
     if(it.blend)return `${kubw(90)}<div class="rd-big rd-blend rd-cubes${x.heard?' joined':''}">${cubes(it.text,false,r.hl)}</div>`;
@@ -1174,7 +1183,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(r.mode==='build')return r.ear?earHtml(s):buildHtml(s);if(r.mode==='meet')return meetHtml(s);if(r.mode==='memo')return memoHtml(s);
     const i=x.q[x.p],it=its[i],retry=x.p>=its.length,dict=r.mode==='dict';
     // один пункт в шаге — счётчика «1 из 1» нет (Светлана 12.12: тавтология); строка повтора «Ещё раз…» остаётся
-    const cnt=its.length<2&&!retry?'':`<div class="rd-cnt"><span>${retry?R.retry:R.of(x.p+1,its.length,r.mode)}</span><span class="rd-dots" aria-hidden="true">${its.map((_,j)=>`<span class="${x.ok[j]===true?'hit':x.ok[j]===false?'half':''}${j===i?' now':''}"></span>`).join('')}</span></div>`;
+    const cnt=its.length<2&&!retry?'':`<div class="rd-cnt"><span>${retry?R.retry:R.of(x.p+1,its.length,it._mode||r.mode)}</span><span class="rd-dots" aria-hidden="true">${its.map((_,j)=>`<span class="${x.ok[j]===true?'hit':x.ok[j]===false?'half':''}${j===i?' now':''}"></span>`).join('')}</span></div>`;
     const tr=x.tr&&it.tr?`<div class="rd-tr">${it.pic?`<span class="rd-pic" aria-hidden="true">${esc(it.pic)}</span>`:''}${r.mode==='phrase'?esc(it.tr):`<b>${esc(it.text)}</b> — ${esc(it.tr)}`}</div>`:'';
     const listen=`<button type="button" class="btn secondary" data-act="rdplay">${brik()?R.listenBrik:R.listen}</button>`,next=`<button type="button" class="btn primary" data-act="rdnext">${T.next}</button>`;
     // «Записать себя» (Светлана 12.12): большая оранжевая кнопка цвета кубика Брика с микрофоном, в одном ряду с «Послушать» и того же размера
@@ -1189,7 +1198,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     const hint=x.noMic||(dict||x.miss||x.tr?'':x.rec&&brik()?R.cmp:!x.heard?R.first(brik()):'');
     return (x.p===0&&!x.heard?tSay('listen',pr(s.prompt)):`<p class="lv-prompt">${pr(s.prompt)}</p>`)+cnt
       +`<div class="rd-card">${it.secret?`<div class="rd-secret">★ ${R.secret}</div>`:''}${rdBig(r,it,x)}${it.cue?`<div class="rd-cue">${esc(it.cue)}</div>`:''}${tr}</div>`
-      +(x.miss?tSay('hint',R.again(r.mode),'miss'):'')+(hint?`<p class="rd-first">${hint}</p>`:'')+`<div class="actions rd-acts">${acts}</div>`+rec}
+      +(x.miss?tSay('hint',R.again(it._mode||r.mode),'miss'):'')+(hint?`<p class="rd-first">${hint}</p>`:'')+`<div class="actions rd-acts">${acts}</div>`+rec}
   // итог серии: трудные слова (нажать — послушать), у счётных шагов — сумма ошибок дриллов урока и совет повторить завтра (много ошибок — темп слишком быстрый)
   function readSum(s){const r=s.read,its=r.items,x=RD[s.id]||{},ok=rdMarks(s); // отметок нет (старый ответ без них) — только слова
     // звуки в курсе с Бриком — кирпичиками своего цвета (Светлана 12.12: «где здесь прослушать?»), трудный — с красной рамкой
@@ -1211,12 +1220,13 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     return tSay(bad>=3?'encourage':'happy',msg)+chips+(bad?'':tap)+pz+redo}
   function rdFinish(s){const x=rdOf(s);x.heard=x.shown=x.miss=x.tr=false;x.noMic=null;if(x.rec){URL.revokeObjectURL(x.rec);x.rec=null}
     if(x.p<x.q.length){lesson();return}
+    if(s.xh){xhFinish(s);return} // урок «Что далось вам сложнее всего»: на сервер не отправляем, итог на экране
     if(x.redo){x.redo=false;SND('step');lesson();return} // повтор пройденного шага: на сервер не отправляем, итог — по новым отметкам
     S.busy=true;lesson();S.busy=false;check(s,{disabled:false}).finally(()=>{if(rdHere(s)&&!S.solved.has(s.id))lesson()})}
   // Telegram на компьютере не даёт микрофон приложению (проверено на прогоне 12.12: Telegram Desktop на Mac); в Telegram Web в браузере даёт
   const tgDesk=()=>{const p=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.platform;return p==='tdesktop'||p==='macos'};
   // шаг s ещё на экране: таймеры записи и паузы не перерисовывают другой шаг, урок или карту
-  const rdHere=s=>S.view==='step'&&!!S.lesson&&S.lesson.steps[S.idx]===s;
+  const rdHere=s=>S.view==='xh'?!!S.xh&&S.xh.step===s:S.view==='step'&&!!S.lesson&&S.lesson.steps[S.idx]===s;
   // одна запись за раз (recing ставим до запроса микрофона: двойное нажатие не запускает второй рекордер);
   // запись относится к своей карточке: ушли дальше за 3 с — запись не привязываем и не проигрываем
   async function rdRec(s){const x=rdOf(s);if(x.recing)return;
@@ -1253,7 +1263,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(a==='rbnext'){x.p++;x.w=[];x.st=null;x.tries=0;x.msg=null;if(x.p>=x.q.length){rdFinish(s);return}lesson();return}
     if(a==='rbdone'){x.ok=s.read.items.map((_,j)=>s.read.mode==='meet'||s.read.mode==='memo'?true:x.f.has(j));x.p=x.q.length;x.msg=null;rdFinish(s);return}
     if(!it)return;
-    if(a==='rdplay'){voice(it,it.say||it.text.replace(/ /g,''),undefined,it.blend?'seg':'');const m=s.read.mode;
+    if(a==='rdplay'){voice(it,it.say||it.text.replace(/ /g,''),undefined,it.blend?'seg':'');const m=it._mode||s.read.mode;
       if(!x.heard){x.heard=true;setTimeout(lesson,0)}
       kubMouth(m==='meet'?(it.say&&it.say.length===1?[it.say]:['!','a','t','*','!']):m==='letters'?[it.text]:it.blend?[...it.text.replace(/\s/g,''),'*']:m==='word'?['*']:[]);return}
     if(a==='rdshow'){x.shown=true;voice(it,it.say||it.text);lesson();return}
@@ -1267,6 +1277,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   function lukSay(s){const v=s.say;if(!v)return '';const b=(i,l)=>`<button type="button" class="btn ${brik()?'rd-lsayb':'secondary lv-small'}" data-act="lsay" data-i="${i}">${l}</button>`;
     return `<div class="rd-lsay">${v.q?b('q',R.listen):''}${Array.isArray(v.options)?v.options.map((_,j)=>b(j,R.snd(j+1))).join(''):''}</div>`}
   {const st=document.createElement('style');st.textContent=`
+.lv-xhb{justify-content:center;margin:-4px 0 14px}.lv-xhmap{display:block;width:100%;margin-top:10px}.lv-wuskip{display:block;margin:10px auto 0}
 .rd-cnt{display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px;font-weight:700;font-size:14px;color:#14213D}
 .rd-card{border:1.5px solid #e6dcc3;border-radius:18px;background:#fff;padding:22px 14px;text-align:center;margin:6px 0 10px}
 .rd-big{font-family:Andika,"Golos",system-ui,sans-serif;font-size:64px;line-height:1.1;color:#14213D;font-weight:600;letter-spacing:.02em}
@@ -1471,16 +1482,18 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
     if(b.dataset.run){runCode(b.dataset.run,b);return}
     if(b.dataset.lvl!==undefined&&S.lesson){const ls=levels(),i=+b.dataset.lvl,lv=ls[i],ci=curLv(ls);
       if(!lv)return;const ss=stations(ls);if(!lvPassed(lv)&&i!==ci&&!isSkip()){say(T.locked(stOfLv(ss,ci)+1));return}
-      // Светлана 07.12: вернулся в уровень — видео показываем всегда, даже просмотренное; после него — тир с первого непройденного выстрела
-      // видео уже просмотрено, а тир этапа не пройден — после конца части сразу тир, как в первый раз (без «Дальше →»)
-      const st=ss[stOfLv(ss,i)],j=st?st.lv[0]:i;
-      if(j<i&&isVidLv(ls[j])){enterLvl(j);if(!lvPassed(lv))S.flow=true;return}
-      enterLvl(i);return}
+      if(wuWant(i))return; // курс чтения: урок не начат — сначала повтор того, что сложнее всего далось на прошлом
+      lvlGo(i);return}
     const s=S.lesson&&S.lesson.steps[S.idx];
     if(b.dataset.shot!==undefined&&s&&S.view==='luk'){if(passed(s)||S.busy)return;S.sel[s.id]={choice:+b.dataset.shot};check(s,b);return}
     if(b.dataset.ch!==undefined&&s){if(S.solved.has(s.id)&&!s.lab)return;(S.sel[s.id]=S.sel[s.id]||{}).choice=+b.dataset.ch;keepInputs();lesson();return}
     if(b.dataset.lang){try{localStorage.setItem('my-college-lang',b.dataset.lang)}catch(err){}location.reload();return}
     const a=b.dataset.act;
+    if(a&&/^rd/.test(a)&&S.view==='xh'&&S.xh){readClick(a,S.xh.step,b);return}
+    if(a==='xhgo'){const X=S.view==='xh'&&S.xh;if(X)xhBegin(X.L,X.l,X.from,X.wu);else xhStart();return} // ещё раз — тот же список
+    if(a==='wugo'||a==='wuskip'){const w=S.xh&&S.xh.wu;S.xh=null;if(!w||S.lesson!==w.L)return;S.wuSkip=w.L.id;S.view='map';lvlGo(w.lvl);return}
+    if(a==='xhlater'){S.xhLater=S.lesson&&S.lesson.id;end();return}
+    if(a==='xhback'){const f=S.xh&&S.xh.from;S.xh=null;if(f==='map')showMap(true);else end();return}
     if(a&&/^r[db]/.test(a)&&s&&s.answer_type==='read'&&S.view==='step'){readClick(a,s,b);return}
     if(a==='lsay'&&s&&s.say){const v=b.dataset.i==='q'?s.say.q:(s.say.options||[])[+b.dataset.i];if(v)voice(v,v.text,undefined,'',v.lang);return}
     if(a==='snd'){mute=!mute;try{localStorage.setItem(MUTE,mute?'1':'0')}catch(err){}b.textContent=mute?'🔇':'🔊';b.setAttribute('aria-label',mute?T.sndOn:T.sndOff);SND.mute(mute);if(!mute)SND('step');return}
@@ -1862,11 +1875,77 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
       has=cs.length&&cs.every(rdMarks),m=has?cs.reduce((a,z)=>a+rdMarks(z).filter(v=>v===false).length,0):null;
     const meta=`${w.sounds} ${plural(w.sounds,['звук','звука','звуков'])}`+(n?` · ${n} ${plural(n,['слово','слова','слов'])} в тренировке`:'')+(m===null?'':` · ошибок: ${m}`);
     return {m:m||0,meta,say:m>=3&&w.shaky?w.shaky:w.say}}
+  // ── Курс чтения: урок «Что далось вам сложнее всего» (Светлана 12.12; передовой опыт: Lexia Guided Practice, Little Wandle Keep-up —
+  // коротко, только своё, не обязательно). Список — карточки «Прочитал / Ошибся» урока (звуки, слова, фразы) с «Ошибся» в последней серии
+  // шага, без повторов, по порядку урока, до 8. Предложение — на медали («Попробовать ещё раз» / «Позже») и кнопкой на карте пройденного урока.
+  // Серия — та же, что в уроке; на сервер не отправляется. Получилось без «Ошибся» — на этом устройстве больше не предлагаем
+  const XH_MODES=['letters','word','phrase'];
+  const xhName=it=>String(it.blend?it.text.replace(/ /g,''):it.text).replace(/\s+/g,' ').trim();
+  // mk — отметки другого урока ({id шага: [true/false…]}, read_ok с сервера): id шагов в уроках повторяются, поэтому не RD
+  function xhList(L,mk){if(!brik()||!L||!Array.isArray(L.steps))return [];const seen=new Set(),out=[];
+    const okOf=s=>{const o=mk[s.id];return Array.isArray(o)&&o.length===s.read.items.length&&o.every(v=>typeof v==='boolean')?o:null};
+    L.steps.forEach(s=>{if(s.answer_type!=='read'||!s.read||!XH_MODES.includes(s.read.mode))return;const ok=mk?okOf(s):rdMarks(s);if(!ok)return;
+      s.read.items.forEach((it,j)=>{const nm=xhName(it);if(ok[j]!==false||!nm||seen.has(nm))return;seen.add(nm);out.push({...it,_mode:s.read.mode,_hl:s.read.hl,_fw:s.read.fw})})});
+    return out.slice(0,8)}
+  // слова Светланы: «Сложнее всего вам дались эти звуки: …», «Эти звуки даются пока вам сложно: … Давайте мы с вами ещё раз попробуем.»
+  // [кто — им. п., дался, даётся, кого — вин. п.]: звуки, слова, фразы или вперемешку; один пункт — единственное число
+  const XHT={title:'Что далось вам сложнее всего',go:'Попробовать ещё раз',later:'Позже',next:'Дальше →',
+    // вперемешку — каждая часть со своим числом: «этот звук и эти слова дались» (корректор 12.12: «p, tap» — не «эти звуки и слова»)
+    who(l){const snd=l.filter(i=>i._mode==='letters'),oth=l.filter(i=>i._mode!=='letters'),ph=oth.every(i=>i._mode==='phrase');
+      const S1=n=>n===1?['этот звук','дался','этот звук']:['эти звуки','дались','эти звуки'],
+        O1=n=>ph?(n===1?['эта фраза','далась','эту фразу']:['эти фразы','дались','эти фразы']):(n===1?['это слово','далось','это слово']:['эти слова','дались','эти слова']);
+      if(snd.length&&oth.length){const a=S1(snd.length),b=O1(oth.length);return [`${a[0]} и ${b[0]}`,'дались','даются',`${a[2]} и ${b[2]}`]}
+      const w=snd.length?S1(snd.length):O1(oth.length);return [w[0],w[1],l.length===1?'даётся':'даются',w[2]]},
+    names:l=>l.map(xhName).join(', '),up:t=>t.charAt(0).toUpperCase()+t.slice(1),dot:t=>/[.!?…]$/.test(t)?t:t+'.', // фраза в конце списка — без второй точки
+    medal:l=>{const w=XHT.who(l);return `Сложнее всего вам ${w[1]} ${w[0]}: ${XHT.dot(XHT.names(l))} Мы попробуем ещё раз, и у вас точно получится.`},
+    intro:l=>{const w=XHT.who(l);return `${XHT.up(w[0])} ${w[2]} пока вам сложно: ${XHT.dot(XHT.names(l))} Давайте мы с вами ещё раз попробуем.`},
+    ok:'Вот видите, получилось! Теперь можно идти дальше.',
+    // nx — следующий урок есть и ещё не начат: только тогда обещаем повтор в его начале
+    again:(l,nx)=>nx?`${XHT.up(XHT.who(l)[3])} я верну вам в начале следующего урока.`:'К повтору можно вернуться в любой момент: кнопка «Что далось вам сложнее всего» есть на карте урока.',
+    // повтор в начале следующего урока
+    wuIntro:l=>{const w=XHT.who(l);return `На прошлом уроке сложнее всего вам ${w[1]} ${w[0]}: ${XHT.dot(XHT.names(l))} Давайте мы с вами ещё раз попробуем.`},
+    wuOk:'Вот видите, получилось! Теперь переходим к новому уроку.',
+    wuAgain:l=>'К повтору можно вернуться в любой момент: кнопка «Что далось вам сложнее всего» есть на карте прошлого урока. А теперь переходим к новому уроку.',
+    wuGo:'Начать урок →',wuSkip:'Пропустить повтор'};
+  const xhKey=L=>'xh-ok:'+L.id;
+  const xhDone=(L,l)=>{try{return localStorage.getItem(xhKey(L))===XHT.names(l)}catch(e){return false}};
+  function xhOffer(L){const l=xhList(L);if(!l.length||S.xhLater===L.id||xhDone(L,l))return '';
+    return tSay('encourage',pr(XHT.medal(l)),'lv-xh')+`<div class="actions lv-xhb"><button type="button" class="btn primary" data-act="xhgo">${XHT.go}</button><button type="button" class="btn secondary" data-act="xhlater">${XHT.later}</button></div>`}
+  function xhMapBtn(L){const l=xhList(L);return l.length&&!xhDone(L,l)?`<button type="button" class="btn secondary lv-small lv-xhmap" data-act="xhgo">${XHT.title}</button>`:''}
+  // L — урок, чьё «сложнее всего» читаем (ключ «получилось»); wu — повтор в начале следующего урока: {L — этот урок, lvl — шаг, к которому шли}
+  function xhBegin(L,l,from,wu){const id='xh:'+L.id,o=RD[id];if(o&&o.rec)URL.revokeObjectURL(o.rec);delete RD[id];
+    S.xh={L,from,l,done:null,wu:wu||null,step:{id,answer_type:'read',xh:true,prompt:(wu?XHT.wuIntro:XHT.intro)(l),read:{mode:l[0]._mode,items:l}}};S.view='xh';xhShow(true)}
+  function xhStart(){const L=S.lesson,l=xhList(L);if(l.length)xhBegin(L,l,S.view==='map'?'map':'end')}
+  // следующий урок курса есть и ещё не начат
+  function xhNext(L){const ls=pubOf((S.list||[]).filter(l=>l.subject===L.subject)),i=ls.findIndex(l=>l.id===L.id),n=i>=0?ls[i+1]:null,p=n&&n.progress;
+    return !!n&&!(p&&(p.completed_steps||p.completed_at))}
+  // ── Повтор в начале урока (Светлана 12.12: «в начале второго урока обязательно начать с того, что не получилось»). Урок ещё не начат,
+  // на прошлом уроке есть «сложнее всего» (отметки с сервера, read_ok) и там не всё получилось — перед первым шагом короткая серия из него.
+  // «Пропустить повтор» — сразу к шагу. Загружается в фоне при открытии урока; не успело — урок без повтора
+  async function wuLoad(L){S.wu=null;const P=S.game&&brik()&&!S.solved.size&&!(S.progress&&S.progress.completed_at)&&prevLessonOf(L);if(!P)return;
+    const r=await api(`/api/lessons/${encodeURIComponent(P.id)}?lang=${lang}`).catch(()=>null);
+    if(!r||!r.ok||S.lesson!==L||!r.j||!r.j.lesson)return;const PL=r.j.lesson,l=xhList(PL,r.j.read_ok&&typeof r.j.read_ok==='object'?r.j.read_ok:{});
+    if(l.length&&!xhDone(PL,l))S.wu={L,P:PL,l}}
+  function wuWant(i){const W=S.wu,L=S.lesson;if(!W||W.L!==L||S.solved.size||S.wuSkip===L.id||xhDone(W.P,W.l))return false;
+    xhBegin(W.P,W.l,'map',{L,lvl:i});return true}
+  function xhFinish(s){const x=rdOf(s),ok=x.ok.every(v=>v!==false);S.xh.done={ok,marks:x.ok.slice()};SND('step');
+    if(ok)try{localStorage.setItem(xhKey(S.xh.L),XHT.names(S.xh.l))}catch(e){}
+    xhShow(true)}
+  function xhShow(toTop){const X=S.xh,s=X.step;S.view='xh';
+    const top=`<div class="lv-head"><button type="button" class="btn plain" data-act="xhback" style="padding-left:0">${T.mapBack}</button><h1>${XHT.title}</h1></div>`;
+    let body;
+    if(X.done){const m=X.done.marks,md=[...new Set(X.l.map(i=>i._mode))],tap=md.length===1?`<p class="rd-first">${R.tapSay(md[0])}</p>`:'';
+      const chips=`<div class="rd-chips${md.length===1&&md[0]==='letters'?' rd-sumc':''}">${X.l.map((it,j)=>it._mode==='letters'&&/^[a-z]$/.test(it.text)?`<button type="button" class="rd-cube ${cubeCls(it.text)}${m[j]===false?' bad':''}" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text)}">${esc(it.text)}</button>`
+        :`<button type="button" class="rd-chip${m[j]===false?' bad':''}" data-act="rdsay" data-j="${j}" data-t="${esc(it.say||it.text.replace(/ /g,''))}">${esc(xhName(it))}</button>`).join('')}</div>`;
+      const say=X.wu?(X.done.ok?tSay('happy',XHT.wuOk):tSay('encourage',pr(XHT.wuAgain(X.l)))):X.done.ok?tSay('happy',XHT.ok):tSay('encourage',pr(XHT.again(X.l,xhNext(X.L))));
+      body=say+chips+tap+`<div class="actions">${X.done.ok?'':`<button type="button" class="btn secondary" data-act="xhgo">${XHT.go}</button>`}${X.wu?`<button type="button" class="btn primary" data-act="wugo">${XHT.wuGo}</button>`:`<button type="button" class="btn primary" data-act="list">${XHT.next}</button>`}</div>`}
+    else body=readHtml0(s);
+    root.innerHTML=header()+top+`<section class="card">${body}</section>`+(X.wu&&!X.done?`<button type="button" class="btn plain lv-small lv-wuskip" data-act="wuskip">${XHT.wuSkip}</button>`:'');back(true);if(toTop)window.scrollTo(0,0)}
   function winHtml(extra){
     const L=S.lesson,ls=levels(),ss=stations(ls),lm=lMedal(L);
     const total=ss.reduce((a,st)=>a+Math.min(...st.lv.map(j=>lvStars(ls[j]))),0);
     const wn=readWin(L);
-    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(''))}</p><h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p class="small">${wn?`${total} ⭐ · ${wn.meta}`:T.lmMeta(total,3*ss.length,ss.length)}${S.canSave?'':' · '+T.notSaved}</p>${wn?tSay(wn.m>=3?'encourage':'happy',esc(wn.say)):''}${wn?chestWinHtml(L):''}${extra}${resultHtml()}<div class="lv-row2"><button type="button" class="btn secondary" data-act="awards">${T.awNb}</button><button type="button" class="btn primary" data-act="list">${useIslands(S.list.filter(l=>l.subject===S.lesson.subject))?T.crsBack:T.back}</button></div></section>`}
+    return `<section class="card lv-end lv-win">${confetti()}<div class="lv-mdl" aria-hidden="true"><i class="rays"></i><i class="rib"></i><span class="coin">${esc(lm.icon)}</span></div><p class="lv-hi">${esc(T.lmHi(''))}</p><h1>${esc(lm.own?T.lmName(lm.title):lm.title)}</h1><p class="small">${wn?`${total} ⭐ · ${wn.meta}`:T.lmMeta(total,3*ss.length,ss.length)}${S.canSave?'':' · '+T.notSaved}</p>${wn?tSay(wn.m>=3?'encourage':'happy',esc(wn.say)):''}${wn?chestWinHtml(L):''}${xhOffer(L)}${extra}${resultHtml()}<div class="lv-row2"><button type="button" class="btn secondary" data-act="awards">${T.awNb}</button><button type="button" class="btn primary" data-act="list">${useIslands(S.list.filter(l=>l.subject===S.lesson.subject))?T.crsBack:T.back}</button></div></section>`}
 
   function end(){
     const L=S.lesson,tot=L.steps.length,n=S.solved.size;const p=S.progress;
