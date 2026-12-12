@@ -14,6 +14,7 @@ import { say } from '../terms';
 import { editionInfo, isExpert } from '../edition';
 import { accessEnded, isCourseToken, joinCourseAsUser, previewCourse, registerByCourse, requireExpert } from '../courseLinks';
 import { rosterFields } from '../curator';
+import { joinPaidAsUser, paidContact, previewPaid } from '../paid';
 
 async function profile(user: UserRow, identity: TelegramIdentity, join: JoinResult | null) {
   const sql = db();
@@ -74,6 +75,12 @@ export async function getMe(req: Request): Promise<Response> {
       : true;
     join = user ? await joinCourseAsUser(db(), user, identity.startParam, ready) : await previewCourse(db(), identity.startParam);
   }
+  // Кнопка из сообщения «Оплата прошла» (startapp=p_<#Contact.ID#>, paid.ts): новый Telegram — анкета, участник — в поток
+  const contact = isExpert() ? paidContact(identity.startParam) : null;
+  if (contact) {
+    const ready = user && user.role !== 'student' ? (await consentFlags(db(), user.id, consentVersion())).hasConsent : true;
+    join = user ? await joinPaidAsUser(db(), user, contact, ready) : await previewPaid(db(), contact);
+  }
   if (!user) {
     // Без личной ссылки — демо: в базу ничего не пишем
     return json(200, {
@@ -116,6 +123,9 @@ const JOIN_REFUSED: Record<string, string> = {
   invalid: 'Ссылка на курс не найдена. Попросите у автора курса новую.',
   revoked: 'Эта ссылка на курс больше не действует. Попросите у автора курса новую.',
   full: 'По этой ссылке уже вошло столько участников, сколько разрешил автор. Попросите у автора курса новую ссылку.',
+  paid_only: 'Курс открывается после оплаты: нажмите кнопку в сообщении об оплате.',
+  not_paid: 'Оплата ещё не дошла до курса. Подождите минуту и нажмите кнопку в сообщении об оплате ещё раз.',
+  used: 'Этой оплатой уже вошёл другой Telegram. Если это ошибка — напишите в поддержку школы.',
   already_registered: 'Ваш Telegram уже зарегистрирован. Откройте приложение ещё раз.',
 };
 
@@ -124,7 +134,8 @@ export async function postJoin(req: Request): Promise<Response> {
   const identity = requireIdentity(req);
   // Ссылка — из подписанного initData (start_param), а не из тела запроса: анкету принимаем только у открывшего ссылку
   const token = identity.startParam;
-  if (!isCourseToken(token)) throw new HttpError(400, 'no_course_link', 'Откройте ссылку на курс, которую прислал автор.');
+  const contact = paidContact(token);
+  if (!isCourseToken(token) && !contact) throw new HttpError(400, 'no_course_link', 'Откройте ссылку на курс, которую прислал автор.');
   const body = await readJson(req);
   if (body.doc_version !== consentVersion()) {
     throw new HttpError(409, 'consent_outdated', 'Текст согласия обновился. Прочитайте его ещё раз.');
@@ -133,14 +144,14 @@ export async function postJoin(req: Request): Promise<Response> {
   // Эксперт: дату рождения не спрашиваем (решение Светланы 06.12) — анкета: ФИО и согласие
   const f = rosterFields({ full_name: body.full_name }, true);
   const sql = db();
-  const r = await registerByCourse(sql, token, {
+  const r = await registerByCourse(sql, contact ? '' : token!, {
     telegramUserId: identity.telegramUserId,
     fullName: f.full_name!,
     birthYear: null,
     birthDate: null,
     language: 'ru', // эксперт — только русский (решение Светланы 04.12)
     consentVersion: consentVersion(),
-  });
+  }, contact ?? undefined);
   if (!r.userId) throw new HttpError(409, r.join.status, JOIN_REFUSED[r.join.status] ?? JOIN_REFUSED.invalid); // автор своего потока — userId есть (courseLinks.ts)
   const user = await findUser(sql, identity.telegramUserId);
   return json(200, await profile(user!, identity, r.join));

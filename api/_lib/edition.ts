@@ -37,4 +37,17 @@ export function brand(): string {
 
 /** Что отдаём фронту: режим и название — в /api/me и /api/curator/groups. demo_skip — стрелка «→» для показа курса
  *  (TUTOR_DEMO_SKIP=1, только стенд): на следующий уровень без ответа, прогресс не пишется. */
-export const editionInfo = () => ({ edition: edition(), school_name: brand(), ...(env('TUTOR_DEMO_SKIP') === '1' ? { demo_skip: true } : {}) });
+export const editionInfo = () => ({
+  edition: edition(),
+  school_name: brand(),
+  ...(courseInfoUrl() ? { course_url: courseInfoUrl() } : {}),
+  ...(env('TUTOR_DEMO_SKIP') === '1' ? { demo_skip: true } : {}),
+});
+
+/** Страница курса (лендинг с оплатой) для экрана «без доступа» — COURSE_INFO_URL, только https и только у эксперта.
+ *  Внутри Telegram цен и «Оплатить» нет — кнопка «Подробнее о курсе» ведёт на страницу (решение 25.11, правила Telegram). */
+export function courseInfoUrl(): string | undefined {
+  const u = env('COURSE_INFO_URL');
+  if (!isExpert() || !u || !/^https:\/\/[^\s<>"']+$/i.test(u)) return undefined;
+  return u.slice(0, 500);
+}

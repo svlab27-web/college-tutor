@@ -33,6 +33,7 @@
   Ed.set=function(info){
     if(Ed.ready||!info||!info.edition)return;
     Ed.ready=true;Ed.expert=info.edition==='expert';Ed.skip=info.demo_skip===true; // стрелка «→» для показа курса на стенде
+    Ed.courseUrl=/^https:\/\//i.test(String(info.course_url||''))?String(info.course_url):''; // платный курс: «Подробнее о курсе» (paid.ts)
     Ed.school=String(info.school_name||'').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,60)||'Онлайн-школа'; // идёт и в innerHTML — без тегов
     const was=store(ED_KEY);store(ED_KEY,Ed.expert?'expert':'college');
     if(!Ed.expert)document.documentElement.classList.remove('ed-expert'); // класс мог остаться из прошлого режима
@@ -67,11 +68,15 @@
   const GATE={
     ru:{browser:'Курс открывается в Telegram. Откройте ссылку на курс от автора в Telegram.',
         link:'Чтобы начать, откройте ссылку на курс, которую прислал автор.',
+        buy:'Курс открывается после оплаты. Всё о курсе — на его странице.',buyBtn:'Подробнее о курсе',
+        paid:'Уже оплатили? Нажмите кнопку «Открыть» в сообщении об оплате.',
         offline:'Нет связи с сервером. Проверьте интернет и откройте приложение ещё раз.',
         cab:'Кабинет автора курса открывается в Telegram или в браузере. Чтобы войти в браузере, отправьте боту онлайн-школы команду /cabinet — придёт ссылка для входа на 5 минут.',
         staff:'Этот кабинет — для автора курса. Если вы участник, откройте ссылку на курс, которую прислал автор.'},
     kk:{browser:'Курс Telegram-да ашылады. Автордан алған курс сілтемесін Telegram-да ашыңыз.',
         link:'Бастау үшін автор жіберген курс сілтемесін ашыңыз.',
+        buy:'Курс төлемнен кейін ашылады. Курс туралы бәрі — оның бетінде.',buyBtn:'Курс туралы толығырақ',
+        paid:'Төлеп қойдыңыз ба? Төлем туралы хабарламадағы «Ашу» батырмасын басыңыз.',
         offline:'Сервермен байланыс жоқ. Интернетті тексеріп, қосымшаны қайта ашыңыз.',
         cab:'Курс авторының кабинеті Telegram-да немесе браузерде ашылады. Браузерде кіру үшін онлайн-мектеп ботына /cabinet командасын жіберіңіз — 5 минутқа кіру сілтемесі келеді.',
         staff:'Бұл кабинет — курс авторына арналған. Қатысушы болсаңыз, автор жіберген курс сілтемесін ашыңыз.'}
@@ -91,6 +96,14 @@
       el.style.cssText='position:fixed;inset:0;z-index:55;background:var(--bg,#f5f6f1);color:var(--ink,#182c29);display:grid;place-items:center;padding:24px;font:15px/1.55 var(--brand-b,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);text-align:center';
       el.innerHTML='<div style="max-width:380px"><div aria-hidden="true" style="width:52px;height:52px;border-radius:16px;background:#14213D;color:#E3C77E;display:grid;place-items:center;font-size:28px;margin:0 auto 14px">↗</div><h1 style="font-size:22px;margin:0 0 10px"></h1><p style="margin:0"></p></div>';
       el.querySelector('h1').textContent=Ed.school;el.querySelector('p').textContent=note||t[kind]||t.link;
+      // Платный курс (COURSE_INFO_URL): без доступа — страница курса и подсказка для оплативших. Цены и «Оплатить» — только на странице
+      if(kind==='link'&&Ed.courseUrl){const box=el.firstChild,url=Ed.courseUrl;
+        if(!note)el.querySelector('p').textContent=t.buy;
+        const b=document.createElement('button');b.type='button';b.textContent=t.buyBtn;
+        b.style.cssText='margin-top:16px;border:0;border-radius:12px;padding:12px 18px;background:#14213D;color:#fff;font:600 15px/1.2 inherit;cursor:pointer';
+        b.onclick=()=>{const w=window.Telegram&&window.Telegram.WebApp;if(w&&w.initData&&w.openLink){try{w.openLink(url);return}catch(e){}}window.open(url,'_blank','noopener')};
+        const s=document.createElement('p');s.style.cssText='margin:14px 0 0;font-size:13px;opacity:.75';s.textContent=t.paid;
+        box.append(b,s)}
       document.body.appendChild(el);
     };
     document.body?put():document.addEventListener('DOMContentLoaded',put);
@@ -204,13 +217,19 @@
         revoked:'Эта ссылка больше не действует. Попросите у автора курса новую.',
         expired:'Срок ссылки истёк. Попросите у автора курса новую.',
         invalid:'Ссылка не найдена. Проверьте, что открыли её целиком, или попросите у автора курса новую.',
-        already_registered:'Ваш Telegram уже привязан к другой записи. Если это ошибка — напишите автору курса.',full:'По этой ссылке уже вошло столько участников, сколько разрешил автор. Попросите у автора курса новую ссылку.',demo:''},
+        already_registered:'Ваш Telegram уже привязан к другой записи. Если это ошибка — напишите автору курса.',full:'По этой ссылке уже вошло столько участников, сколько разрешил автор. Попросите у автора курса новую ссылку.',demo:'',
+        paid_only:'Курс открывается после оплаты: нажмите кнопку «Открыть» в сообщении об оплате.',
+        not_paid:'Оплата ещё не дошла до курса. Подождите минуту и нажмите кнопку в сообщении об оплате ещё раз.',
+        extended:g=>`Оплата прошла: доступ к «${g}» продлён ещё на срок курса.`},
       kk:{joined:g=>`Сіз «${g}» ағынына кірдіңіз. Қош келдіңіз!`,already_yours:g=>`Сіз «${g}» ағынындасыз.`,
         used:'Бұл сілтеме бұрын пайдаланылған. Егер бұл сіз болмасаңыз — курс авторынан жаңа сілтеме сұраңыз.',
         revoked:'Бұл сілтеме енді жарамсыз. Курс авторынан жаңасын сұраңыз.',
         expired:'Сілтеменің мерзімі өтті. Курс авторынан жаңасын сұраңыз.',
         invalid:'Сілтеме табылмады. Оны толық ашқаныңызды тексеріңіз немесе курс авторынан жаңасын сұраңыз.',
-        already_registered:'Сіздің Telegram басқа жазбаға байланған. Қате болса — курс авторына жазыңыз.',full:'Бұл сілтеме бойынша автор рұқсат еткен қатысушылар саны кіріп қойды. Курс авторынан жаңа сілтеме сұраңыз.',demo:''}
+        already_registered:'Сіздің Telegram басқа жазбаға байланған. Қате болса — курс авторына жазыңыз.',full:'Бұл сілтеме бойынша автор рұқсат еткен қатысушылар саны кіріп қойды. Курс авторынан жаңа сілтеме сұраңыз.',demo:'',
+        paid_only:'Курс төлемнен кейін ашылады: төлем туралы хабарламадағы «Ашу» батырмасын басыңыз.',
+        not_paid:'Төлем курсқа әлі жетпеді. Бір минут күтіп, төлем туралы хабарламадағы батырманы қайта басыңыз.',
+        extended:g=>`Төлем өтті: «${g}» курсына қолжетімділік ұзартылды.`}
     },
     // app/consent.js — согласие. Текст эксперта — ШАБЛОН до шага ③ (документы эксперта): оператор — автор курса,
     // участникам без утверждённого текста запускать нельзя (docs/edition.md).

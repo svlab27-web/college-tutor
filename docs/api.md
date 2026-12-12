@@ -281,6 +281,11 @@
 
 В `GET /api/curator/students` у участника — `access_until` и `by_course_link`.
 
+## 2а″. Оплата через Аксель (режим «эксперт», миграция 023)
+
+- `GET/POST /api/aksel` — веб-хук Акселя после оплаты: `secret` (`AKSEL_WEBHOOK_SECRET`, или заголовок `x-aksel-secret`), `course` (платная ссылка курса `c_…`), `token` (`#Contact.ID#`), `order`, `email`. Ответ `{ ok, result: created | renewed | exists }`; чужой секрет — 403, плохой контакт или не платная ссылка — 400. В college — 404.
+- `GET /api/me` и `POST /api/join` с `start_param = p_<#Contact.ID#>` — вход по оплате; статусы `joined`, `already_yours`, `extended`, `used`, `not_paid`; по самой платной ссылке курса — `paid_only`. `course_url` в `/api/me` и `/api/edition` — страница курса (`COURSE_INFO_URL`). Подробно — [edition.md](edition.md), «Оплата через Аксель».
+
 ## 2б. Сотрудники и группы — кабинет администратора колледжа (#63)
 
 Решение 18.10.2026: после передачи колледж заводит сотрудников и группы сам, без нас. Мы заводим только первых администраторов — `npm run --silent staff:sql -- --admin="Фамилия Имя" > admin.sql` (SQL для SQL Editor / psql, ссылка — в терминал). Советуем двух администраторов: если уйдут оба, айтишник колледжа восстанавливает доступ тем же скриптом — `--recover="Фамилия Имя"` (отвязывает прежний Telegram, снимает «отключён», возвращает роль, новая ссылка).
