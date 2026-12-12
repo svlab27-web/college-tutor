@@ -502,7 +502,7 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
       ring=ss.filter(x=>x.lv.every(j=>lvPassed(ls[j]))).length/(ss.length||1)}
     const hasRing=ring!==undefined;
     ring=Number.isFinite(ring)?ring:0;const off=Math.round(94*(1-Math.min(1,Math.max(0,ring))));
-    return `<div class="lv-hud">${bk?`<button type="button" class="lv-hback" data-act="${bk}">${T.hudBack}</button>`:''}${S.lesson&&S.view!=='end'?`<button type="button" class="lv-nbbtn" data-act="nbsheet">📒 ${T.nbBtn}</button>`:''}<button type="button" class="lv-snd" data-act="snd" aria-label="${mute?T.sndOn:T.sndOff}">${mute?'🔇':'🔊'}</button>${hasRing?`<span class="lv-mmini" title="${T.medalLesson}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#E6E0D2" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="#C9A24A" stroke-width="4" stroke-dasharray="94" stroke-dashoffset="${off}" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><span aria-hidden="true">🏅</span></span>`:''}</div>`;
+    return `<div class="lv-hud">${bk?`<button type="button" class="lv-hback" data-act="${bk}">${T.hudBack}</button>`:''}${S.lesson&&S.view!=='end'?chestBtn():''}${S.lesson&&S.view!=='end'?`<button type="button" class="lv-nbbtn" data-act="nbsheet">📒 ${T.nbBtn}</button>`:''}<button type="button" class="lv-snd" data-act="snd" aria-label="${mute?T.sndOn:T.sndOff}">${mute?'🔇':'🔊'}</button>${hasRing?`<span class="lv-mmini" title="${T.medalLesson}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#E6E0D2" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="#C9A24A" stroke-width="4" stroke-dasharray="94" stroke-dashoffset="${off}" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><span aria-hidden="true">🏅</span></span>`:''}</div>`;
   }
 
   // ── Список уроков ─────────────────────────────────────────
@@ -1049,13 +1049,48 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   const CH_SHUT='<g class="ch-s"><polygon points="14.0,86.0 15.7,71.5 17.4,65.5 19.1,61.2 20.9,57.9 22.6,55.4 24.3,53.4 26.0,52.0 27.7,51.1 29.4,50.8 179.4,50.8 177.7,51.1 176.0,52.0 174.3,53.4 172.6,55.4 170.9,57.9 169.1,61.2 167.4,65.5 165.7,71.5 164.0,86.0" fill="url(#chxw)"/><polygon points="34.0,86.0 35.7,71.5 37.4,65.5 39.1,61.2 40.9,57.9 42.6,55.4 44.3,53.4 46.0,52.0 47.7,51.1 49.4,50.8 61.4,50.8 59.7,51.1 58.0,52.0 56.3,53.4 54.6,55.4 52.9,57.9 51.1,61.2 49.4,65.5 47.7,71.5 46.0,86.0" fill="url(#chxg)"/><polygon points="132.0,86.0 133.7,71.5 135.4,65.5 137.1,61.2 138.9,57.9 140.6,55.4 142.3,53.4 144.0,52.0 145.7,51.1 147.4,50.8 159.4,50.8 157.7,51.1 156.0,52.0 154.3,53.4 152.6,55.4 150.9,57.9 149.1,61.2 147.4,65.5 145.7,71.5 144.0,86.0" fill="url(#chxg)"/><polygon points="164.0,86.0 165.7,71.5 167.4,65.5 169.1,61.2 170.9,57.9 172.6,55.4 174.3,53.4 176.0,52.0 177.7,51.1 179.4,50.8 181.1,51.1 182.9,52.1 184.6,54.1 186.3,57.8 188.0,70.0" fill="#5a2a0b"/><polyline points="164.0,86.0 165.7,71.5 167.4,65.5 169.1,61.2 170.9,57.9 172.6,55.4 174.3,53.4 176.0,52.0 177.7,51.1 179.4,50.8 181.1,51.1 182.9,52.1 184.6,54.1 186.3,57.8 188.0,70.0" fill="none" stroke="url(#chxg)" stroke-width="3"/><path d="M30 74Q60 58 100 57" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="4" stroke-linecap="round"/></g>';
   const CH_BODY='<polygon points="164,86 188,70 188,130 164,146" fill="#4f2409"/><polygon points="170,82 176,78 176,138 170,142" fill="url(#chxg)" opacity=".9"/><rect x="14" y="86" width="150" height="60" fill="url(#chxw)"/><path d="M17 106h144M17 126h144" stroke="#3d1a05" stroke-opacity=".45" stroke-width="2"/><rect x="34" y="86" width="12" height="60" fill="url(#chxg)"/><rect x="132" y="86" width="12" height="60" fill="url(#chxg)"/><rect x="12" y="140" width="154" height="8" rx="3" fill="url(#chxg)"/><polygon points="166,140 190,124 190,132 166,148" fill="#a8730f"/><rect x="11" y="82" width="156" height="8" rx="3" fill="url(#chxg)"/><rect x="76" y="78" width="26" height="32" rx="6" fill="url(#chxg)" stroke="#9a6a0e" stroke-width="1.5"/><circle cx="89" cy="91" r="4.5" fill="#3a1a05"/><path d="M86.5 93h5l1.5 10h-8z" fill="#3a1a05"/>';
   const chestSvg=cls=>`<svg class="ch-svg${cls?' '+cls:''}" viewBox="0 0 220 170" aria-hidden="true">${CHG}${CH_OPEN}${CH_SHUT}${CH_BODY}</svg>`;
-  // Звуки сундучка к этому уроку: все уроки курса с house до текущего включительно (по порядку списка курса); новые — звуки текущего урока
-  function chestOf(L){if(!brik()||!L)return null; // house есть у урока в списке курса (S.list), в самом уроке его нет
-    const ls=(S.list||[]).filter(l=>l.subject===L.subject&&l.house&&typeof l.house.sounds==='string'),k=ls.findIndex(l=>l.id===L.id);if(k<0)return null;
-    return {old:[...ls.slice(0,k).map(l=>l.house.sounds).join('')],add:[...ls[k].house.sounds]}}
-  // Медаль: сундучок открыт, новые кубики по одному падают в него и скрываются внутри; после последнего крышка закрывается
-  function chestWinHtml(L){const c=chestOf(L);if(!c)return '';const t=i=>(0.6+i*0.45).toFixed(2),shut=(0.6+c.add.length*0.45+0.5).toFixed(2);
-    const fall=c.add.map((x,i)=>`<span class="rd-cube ${cubeCls(x)} ch-in" style="--x:${(i%2?1:-1)*(8+i*3)}px;animation-delay:${t(i)}s">${esc(x)}</span>`).join('');
+  // Звуки сундучка к этому уроку (решение Светланы 12.12: «изучил звук — и он в сундучок попал»). Звуки урока — house.sounds и звуки,
+  // которые урок даёт прочитать по одному (letters в списке курса с сервера). old — звуки прошлых уроков курса по порядку списка, add — новые звуки урока
+  const chSnd=l=>[...new Set([...(l.house&&typeof l.house.sounds==='string'?l.house.sounds:''),...(typeof l.letters==='string'?l.letters:'')])];
+  function chestOf(L){if(!brik()||!L)return null; // house и letters есть у урока в списке курса (S.list), в самом уроке их нет
+    const ls=(S.list||[]).filter(l=>l.subject===L.subject&&chSnd(l).length),k=ls.findIndex(l=>l.id===L.id);if(k<0)return null;
+    const old=[...new Set(ls.slice(0,k).flatMap(chSnd))];return {old,add:chSnd(ls[k]).filter(c=>!old.includes(c))}}
+  // звуки урока, прочитанные верно хотя бы раз (шаги read, режим letters): отметки на экране (и «верно» в повторном круге) и с сервера
+  function chestOk(L){const m=new Set();for(const s of (L&&L.steps)||[])if(s.answer_type==='read'&&s.read&&s.read.mode==='letters'){
+      const x=RD[s.id]||{},a=x.ok||[],g=x.got||new Set(),b=(S.rdOk&&S.rdOk[s.id])||[];
+      s.read.items.forEach((it,j)=>{if((a[j]===true||g.has(j)||b[j]===true)&&/^[a-z]$/.test(it.text))m.add(it.text)})}
+    return m}
+  // что сейчас в сундучке: звуки прошлых уроков, выученные в этом уроке, а пройден урок — все его звуки; летящий кирпичик ещё не долетел
+  const chFly=()=>S.chFly||(S.chFly=new Set());
+  function chestNow(L){const c=chestOf(L);if(!c)return null;const m=chestOk(L),done=(L.steps||[]).length>0&&L.steps.every(passed);
+    return [...c.old,...c.add.filter(x=>(done||m.has(x))&&!chFly().has(x))]}
+  const CHT={title:'Сундучок',has:'Здесь звуки, которые вы уже прочитали верно. Нажмите на кирпичик, чтобы послушать.',empty:'Пока пусто. Прочитайте звук верно, и его кирпичик попадёт сюда.',close:'Закрыть',
+    aria:n=>n?`Сундучок: ${n} ${n%10===1&&n%100!==11?'звук':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?'звука':'звуков'}`:'Сундучок: пусто'};
+  // сундучок в шапке урока: закрытый, с числом звуков; нажать — лист со всеми кирпичиками
+  function chestBtn(){const n=chestNow(S.lesson);return n?`<button type="button" class="lv-chb" data-act="chest" aria-label="${CHT.aria(n.length)}">${chestSvg()}<b>${n.length}</b></button>`:''}
+  function chSay(c){for(const s of (S.lesson&&S.lesson.steps)||[]){const it=s.answer_type==='read'&&s.read&&s.read.mode==='letters'&&s.read.items.find(i=>i.text===c&&i.audio);if(it)return it}
+    for(const l of S.list||[])if(l.house&&l.house.say&&typeof l.house.say==='object'&&l.house.say[c])return sndOf(l.house.say,c);return {say:c}}
+  function chestSheet(){const n=chestNow(S.lesson);if(!n||document.getElementById('lv-sheet'))return;
+    const w=document.createElement('div');w.id='lv-sheet';w.className='lv-sheetbg';
+    w.innerHTML=`<div class="lv-sheet" role="dialog" aria-modal="true" aria-label="${CHT.title}"><div class="lv-sheetbar"></div><div class="lv-sheeth"><b>${CHT.title}</b><button type="button" class="lv-sheetx" data-x aria-label="${CHT.close}">×</button></div>`
+      +`<div class="ch-tray ch-sheet">${chestSvg('open')}<div class="rb-tray">${n.map(c=>`<button type="button" class="rd-cube ${cubeCls(c)}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div></div><p class="ch-p">${n.length?CHT.has:CHT.empty}</p>`
+      +`<button type="button" class="btn secondary" data-x style="width:100%;margin-top:14px">${CHT.close}</button></div>`;
+    const onKey=e=>{if(e.key==='Escape')close()},close=()=>{w.remove();document.removeEventListener('keydown',onKey)};
+    w.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){const v=chSay(b.dataset.c);voice(v,v.say||v.text||b.dataset.c);return}if(e.target===w||e.target.closest('[data-x]'))close()});
+    document.addEventListener('keydown',onKey);document.body.appendChild(w)}
+  // первое «верно» на новом звуке урока: кирпичик с карточки летит в сундучок в шапке, сундучок подпрыгивает, число растёт
+  const chestNew=(s,it)=>s.read.mode==='letters'&&/^[a-z]$/.test(it.text)&&(()=>{const c=chestOf(S.lesson),n=chestNow(S.lesson);return !!c&&c.add.includes(it.text)&&!n.includes(it.text)})();
+  function chestFly(c,r){const land=()=>{chFly().delete(c);const b=root.querySelector('.lv-chb');if(!b)return;const n=chestNow(S.lesson);
+      b.querySelector('b').textContent=n.length;b.setAttribute('aria-label',CHT.aria(n.length));b.classList.remove('j');void b.offsetWidth;b.classList.add('j')};
+    const b=root.querySelector('.lv-chb');if(!b||!r||!document.body.animate){land();return}const q=b.getBoundingClientRect();
+    const e=document.createElement('span');e.className=`rd-cube ${cubeCls(c)} ch-fly`;e.textContent=c;e.setAttribute('aria-hidden','true');document.body.appendChild(e);
+    const x0=r.left+r.width/2-22,y0=r.top+r.height/2-22,x1=q.left+q.width/2-22,y1=q.top+q.height/2-22;
+    const an=e.animate([{transform:`translate(${x0}px,${y0}px)`},{transform:`translate(${(x0+x1)/2}px,${Math.min(y0,y1)-50}px) rotate(-14deg) scale(.85)`,offset:.55},{transform:`translate(${x1}px,${y1}px) rotate(6deg) scale(.3)`,opacity:.7}],{duration:950,easing:'ease-in-out',fill:'forwards'});
+    an.onfinish=()=>{e.remove();land()}}
+  // Медаль: сундучок открыт, в него по одному падают звуки урока, которые ещё не попали туда с первого «верно», и скрываются внутри;
+  // после последнего крышка закрывается: звук, ни разу не прочитанный верно, тоже ложится сюда (Светлана 12.12: «да, кладём»). Подпись — все новые звуки урока
+  function chestWinHtml(L){const c=chestOf(L);if(!c||!c.add.length)return '';const m=chestOk(L),f=c.add.filter(x=>!m.has(x)),t=i=>(0.6+i*0.45).toFixed(2),shut=(0.6+f.length*0.45+0.5).toFixed(2);
+    const fall=f.map((x,i)=>`<span class="rd-cube ${cubeCls(x)} ch-in" style="--x:${(i%2?1:-1)*(8+i*3)}px;animation-delay:${t(i)}s">${esc(x)}</span>`).join('');
     return `<div class="ch-win"><div class="ch ch-anim" style="--shut:${shut}s"><div class="ch-fall">${fall}</div>${chestSvg()}</div><p class="ch-p">${esc(CH.add(c.add))}</p></div>`}
   // Кубики внизу «Собери на слух» и «Собери слово»; в курсе с Бриком их достаём из открытого сундучка (он стоит над кубиками)
   function trayHtml(ls){const t=(ls||[]).map(c=>`<button type="button" class="rd-cube ${cubeCls(c)}" data-act="rbadd" data-c="${esc(c)}">${esc(c)}</button>`).join('');
@@ -1221,7 +1256,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     if(a==='rdshow'){x.shown=true;voice(it,it.say||it.text);lesson();return}
     if(a==='rdrec'){rdRec(s);return}
     if(a==='rdmine'){if(x.rec)new Audio(x.rec).play().catch(()=>{});return}
-    if(a==='rdok'){const j=x.q[x.p];if(x.ok[j]===null)x.ok[j]=true;SND('step');if(it.tr){x.tr=true;lesson();return}x.p++;rdFinish(s);return}
+    if(a==='rdok'){const j=x.q[x.p],fly=chestNew(s,it),from=fly&&(root.querySelector('.rd-card .rd-cube')||root.querySelector('.rd-card')),r=from&&from.getBoundingClientRect();
+      if(fly)chFly().add(it.text);if(x.ok[j]===null)x.ok[j]=true;(x.got=x.got||new Set()).add(j);SND('step');if(it.tr){x.tr=true;lesson()}else{x.p++;rdFinish(s)}if(fly)chestFly(it.text,r);return}
     if(a==='rdmiss'){const j=x.q[x.p];if(x.ok[j]===null){x.ok[j]=false;x.q.push(j)}x.miss=true;lesson();return}
     if(a==='rdnext'){if(s.read.mode==='dict'){const j=x.q[x.p];if(x.ok[j]===null)x.ok[j]=true}x.p++;rdFinish(s);return}}
   // «Лук» со звуком: кнопка «Послушать» у вопроса и «▶ Звук N» у вариантов (say.q, say.options)
@@ -1263,7 +1299,10 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
 .ch-fall .rd-cube{position:absolute;left:70px;bottom:0;width:44px;height:44px;margin:0;font-size:26px;animation:chin .75s cubic-bezier(.45,0,.9,.6) both}
 @keyframes chin{0%{opacity:0;transform:translate(var(--x),-76px) rotate(-18deg)}12%{opacity:1}100%{opacity:1;transform:translate(0,60px) rotate(8deg)}}
 .ch-win{margin:6px 0 10px;text-align:center}.ch-p{margin:2px 0 0;font-size:14px;color:#6B7590}
-.ch-tray .ch-svg{width:124px;height:96px;margin:6px auto 0}.ch-tray .rb-tray{position:relative}
+.ch-tray .ch-svg{width:124px;height:96px;margin:6px auto 0}.ch-sheet{margin:4px 0 0}.ch-sheet .rb-tray{justify-content:center}
+.lv-chb{margin-left:auto;display:inline-flex;align-items:center;gap:3px;height:32px;border:0;border-radius:999px;background:var(--bg);color:#5c2b0c;font:inherit;font-weight:800;font-size:14px;padding:0 10px 0 4px;cursor:pointer;flex:0 0 auto}.lv-chb+.lv-nbbtn{margin-left:0}
+.lv-chb .ch-svg{width:34px;height:27px}.lv-chb .ch-svg .ch-o{display:none}.lv-chb .ch-svg .ch-s{display:inline}.lv-chb.j{animation:chhop .5s ease-out}
+.ch-fly{position:fixed;left:0;top:0;width:44px;height:44px;margin:0;font-size:26px;z-index:95;pointer-events:none}.ch-tray .rb-tray{position:relative}
 .hs{max-width:420px;margin:0 auto 8px;padding:14px 12px 16px;border-radius:20px;background:var(--white);box-shadow:0 2px 10px #0001}.hs-k{font:800 18px Nunito,"Golos",sans-serif}.hs-p{font-size:13px;color:#4A5878;margin:4px 0 6px}
 .hs-house{display:flex;flex-direction:column;align-items:center}.hs-row{display:flex;align-items:flex-end;justify-content:center;position:relative}.hs-base{border-top:3px solid #C9CFDD;padding-top:4px;margin-top:4px}
 .hs-lb{position:absolute;left:100%;bottom:6px;margin-left:6px;font-size:11px;color:#6B7590;white-space:nowrap}.hs .rd-cube{width:32px;height:32px;font-size:20px;margin:7px 7px 0 0}
@@ -1443,6 +1482,7 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
     if(a==='lsay'&&s&&s.say){const v=b.dataset.i==='q'?s.say.q:(s.say.options||[])[+b.dataset.i];if(v)voice(v,v.text,undefined,'',v.lang);return}
     if(a==='snd'){mute=!mute;try{localStorage.setItem(MUTE,mute?'1':'0')}catch(err){}b.textContent=mute?'🔇':'🔊';b.setAttribute('aria-label',mute?T.sndOn:T.sndOff);SND.mute(mute);if(!mute)SND('step');return}
     if(a==='nbsheet'){nbSheet();return}
+    if(a==='chest'){chestSheet();return}
     if(a==='list'){S.helpOpen=null;reloadList();return}
     if(a==='crssoon'){say(T.crsSoonTip);return}
     if(a==='hss'){const c=b.dataset.c;b.classList.remove('j');void b.offsetWidth;b.classList.add('j');const v=sndOf(S.hsnd,c);voice(v,v.say||c);return}
