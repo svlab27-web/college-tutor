@@ -399,6 +399,12 @@ export function validateLesson(c: unknown, subjects?: readonly string[]): string
       if (s.game !== 'luk') errors.push(`${at}.why: пояснение после попадания бывает только у выстрела «Лука» (game: "luk")`);
       else if (!isStr(s.why) || Array.from(s.why as string).length > WHY_MAX) errors.push(`${at}.why: непустая строка до ${WHY_MAX} знаков`);
     }
+    // курс чтения: что персонаж прочитал неверно — английские слова из задания, на экране красным (Светлана 12.12)
+    if ('wrong' in s) {
+      if (s.game !== 'luk') errors.push(`${at}.wrong: только у выстрела «Лука» (game: "luk")`);
+      else if (!Array.isArray(s.wrong) || !s.wrong.length || !s.wrong.every((w) => typeof w === 'string' && /^[A-Za-z]+$/.test(w) && String(s.prompt || '').includes(w)))
+        errors.push(`${at}.wrong: массив английских слов из задания`);
+    }
     if ('free_input' in s) {
       if (!Array.isArray(s.free_input)) errors.push(`${at}.free_input: массив`);
       else s.free_input.forEach((f, j) => {

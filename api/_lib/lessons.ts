@@ -68,8 +68,9 @@ const LESSON_FIELDS = ['subject', 'slug', 'title', 'skill', 'minutes', 'levels_n
 // game: 'luk' — A14: шаг выбора показывается мишенями «Лука» (эксперт); подряд идущие — один уровень на карте
 // result_label — подпись ответа open в «Ваш результат в тетради» на финале (эксперт); без неё — title шага
 // stage_short — короткая подпись этапа под платформой карты урока (эксперт); без неё — название этапа
+// wrong — курс чтения, «Лук» «Прав ли персонаж?»: английские слова, которые персонаж прочитал неверно, на экране красным (ответа не выдают)
 // intro, followup, scores — у личного вопроса (open): вступление Тьютора, уточнение автора, «Ваши баллы» (docs/ai-ask.md)
-const STEP_FIELDS = ['id', 'title', 'prompt', 'code', 'answer_type', 'options', 'hints', 'simple', 'independent', 'lab', 'game', 'stage', 'stage_short', 'result_label', 'intro', 'followup', 'scores', 'read', 'say'] as const;
+const STEP_FIELDS = ['id', 'title', 'prompt', 'code', 'answer_type', 'options', 'hints', 'simple', 'independent', 'lab', 'game', 'stage', 'stage_short', 'result_label', 'intro', 'followup', 'scores', 'read', 'say', 'wrong'] as const;
 const FREE_INPUT_FIELDS = ['prompt', 'answer_type', 'starter_code', 'tests', 'expected', 'label'] as const;
 
 function pick(source: Obj, fields: readonly string[]): Obj {
