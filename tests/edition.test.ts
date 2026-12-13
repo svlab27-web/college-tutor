@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { handleUpdate } from '../api/_lib/bot';
 import { formatCrisis } from '../api/_lib/crisisSend';
-import { brand, edition, editionInfo } from '../api/_lib/edition';
+import { brand, courseLinkUrl, edition, editionInfo } from '../api/_lib/edition';
 import { piiBlockMessage, piiHiddenMessage, PII_BLOCK_MESSAGE, PII_HIDDEN_MESSAGE } from '../api/_lib/pii';
 import { say } from '../api/_lib/terms';
 import { crisisText, enoughText, fallbackReply, PROMPT_VERSION, promptVersion, rules } from '../api/_lib/tutor';
@@ -92,4 +92,19 @@ test('expert: название школы и «автор курса» — бо�
     assert.match(c, /к близким или к автору курса\. Свяжитесь с участником\.$/);
     assert.match(formatCrisis([crisisItem], 'kk').text, /Қатысушымен байланысыңыз\.$/);
   });
+});
+
+test('Ссылка курса: у эксперта с COURSE_APP_URL — приложение бота эксперта; иначе и в college — свой бот тьютора', async () => {
+  const app = 'https://t.me/prorostonlinebot/masterclass';
+  await withEnv({ EDITION: 'expert', COURSE_APP_URL: app, BOT_USERNAME: 'nvl_course_test_bot' }, () =>
+    assert.equal(courseLinkUrl('c_abc'), 'https://t.me/prorostonlinebot/masterclass?startapp=c_abc'));
+  await withEnv({ EDITION: 'expert', COURSE_APP_URL: app + '/', BOT_USERNAME: 'x_bot' }, () =>
+    assert.equal(courseLinkUrl('c_abc'), 'https://t.me/prorostonlinebot/masterclass?startapp=c_abc'));
+  await withEnv({ EDITION: 'expert', COURSE_APP_URL: undefined, BOT_USERNAME: 'nvl_course_test_bot' }, () =>
+    assert.equal(courseLinkUrl('c_abc'), 'https://t.me/nvl_course_test_bot?startapp=c_abc'));
+  for (const bad of ['http://t.me/prorostonlinebot/masterclass', 'https://evil.example/x/y', 'https://t.me/prorostonlinebot', 'https://t.me/a/b?x=1'])
+    await withEnv({ EDITION: 'expert', COURSE_APP_URL: bad, BOT_USERNAME: 'nvl_course_test_bot' }, () =>
+      assert.equal(courseLinkUrl('c_abc'), 'https://t.me/nvl_course_test_bot?startapp=c_abc', bad));
+  await withEnv({ EDITION: 'college', COURSE_APP_URL: app, BOT_USERNAME: undefined }, () =>
+    assert.equal(courseLinkUrl('c_abc'), 'https://t.me/tutornvl_bot?startapp=c_abc'));
 });

@@ -11,7 +11,7 @@
 import { MAX_JOINS_DEFAULT, newCourseToken, requireExpert } from '../courseLinks';
 import { UUID } from '../curator';
 import { db } from '../db';
-import { env } from '../env';
+import { courseLinkUrl } from '../edition';
 import { HttpError, json } from '../http';
 import { readJson, requireIdentity } from '../session';
 import { requireGroup, requireStaff } from '../staff';
@@ -22,10 +22,10 @@ interface LinkOut {
   joins: number;
   access_days: number | null;
   created_at: string;
-  url?: string; // готовая ссылка для участников: t.me/<бот>?startapp=c_…
+  url?: string; // готовая ссылка для участников: t.me/<бот>/<приложение>?startapp=c_… (edition.ts, courseLinkUrl)
 }
 
-const courseUrl = (token: string) => `https://t.me/${env('BOT_USERNAME') ?? 'tutornvl_bot'}?startapp=${token}`;
+const courseUrl = courseLinkUrl; // t.me/<бот>/<приложение> эксперта (COURSE_APP_URL) или свой бот тьютора — edition.ts
 
 const intIn = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 
