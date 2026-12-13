@@ -230,6 +230,7 @@ BOT_TOKEN=            # токен продакшен-бота
 EXPERT_BOT_TOKEN=     # необязательно: бот эксперта с кабинетом программ — тьютор открывается и из него (тот же Telegram id)
 AKSEL_WEBHOOK_SECRET= # необязательно (expert): секрет веб-хука оплаты Акселя /api/aksel, от 16 знаков (docs/edition.md, «Оплата через Аксель»)
 COURSE_INFO_URL=      # необязательно (expert): https-страница курса с оплатой — «Подробнее о курсе» на экране без доступа
+COURSE_APP_URL=       # необязательно (expert): https://t.me/<бот эксперта>/<приложение> — «Ссылка курса» и «Посмотреть как ученик» в кабинете автора
 TG_WEBHOOK_SECRET=    # openssl rand -hex 32
 AI_PROVIDER=deepseek
 AI_API_KEY=

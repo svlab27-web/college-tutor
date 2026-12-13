@@ -51,3 +51,13 @@ export function courseInfoUrl(): string | undefined {
   if (!isExpert() || !u || !/^https:\/\/[^\s<>"']+$/i.test(u)) return undefined;
   return u.slice(0, 500);
 }
+
+/** Ссылка курса для участников в кабинете автора («Ссылка курса», «Посмотреть как ученик», «Отправить в Telegram»).
+ *  У эксперта тьютор открывается из его бота (EXPERT_BOT_TOKEN) как приложение бота: t.me/<бот>/<приложение>.
+ *  COURSE_APP_URL — этот адрес (только https://t.me/<бот>/<приложение>, только expert); не задан — как раньше,
+ *  свой бот тьютора: t.me/<BOT_USERNAME>?startapp=…  Иначе «Посмотреть как ученик» уводит в свой (тестовый) бот. */
+export function courseLinkUrl(token: string): string {
+  const app = env('COURSE_APP_URL')?.trim().replace(/\/+$/, '');
+  if (isExpert() && app && /^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\/[A-Za-z0-9_]{3,64}$/.test(app)) return `${app}?startapp=${token}`;
+  return `https://t.me/${env('BOT_USERNAME') ?? 'tutornvl_bot'}?startapp=${token}`;
+}
