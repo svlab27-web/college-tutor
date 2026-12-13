@@ -169,6 +169,52 @@ test('повтор того же участника в 10 минут: без в�
   assert.equal(t.calls.length, 2);
 });
 
+test('пауза 10 минут считается от обращения, о котором бот сообщил (замечание Эльвиры 13.12)', opts, async () => {
+  const g = await group('Поток Ж');
+  const cur = await staff();
+  await assign(cur.id, g, 'curator');
+  const s = await learner(g);
+  const t = fakeTelegram();
+  const at = new Date();
+  const min = (m: number) => new Date(at.getTime() + m * 60_000);
+  const notified = async (id: string) => (await db()<{ v: boolean }[]>`select notified_at is not null as v from help_requests where id = ${id}`)[0].v;
+  // Серия: 0 мин сообщено, 5 мин повтор, 12 мин снова сообщаем (от сообщённого прошло больше 10 минут)
+  const a = await ask(s.id, g, 'первое', { at: min(0) });
+  assert.equal((await notifyHelp(db(), a, { send: t.send, now: DAY })).status, 'done');
+  assert.equal(await notified(a), true);
+  const b = await ask(s.id, g, 'второе', { at: min(5) });
+  assert.equal((await notifyHelp(db(), b, { send: t.send, now: DAY })).status, 'repeat');
+  assert.equal(await notified(b), false);
+  const c = await ask(s.id, g, 'третье', { at: min(12) });
+  assert.equal((await notifyHelp(db(), c, { send: t.send, now: DAY })).status, 'done', 'раньше было бы repeat: второе в 10 минутах');
+  assert.equal(t.calls.length, 2);
+
+  // Telegram не принял ни одного: обращение не сообщено, следующее через минуту сообщаем
+  const s2 = await learner(g);
+  const down = fakeTelegram({ [cur.tg]: { ok: false, permanent: false, code: 'timeout' } as SendResult });
+  const d = await ask(s2.id, g, 'Telegram лежит', { at: min(0) });
+  const rd = await notifyHelp(db(), d, { send: down.send, now: DAY });
+  assert.deepEqual([rd.status, rd.sent, rd.failed], ['done', 0, 1]);
+  assert.equal(await notified(d), false);
+  const e = await ask(s2.id, g, 'ещё раз', { at: min(1) });
+  const re = await notifyHelp(db(), e, { send: t.send, now: DAY });
+  assert.deepEqual([re.status, re.sent], ['done', 1]);
+  assert.equal(await notified(e), true);
+
+  // Педагог не подключён: сообщать некому, пауза не начинается; подключился: о следующем сообщаем
+  const g2 = await group('Поток З');
+  const cur2 = await staff();
+  await assign(cur2.id, g2, 'curator');
+  await db()`update users set bot_write_at = null where id = ${cur2.id}`;
+  const s3 = await learner(g2);
+  const f = await ask(s3.id, g2, 'никто не подключён', { at: min(0) });
+  assert.deepEqual((await notifyHelp(db(), f, { send: t.send, now: DAY })).to, 0);
+  await db()`update users set bot_write_at = now() where id = ${cur2.id}`;
+  const h = await ask(s3.id, g2, 'подключился', { at: min(2) });
+  const rh = await notifyHelp(db(), h, { send: t.send, now: DAY });
+  assert.deepEqual([rh.status, rh.sent], ['done', 1]);
+});
+
 test('403: сброс bot_write_at; временная ошибка: в счётчик, остальным уходит; HELP_ALERTS=off: ничего', opts, async () => {
   const g = await group('Поток Д');
   const blocked = await staff();

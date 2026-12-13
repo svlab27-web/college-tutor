@@ -5,8 +5,9 @@
 // (users.bot_write_at, кнопка «Подключить»).
 // Что: имя, поток, урок и шаг. Текста обращения в Telegram нет, как у тревожных (решение Светланы 02.12):
 // он в кабинете, кнопка ведёт на вкладку «Обращения» нужного потока.
-// С 22:00 до 8:00 по Казахстану сообщение приходит без звука. Тот же участник снова в течение REPEAT_MS:
-// второе сообщение не шлём, обращение и так видно в кабинете.
+// С 22:00 до 8:00 по Казахстану сообщение приходит без звука. Тот же участник снова в течение REPEAT_MS после
+// обращения, о котором бот уже сообщил (help_requests.notified_at, 026): второе сообщение не шлём, обращение и так
+// видно в кабинете. Если по прошлому сообщение не ушло никому, о следующем сообщаем (замечание Эльвиры 13.12).
 // Участник ждёт отправку не дольше SEND_MS, ошибки Telegram ему не показываем: обращение уже сохранено.
 // 403: бот больше не может писать, сбрасываем bot_write_at, в кабинете снова «Подключить» (как отчёт и тревожные).
 // HELP_ALERTS=off выключает; не задан или другое значение: включено.
@@ -21,7 +22,7 @@ import { crisisWords } from './terms';
 type Sql = postgres.Sql;
 type Lang = 'ru' | 'kk';
 
-/** Повторное обращение того же участника в эти 10 минут: без второго сообщения */
+/** Повторное обращение того же участника в эти 10 минут после сообщённого: без второго сообщения */
 export const REPEAT_MS = 10 * 60_000;
 /** Сколько участник ждёт Telegram (сообщения педагогам уходят одновременно) */
 export const SEND_MS = 4_000;
@@ -94,7 +95,7 @@ export function helpButton(appUrl: string, groupId: string | null, lang: Lang) {
 }
 
 export interface HelpNotifyResult {
-  /** off: выключено (HELP_ALERTS); repeat: тот же участник недавно уже писал; skip: не «нужна помощь» или без потока */
+  /** off: выключено (HELP_ALERTS); repeat: о недавнем обращении того же участника бот уже сообщил; skip: не «нужна помощь» или без потока */
   status: 'off' | 'repeat' | 'skip' | 'done';
   /** кому положено: подключённые педагоги потока */
   to: number;
@@ -115,7 +116,7 @@ export async function notifyHelp(sql: Sql, requestId: string, o: { send: Sender;
   }[]>`
     select h.user_id, h.group_id, u.full_name as name, g.title as group_title, l.title as lesson_title, l.subject_id, h.text,
            exists (select 1 from help_requests p
-                    where p.user_id = h.user_id and p.id <> h.id and p.text not like ${NAME_ERROR_PREFIX + '%'}
+                    where p.user_id = h.user_id and p.id <> h.id and p.notified_at is not null
                       and p.created_at <= h.created_at and p.created_at > h.created_at - ${REPEAT_MS / 1000} * interval '1 second') as repeat
       from help_requests h
       join users u on u.id = h.user_id
@@ -157,5 +158,7 @@ export async function notifyHelp(sql: Sql, requestId: string, o: { send: Sender;
       console.warn(`help notify: ${sent.code}`);
     }
   }));
+  // Хотя бы одному ушло: от этого обращения считаем паузу REPEAT_MS. Не ушло никому: следующее снова сообщаем
+  if (res.sent > 0) await sql`update help_requests set notified_at = now() where id = ${requestId}`;
   return res;
 }
