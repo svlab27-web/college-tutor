@@ -297,7 +297,7 @@ function liveStart(){api('GET','/curator/groups').then(r=>{LIVE={groups:r.groups
   if(WEB){ // кабинет в браузере — имя автора (в Telegram имя берём из Telegram)
     api('GET','/me').then(m=>{const n=m&&m.user&&m.user.full_name;if(!n)return;document.getElementById('t-name').textContent=n;
       document.getElementById('t-ava').textContent=n.split(/\s|-/).filter(Boolean).map(w=>w[0]).join('').slice(0,2).toUpperCase()}).catch(()=>{})}
-  if(r.admin||r.methodist)T.tabs.aicheck=TA.tab; // проверка ИИ — администратору и методисту
+  if((r.admin||r.methodist)&&r.ai_check)T.tabs.aicheck=TA.tab; // проверка ИИ: администратору и методисту, если сервер может её провести (ИИ настроен, набор подходит к урокам; Эльвира 13.12)
   if(repGroups().length)T.tabs.report=RT.tab; // отчёт — педагогу своих пар, методисту и администратору — любых
   if(LIVE.gid)loadHelp(LIVE.gid); // счётчик на вкладке
   const badge=document.querySelector('.demo-badge');if(badge)badge.hidden=true; // данные настоящие — не «Демо»

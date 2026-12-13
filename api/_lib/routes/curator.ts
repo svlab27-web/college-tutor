@@ -33,6 +33,7 @@ import { REPLY_MAX, REPLY_SEND_MS, replyButton, replyText } from '../helpReply';
 import { telegramSender } from '../reportSend';
 import { say } from '../terms';
 import { GROUP_TITLE } from './admin';
+import { aiCheckBlock } from './aiCases';
 
 // Эксперт: участники только взрослые (решение Светланы 04.12) — и при правке данных в кабинете, как в анкете (POST /api/join)
 function adultsOnly(f: { birth_year?: number; birth_date?: string | null }): void {
@@ -162,7 +163,9 @@ export async function getCuratorGroups(req: Request): Promise<Response> {
   // не администратору — только те, что он уже ведёт (иначе помощник-куратор стал бы «автором» чужого курса: материалы, ссылки)
   const courses = isExpert() && canCreateGroup(staff, mine) ? await coursesOf(sql, staff) : [];
   const create = courses.length || (isExpert() && staff.admin) ? { can_create_group: true, courses } : {};
-  return json(200, { role: staff.role, admin: staff.admin, methodist: staff.methodist, groups, subjects, careful_ready: careful !== null, ...create, ...editionInfo() });
+  // Вкладка «Проверка ИИ»: администратору и методисту, если ИИ настроен и набор случаев подходит к урокам установки
+  const aiCheck = (staff.admin || staff.methodist) && (await aiCheckBlock(sql)) === null;
+  return json(200, { role: staff.role, admin: staff.admin, methodist: staff.methodist, groups, subjects, careful_ready: careful !== null, ai_check: aiCheck, ...create, ...editionInfo() });
 }
 
 // ── Новый поток (эксперт): без него автор упирался в «нет потока» — создать можно было только SQL-ом (63540) ──
