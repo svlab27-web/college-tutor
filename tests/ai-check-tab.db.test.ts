@@ -1,7 +1,7 @@
 // Вкладка «Проверка ИИ» и запуск прогона только там, где сервер может их провести (замечание Эльвиры 13.12):
 // ИИ настроен и в наборе есть случаи по урокам из базы. Иначе вкладки нет, а прогон отвечает 409 и в ИИ не ходит.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -110,6 +110,26 @@ test('ИИ настроен и набор подходит: вкладка у а
   const r = await call('POST', '/api/admin/ai-cases', adminTg, { limit: 1 });
   assert.equal(r.status, 200);
   assert.equal(r.body.total, 1);
+});
+
+test('набор читается с диска один раз; нет папки набора: одна строка в логе (ревью Эльвиры к #192)', opts, async () => {
+  aiOn();
+  const dir = caseDir(`python/${slug}`);
+  process.env.AI_CASES_DIR = dir;
+  assert.equal((await call('GET', '/api/curator/groups', adminTg)).body.ai_check, true);
+  rmSync(dir, { recursive: true, force: true }); // файл набора пропал: список уроков уже в памяти
+  assert.equal((await call('GET', '/api/curator/groups', adminTg)).body.ai_check, true);
+  const warns: string[] = [];
+  const realWarn = console.warn;
+  console.warn = (...a: unknown[]) => void warns.push(a.map(String).join(' '));
+  try {
+    process.env.AI_CASES_DIR = join(tmpdir(), `net-nabora-${run}`);
+    for (let i = 0; i < 3; i++) assert.equal((await call('GET', '/api/curator/groups', adminTg)).body.ai_check, false);
+  } finally {
+    console.warn = realWarn;
+  }
+  assert.equal(warns.length, 1);
+  assert.match(warns[0], /набор случаев не прочитан/);
 });
 
 test('кабинет: вкладка «Проверка ИИ» только по флагу сервера ai_check', () => {
