@@ -365,15 +365,20 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 // ── Обращения на настоящих данных (GET/PATCH /api/curator/help) ──
 const TH={ru:{nameErr:'Ошибка в ФИО',help:'Нужна помощь',lesson:'Урок',done:'Решено',undo:'Вернуть',showAll:'Показать решённые',hideAll:'Скрыть решённые',
   sub:'Студенты нажали «Нужна помощь» в уроке или сообщили об ошибке в ФИО. Ошибку в ФИО исправьте во вкладке «Студенты» — обращение закроется само.',
-  write:'Написать в Telegram — скоро; пока ответьте студенту лично или на паре.',
+  write:'Ответ придёт студенту в Telegram от бота, а обращение будет отмечено решённым.',
+  reply:'Ответить',replySend:'Отправить',replyCancel:'Отмена',replyYou:'Ответ',replyPh:'Напишите ответ студенту',
+  replySent:'Ответ отправлен в Telegram, обращение отмечено решённым.',
   tgOn:'✓ Бот сообщает вам в Telegram о новых обращениях: имя студента, группа, урок и шаг. Текст обращения только здесь. С 22:00 до 8:00 сообщения приходят без звука.',
   tgOff:'Бот пока не сообщает вам о новых обращениях',tgSub:'Когда студент нажмёт «Нужна помощь», бот сразу пришлёт вам в Telegram его имя, группу, урок и шаг. Сам текст обращения будет только здесь. Чтобы бот мог вам писать, нажмите «Подключить».'},
  kk:{nameErr:'Аты-жөндегі қате',help:'Көмек керек',lesson:'Сабақ',done:'Шешілді',undo:'Қайтару',showAll:'Шешілгендерді көрсету',hideAll:'Шешілгендерді жасыру',
   sub:'Студенттер сабақта «Көмек керек» батырмасын басты немесе аты-жөндегі қате туралы хабарлады. Аты-жөндегі қатені «Студенттер» бөлімінде түзетіңіз — өтініш өзі жабылады.',
-  write:'Telegram-ға жазу — жақында; әзірге студентке жеке немесе сабақта жауап беріңіз.',
+  write:'Студент жауапты Telegram-да боттан алады, ал өтініш шешілді деп белгіленеді.',
+  reply:'Жауап беру',replySend:'Жіберу',replyCancel:'Болдырмау',replyYou:'Жауап',replyPh:'Студентке жауап жазыңыз',
+  replySent:'Жауап Telegram-ға жіберілді, өтініш шешілді деп белгіленді.',
   tgOn:'✓ Бот сізге Telegram-да жаңа өтініштер туралы хабарлайды: студенттің аты-жөні, тобы, сабақ және қадам. Өтініш мәтіні тек осында. 22:00-ден 8:00-ге дейін хабарламалар дыбыссыз келеді.',
   tgOff:'Бот сізге жаңа өтініштер туралы әзірге хабарламайды',tgSub:'Студент «Көмек керек» батырмасын басқанда, бот сізге Telegram-ға бірден оның аты-жөнін, тобын, сабағы мен қадамын жібереді. Өтініш мәтіні тек осында болады. Бот сізге жаза алуы үшін «Қосу» батырмасын басыңыз.'}}[lang];
 let HELP_ALL=false;
+let HR={id:null,draft:'',busy:false}; // открытая форма ответа: какое обращение, набранный текст, идёт отправка
 function loadHelp(gid){LIVE.help[gid]='loading';api('GET','/curator/help?group_id='+encodeURIComponent(gid)+'&status=all')
   .then(r=>{LIVE.help[gid]=r.requests||[];if(LIVE.gid===gid)render()}).catch(e=>{LIVE.help[gid]='error';if(tab==='help'){render();toast(e.message||T.errGeneric)}})}
 function liveHelp(){
@@ -394,9 +399,13 @@ function liveHelp(){
   if(H==='error')return head+`<div class="card"><p class="muted">${T.errGeneric}</p><button class="btn secondary" data-act="lretry">${TP.retry}</button></div>`;
   if(!Array.isArray(H))return head+`<div class="card muted">${TP.loading}</div>`;
   const ago=t=>T.ago(Math.max(0,Math.round((Date.now()-Date.parse(t))/36e5)));
-  const card=h=>`<div class="card" style="${h.status==='resolved'?'opacity:.6':''}"><div class="row"><div class="grow"><b>${esc(h.full_name||'—')}</b> <span class="muted">· ${ago(h.created_at)}</span>
+  // Ответ на «Нужна помощь» уходит участнику в Telegram от бота (POST /curator/help/:id/reply, helpReply.ts)
+  const reps=h=>(h.replies||[]).map(r=>`<div class="muted" style="margin-top:6px">↩ ${esc(r.staff_name||TH.replyYou)} · ${ago(r.created_at)}</div><p style="margin:4px 0 10px;white-space:pre-wrap">${esc(r.text)}</p>`).join('');
+  const form=h=>`<textarea class="i" data-hr rows="4" maxlength="1000" style="min-height:110px;font:inherit" placeholder="${esc(TH.replyPh)}" aria-label="${esc(TH.reply)}">${esc(HR.draft)}</textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary" data-act="hrsend" data-h="${esc(h.id)}" ${HR.busy?'disabled':''}>${TH.replySend}</button><button class="btn plain" data-act="hrcancel" ${HR.busy?'disabled':''}>${TH.replyCancel}</button></div>`;
+  const card=h=>`<div class="card" style="${h.status==='resolved'&&HR.id!==h.id?'opacity:.6':''}"><div class="row"><div class="grow"><b>${esc(h.full_name||'—')}</b> <span class="muted">· ${ago(h.created_at)}</span>
     <div class="muted">${h.kind==='name_error'?`⚠ ${TH.nameErr}`:`🙋 ${TH.help}`}${h.lesson_title?` · ${TH.lesson}: ${esc(h.lesson_title)}`:''}</div></div>${h.status==='resolved'?`<span class="tag t-ok">${TH.done}</span>`:''}</div>
-    <p style="margin:10px 0;white-space:pre-wrap">«${esc(h.text)}»</p><div class="row">${h.status==='new'?`<button class="btn primary" data-act="lhelp" data-h="${esc(h.id)}" data-st="resolved">${TH.done}</button>`:`<button class="btn plain" data-act="lhelp" data-h="${esc(h.id)}" data-st="new">${TH.undo}</button>`}</div></div>`;
+    <p style="margin:10px 0;white-space:pre-wrap">«${esc(h.text)}»</p>${reps(h)}${HR.id===h.id?form(h):`<div class="row">${h.kind==='help'?`<button class="btn secondary" data-act="hreply" data-h="${esc(h.id)}">${TH.reply}</button>`:''}${h.status==='new'?`<button class="btn primary" data-act="lhelp" data-h="${esc(h.id)}" data-st="resolved">${TH.done}</button>`:`<button class="btn plain" data-act="lhelp" data-h="${esc(h.id)}" data-st="new">${TH.undo}</button>`}</div>`}</div>`;
   const open=H.filter(h=>h.status==='new'),done=H.filter(h=>h.status!=='new');
   return head+(open.length?open.map(card).join(''):`<div class="card muted">${T.noHelp}</div>`)+`<p class="muted">${TH.write}</p>`+
     (done.length?`<button class="btn plain" data-act="lhelpall">${HELP_ALL?TH.hideAll:TH.showAll} (${done.length})</button>${HELP_ALL?done.map(card).join(''):''}`:'')}
@@ -904,7 +913,7 @@ function impSave(){const rows=IMP.rows.map(r=>{const o={full_name:r.name.trim().
   const g=S.groups.find(x=>x.id===cur)||S.groups[0];const R=rosterOf(g);
   rows.forEach((o,i)=>R.push({id:g.id+'-i'+Date.now()+i,name:o.full_name,birth:o.birth_date||null,year:o.birth_year||(o.birth_date?+o.birth_date.slice(0,4):null),consent:null,code:newCode(),used:null,err:false}));
   g.n=Math.max(g.n,R.length);save();IMP=null;closeModal();render();toast(T.impDone(rows.length))}
-document.getElementById('view').addEventListener('input',e=>{if(e.target.id==='ng-title')NG.title=e.target.value}); // «Новый поток»: набранное не теряется при перерисовке
+document.getElementById('view').addEventListener('input',e=>{if(e.target.id==='ng-title')NG.title=e.target.value;if(e.target.dataset.hr!==undefined)HR.draft=e.target.value}); // «Новый поток»: набранное не теряется при перерисовке
 document.getElementById('modal').addEventListener('input',e=>{const t=e.target;if(!IMP||!IMP.rows||t.dataset.imp===undefined)return;const r=IMP.rows[+t.dataset.i];if(t.dataset.imp==='name')r.name=t.value;else r.birthText=t.value;r.server=''})
 // Статусы строк обновляем на месте — без перерисовки, чтобы не сбивать курсор
 function impStatus(){impCheck();const m=document.getElementById('modal');let bad=0;
@@ -949,6 +958,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   if(a==='write'||a==='reply')toast(T.replyMsg);
   if(a==='resolve'){const h=S.help.find(x=>x.id===+b.dataset.h);if(h){h.done=true;save();render()}}
   if(a==='lhelpall'){HELP_ALL=!HELP_ALL;render()}
+  if(a==='hreply'){HR={id:b.dataset.h,draft:'',busy:false};render();const t=document.querySelector('[data-hr]');if(t)t.focus();return}
+  if(a==='hrcancel'){HR={id:null,draft:'',busy:false};render();return}
+  if(a==='hrsend'){const id=b.dataset.h,text=HR.draft.trim();if(!text){const t=document.querySelector('[data-hr]');if(t)t.focus();return}
+    HR.busy=true;render();api('POST','/curator/help/'+encodeURIComponent(id)+'/reply',{text})
+      .then(r=>{const L=LIVE.help[LIVE.gid];const h=Array.isArray(L)&&L.find(x=>x.id===id);if(h){h.replies=(h.replies||[]).concat([r.reply]);h.status=r.status}
+        HR={id:null,draft:'',busy:false};render();toast(TH.replySent)})
+      .catch(e=>{HR.busy=false;render();toast(e.message||T.errGeneric)});return}
   if(a==='lretry'){delete LIVE.pr[LIVE.gid];delete LIVE.help[LIVE.gid];render()}
   if(a==='lhelp'){b.disabled=true;api('PATCH','/curator/help/'+encodeURIComponent(b.dataset.h),{status:b.dataset.st})
     .then(r=>{const L=LIVE.help[LIVE.gid];const h=Array.isArray(L)&&L.find(x=>x.id===b.dataset.h);if(h){h.status=r.request.status;h.resolved_at=r.request.resolved_at}render()})

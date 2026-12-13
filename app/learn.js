@@ -31,7 +31,7 @@
     empty:'Уроков пока нет — преподаватель ещё не опубликовал их.',subjects:{python:'Программирование',math:'Высшая математика'},
     partsBad:'Неверная часть ответа отмечена.',saved:'Сохранено',notSaved:'Не сохраняется (демо)',
     help:'🙋 Нужна помощь',helpTitle:'Напишите куратору, что непонятно',helpPh:'Например: не понимаю, почему 1000 не входит в условие',send:'Отправить',cancel:'Отмена',
-    helpSent:'Отправлено — куратор увидит ваше сообщение.',helpDemo:'Написать куратору можно после входа по личной ссылке и согласия.',
+    helpSent:'Отправлено — куратор увидит ваше сообщение.',helpSentBot:'Отправлено. Куратор увидит ваше сообщение. Ответ придёт в Telegram, в чат с ботом.',helpDemo:'Написать куратору можно после входа по личной ссылке и согласия.',
     noInput:'input() здесь не работает: данные уже есть в коде задания.',
     labPick:'Выберите вариант ответа — и испытайте его здесь, прежде чем проверять.',labIn:'Значение',labOut:'Что посчитает программа',
     labNote:'Сравни с правилом из условия: на каком значении программа ошибается?',labAdd:'Испытать',labYour:'своё',
@@ -116,7 +116,7 @@
     empty:'Әзірге сабақ жоқ — оқытушы оларды әлі жарияламаған.',subjects:{python:'Бағдарламалау',math:'Жоғары математика'},
     partsBad:'Жауаптың қате бөлігі белгіленді.',saved:'Сақталды',notSaved:'Сақталмайды (демо)',
     help:'🙋 Көмек керек',helpTitle:'Кураторға не түсініксіз екенін жазыңыз',helpPh:'Мысалы: 1000 неге шартқа кірмейтінін түсінбеймін',send:'Жіберу',cancel:'Болдырмау',
-    helpSent:'Жіберілді — куратор хабарламаңызды көреді.',helpDemo:'Кураторға жеке сілтеме арқылы кіріп, келісім бергеннен кейін жазуға болады.',
+    helpSent:'Жіберілді — куратор хабарламаңызды көреді.',helpSentBot:'Жіберілді. Куратор хабарламаңызды көреді. Жауап Telegram-ға, бот чатына келеді.',helpDemo:'Кураторға жеке сілтеме арқылы кіріп, келісім бергеннен кейін жазуға болады.',
     noInput:'input() мұнда жұмыс істемейді: деректер тапсырма кодында бар.',
     labPick:'Жауап нұсқасын таңдаңыз — тексермес бұрын оны осы жерде сынап көріңіз.',labIn:'Мән',labOut:'Бағдарлама не есептейді',
     labNote:'Шарттағы ережемен салыстыр: бағдарлама қай мәнде қателеседі?',labAdd:'Сынау',labYour:'өзіңнің',
@@ -1553,16 +1553,28 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
     if(a==='tsend'){const t=tutorOf(s),q=(t.draft||'').trim();if(!q){focusIn(root.querySelector('[data-tq]'));return}askTutor(s,'chat',{question:q.slice(0,500)},q.slice(0,500));return}
   }
   function focusHelp(){focusIn(root.querySelector('[data-help]'),true)}
+  // Ответ на «Нужна помощь» педагог присылает через бота (helpReply.ts). Если бот ещё не может писать участнику,
+  // Telegram спросит разрешение, за один заход в приложение не больше раза (initDataUnsafe после ответа не меняется).
+  // Отказ, старый Telegram или окно без ответа обращение не останавливают. true: бот точно может писать, тогда
+  // участнику обещаем ответ в чате с ботом (helpSentBot), иначе прежний текст.
+  let botAsked=false,botOk=false;
+  function allowBot(){return new Promise(res=>{const u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
+    if(u&&u.allows_write_to_pm){res(true);return}
+    if(botAsked){res(botOk);return}
+    if(!u||!tg.requestWriteAccess||!tg.isVersionAtLeast||!tg.isVersionAtLeast('6.9')){res(false);return}
+    botAsked=true;
+    const t=setTimeout(()=>res(false),20000);try{tg.requestWriteAccess(ok=>{clearTimeout(t);botOk=!!ok;res(botOk)})}catch(e){clearTimeout(t);res(false)}})}
   async function sendHelp(btn){
     const ta=root.querySelector('[data-help]');const text=(ta&&ta.value||'').trim();if(!text){focusIn(ta);return}
     const isName=S.helpOpen==='__name';const s=S.lesson&&S.lesson.steps[S.idx];
     const full=isName||!s?text:`Шаг «${s.title}»: ${text}`; // урок куратор видит отдельно (lesson_id)
     btn.disabled=true;
+    const bot=!isName&&await allowBot();
     const r=await api('/api/help',{method:'POST',body:JSON.stringify({kind:isName?'name_error':'help',text:full.slice(0,1000),lesson_id:!isName&&S.lesson?S.lesson.id:undefined})}).catch(()=>null);
     btn.disabled=false;
     if(!r){say(T.fail);return}
     if(!r.ok){say(srvMsg(r));return}
-    S.helpOpen=null;say(isName?T.nameSent:T.helpSent);redrawView();
+    S.helpOpen=null;say(isName?T.nameSent:bot?T.helpSentBot:T.helpSent);redrawView();
   }
   function keepInputs(){root.querySelectorAll('[data-in]').forEach(el=>{const s=S.lesson.steps[S.idx];(S.sel[s.id]=S.sel[s.id]||{})[el.dataset.in]=el.value})}
 
