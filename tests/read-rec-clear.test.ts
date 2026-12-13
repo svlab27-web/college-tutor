@@ -13,7 +13,8 @@ const learn = readFileSync(resolve(__dirname, '..', '..', 'app', 'learn.js'), 'u
 
 test('после записи: большая кнопка «Послушать себя» и подсказка сравнить на слух', () => {
   assert.match(learn, /cmp:'Сравните на слух: Брик и вы\.'/);
-  assert.match(learn, /const hint=x\.noMic\|\|\(dict\|\|x\.miss\|\|x\.tr\?'':x\.rec&&brik\(\)\?R\.cmp:!x\.heard\?R\.first\(brik\(\)\):''\);/);
+  // записал, но Брика ещё не слушал: сначала «послушайте и отметьте» (read-rec-hint.test.ts), после Брика: сравнить на слух
+  assert.match(learn, /const hint=x\.noMic\|\|\(dict\|\|x\.miss\|\|x\.tr\?'':toListen\?R\.after\(brik\(\)\):x\.rec&&brik\(\)\?R\.cmp:!x\.heard\?R\.first\(brik\(\)\):''\);/);
   assert.match(learn, /\+\(hint\?`<p class="rd-first">\$\{hint\}<\/p>`:''\)/);
   assert.match(learn, /\.rd-mineb\{flex:1;background:#fff3e8;color:#a34700;border:2px solid #ff7a1a;font-weight:700\}/);
 });

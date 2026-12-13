@@ -1010,7 +1010,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // Звук — голос браузера (en-GB, медленно) как заглушка до записей диктора.
   const R={first:b=>`Сначала прочитайте сами, потом нажмите «${b?R.listenBrik:R.listen}» и отметьте, верно ли прочитали.`,of:(k,n,m)=>`${m==='letters'?'Звук':m==='phrase'?'Фраза':'Слово'} ${k} из ${n}`,retry:'Ещё раз: то, что не получилось',listen:'▶ Послушать',listenBrik:'▶ Послушать Брика',ok:'✓ Прочитал(а) верно',miss:'✗ Ошибся',show:'Показать ответ',
     secret:'секретное слово: без перевода, читаем по звукам',again:m=>m==='letters'?'Повторите звук ещё раз вслух, медленно. Этот звук я верну в конце серии.':m==='phrase'?'Прочитайте фразу ещё раз вслух, медленно, слово за словом.':'Прочитайте ещё раз вслух, медленно, по звукам. Это слово я верну в конце серии.',
-    rec:'Записать себя',recAgain:'Ещё раз',recing:n=>`Говорите: ${n}`,mine:'▶ Послушать себя',cmp:'Сравните на слух: Брик и вы.',noMic:'Микрофон недоступен: проверьте разрешение.',noMicDesk:'В Telegram на компьютере микрофон не работает. Откройте курс в Telegram на телефоне или в Telegram Web в браузере.',
+    rec:'Записать себя',recAgain:'Ещё раз',recing:n=>`Говорите: ${n}`,mine:'▶ Послушать себя',cmp:'Сравните на слух: Брик и вы.',
+    after:b=>`Теперь нажмите «${b?R.listenBrik:R.listen}» и сравните. Потом отметьте, верно ли прочитали.`,noMic:'Микрофон недоступен: проверьте разрешение.',noMicDesk:'В Telegram на компьютере микрофон не работает. Откройте курс в Telegram на телефоне или в Telegram Web в браузере.',
     tapSay:m=>`Нажмите на ${m==='letters'&&brik()?'кирпичик':m==='phrase'?'фразу':m==='letters'?'звук':'слово'}, чтобы послушать.`,redo:'↻ Пройти шаг ещё раз',noVoice:'Звук недоступен в этом браузере.',
     saving:'Сохраняю…',saveFail:'Не получилось сохранить: нет связи.',saveAgain:'Сохранить ещё раз',clean:'Молодец, без ошибок',missN:n=>`Ошибок в серии: ${n}. Трудные слова отмечены, нажмите на слово, чтобы послушать ещё раз.`,
     dictDone:'Сверьте записи в тетради. Ошибки здесь не считаются: это тренировка руки и уха.',
@@ -1187,7 +1188,10 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     // один пункт в шаге — счётчика «1 из 1» нет (Светлана 12.12: тавтология); строка повтора «Ещё раз…» остаётся
     const cnt=its.length<2&&!retry?'':`<div class="rd-cnt"><span>${retry?R.retry:R.of(x.p+1,its.length,it._mode||r.mode)}</span><span class="rd-dots" aria-hidden="true">${its.map((_,j)=>`<span class="${x.ok[j]===true?'hit':x.ok[j]===false?'half':''}${j===i?' now':''}"></span>`).join('')}</span></div>`;
     const tr=x.tr&&it.tr?`<div class="rd-tr">${it.pic?`<span class="rd-pic" aria-hidden="true">${esc(it.pic)}</span>`:''}${r.mode==='phrase'?esc(it.tr):`<b>${esc(it.text)}</b> — ${esc(it.tr)}`}</div>`:'';
-    const listen=`<button type="button" class="btn secondary" data-act="rdplay">${brik()?R.listenBrik:R.listen}</button>`,next=`<button type="button" class="btn primary" data-act="rdnext">${T.next}</button>`;
+    // записал себя, а образец ещё не слушал: кнопки отметки появятся только после него, поэтому «Послушать» выделяем
+    // (прогон 13.12, замечание Эльвиры: на этом месте застревали). Те же карточки у звуков, слов, фраз и урока «сложнее всего»
+    const toListen=!dict&&!x.miss&&!x.tr&&!!x.rec&&!x.heard;
+    const listen=`<button type="button" class="btn ${toListen?'primary':'secondary'}" data-act="rdplay">${brik()?R.listenBrik:R.listen}</button>`,next=`<button type="button" class="btn primary" data-act="rdnext">${T.next}</button>`;
     // «Записать себя» (Светлана 12.12): большая оранжевая кнопка цвета кубика Брика с микрофоном, в одном ряду с «Послушать» и того же размера
     const recb=dict?'':`<button type="button" class="btn rd-recb${x.recing?' on':''}" data-act="rdrec" ${x.recing?'disabled':''}>${MIC}<span>${x.recing?R.recing(x.recLeft||3):x.rec?R.recAgain:R.rec}</span></button>`;
     let acts;
@@ -1196,8 +1200,9 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
     else if(dict)acts=!x.heard?listen:!x.shown?listen+`<button type="button" class="btn primary" data-act="rdshow">${R.show}</button>`:next;
     else acts=listen+recb+(x.heard?`<button type="button" class="btn primary" data-act="rdok">${R.ok}</button><button type="button" class="btn secondary rd-missb" data-act="rdmiss">${R.miss}</button>`:'');
     const rec=!dict&&x.rec?`<div class="rd-rec"><button type="button" class="btn rd-mineb" data-act="rdmine">${R.mine}</button></div>`:'';
-    // подсказка над кнопками: до записи — «сначала сами», после записи в уроке с Бриком — сравнить на слух
-    const hint=x.noMic||(dict||x.miss||x.tr?'':x.rec&&brik()?R.cmp:!x.heard?R.first(brik()):'');
+    // подсказка над кнопками: до записи «сначала сами»; записал, образец не слушал: послушать и отметить;
+    // всё послушал, в уроке с Бриком: сравнить на слух
+    const hint=x.noMic||(dict||x.miss||x.tr?'':toListen?R.after(brik()):x.rec&&brik()?R.cmp:!x.heard?R.first(brik()):'');
     return (x.p===0&&!x.heard?tSay('listen',pr(s.prompt)):`<p class="lv-prompt">${pr(s.prompt)}</p>`)+cnt
       +`<div class="rd-card">${it.secret?`<div class="rd-secret">★ ${R.secret}</div>`:''}${rdBig(r,it,x)}${it.cue?`<div class="rd-cue">${esc(it.cue)}</div>`:''}${tr}</div>`
       +(x.miss?tSay('hint',R.again(it._mode||r.mode),'miss'):'')+(hint?`<p class="rd-first">${hint}</p>`:'')+`<div class="actions rd-acts">${acts}</div>`+rec}
