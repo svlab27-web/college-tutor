@@ -51,6 +51,8 @@ export interface RosterFields {
 }
 
 const NAME = /^[\p{L}][\p{L}\p{M}' .-]{1,118}[\p{L}.]$/u;
+/** Знаки, которых в ФИО быть не может: смайлики, цифры и прочее (подсказка в ошибке, прогон 13.12) */
+const NAME_JUNK = /[^\p{L}\p{M}' .\s-]/u;
 
 // Год рождения: в колледже — с 1950 (студенты и взрослые на курсах); у эксперта покупатели бывают и старше
 // (ревью Эльвиры 63174) — с 1920. Верх — 2020 у обоих (check в базе: 002, 004, расширены в 014).
@@ -64,7 +66,8 @@ export function rosterFields(body: Record<string, unknown>, required: boolean): 
   if ('full_name' in body || required) {
     const name = typeof body.full_name === 'string' ? body.full_name.trim().replace(/\s+/g, ' ') : '';
     if (!NAME.test(name) || !name.includes(' ')) {
-      throw new HttpError(400, 'bad_name', 'ФИО: фамилия и имя буквами, до 120 символов.');
+      const junk = NAME_JUNK.test(name) ? ' Уберите смайлики, цифры и другие значки.' : '';
+      throw new HttpError(400, 'bad_name', `ФИО: фамилия и имя буквами, до 120 символов.${junk}`);
     }
     out.full_name = name;
   }

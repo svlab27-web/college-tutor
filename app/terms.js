@@ -117,6 +117,14 @@
     read:'Согласие на обработку данных: прочитать',agree:'Принимаю согласие на обработку персональных данных',
     go:'Начать курс',needName:'Напишите фамилию и имя.',needAgree:'Отметьте согласие на обработку данных.',
     fail:'Не получилось отправить. Проверьте интернет и попробуйте ещё раз.'};
+  // Имя из профиля Telegram для поля «Фамилия и имя»: только то, что примет сервер (NAME в api/_lib/curator.ts):
+  // буквы, пробел, апостроф, точка, дефис. Смайлики и цифры в именах Telegram частые, с ними анкета не проходила
+  // (прогон 13.12, замечание Эльвиры). В начале только буква, в конце буква или точка.
+  Ed.nameFromTg=function(u){
+    const raw=[u&&u.last_name,u&&u.first_name].filter(x=>typeof x==='string').join(' ');
+    return raw.replace(/[^\p{L}\p{M}' .-]+/gu,' ').replace(/\s+/g,' ').trim()
+      .replace(/^[^\p{L}]+/u,'').replace(/[^\p{L}.]+$/u,'').slice(0,120).replace(/[^\p{L}.]+$/u,'');
+  };
   Ed.joinForm=function(me){
     if(document.getElementById('ed-gate'))return;
     Ed.gate('link','ru'); // фон и скрытие остального — как у заглушки; содержимое меняем на анкету
@@ -125,7 +133,7 @@
       const title=(me.join&&me.join.group&&me.join.group.title)||'';
       const C=Ed.TERMS&&Ed.TERMS.consent?Ed.TERMS.consent(Ed.school).ru:null,paras=C&&Array.isArray(C.adultText)?C.adultText:[];
       const tu=(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initDataUnsafe&&window.Telegram.WebApp.initDataUnsafe.user)||{};
-      const tgName=[tu.last_name,tu.first_name].filter(x=>typeof x==='string'&&x.trim()).join(' ').trim().slice(0,120);
+      const tgName=Ed.nameFromTg(tu);
       g.style.placeItems='start center';g.style.overflow='auto';g.style.textAlign='left';
       const fs='display:block;width:100%;box-sizing:border-box;border:1.5px solid #D9D1BF;border-radius:12px;padding:11px 12px;font-size:16px;font-family:inherit;background:#fff;color:inherit;margin-top:6px';
       g.innerHTML=`<form id="jf" novalidate style="max-width:420px;width:100%;margin:8px auto 24px">
