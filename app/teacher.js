@@ -194,9 +194,9 @@ document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='
 
 function renderTabs(){const H=LIVE&&LIVE.help&&LIVE.help[LIVE.gid];const open=LIVE?(Array.isArray(H)?H.filter(h=>h.status==='new').length:0):S.help.filter(h=>!h.done).length;
   document.getElementById('tabs').innerHTML=Object.entries(T.tabs).map(([k,v])=>`<button type="button" data-tab="${k}" class="${k===tab?'active':''}">${v}${k==='help'&&open?`<span class="count">${open}</span>`:''}</button>`).join('')}
-document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;MP.card=null;if(tab==='roster'&&LIVE&&LIVE.cl&&LIVE.gid&&!(LIVE.cl[LIVE.gid]||{}).loading)delete LIVE.cl[LIVE.gid];if(tab==='progress'&&LIVE&&LIVE.gid&&LIVE.pr[LIVE.gid]!=='loading')delete LIVE.pr[LIVE.gid];if(tab==='help'&&LIVE&&LIVE.gid&&LIVE.help[LIVE.gid]!=='loading')delete LIVE.help[LIVE.gid];render();window.scrollTo({top:0})}});
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;MP.card=null;if(tab==='roster'&&LIVE&&LIVE.cl&&LIVE.gid&&!(LIVE.cl[LIVE.gid]||{}).loading)delete LIVE.cl[LIVE.gid];if((tab==='progress'||tab==='mats')&&LIVE&&LIVE.gid&&LIVE.pr[LIVE.gid]!=='loading')delete LIVE.pr[LIVE.gid];if(tab==='help'&&LIVE&&LIVE.gid&&LIVE.help[LIVE.gid]!=='loading')delete LIVE.help[LIVE.gid];render();window.scrollTo({top:0})}});
 function groupSelect(){return `<select class="i" id="grp" aria-label="${T.group}">${S.groups.map(g=>`<option value="${g.id}" ${g.id===cur?'selected':''}>${esc(g.name)} · ${T.subjects[g.subject]}</option>`).join('')}</select>`}
-function render(){renderTabs();document.getElementById('view').innerHTML=({groups,roster,progress,plan,tasks,help,aicheck,report})[tab]()+(LIVE&&(tab==='roster'||tab==='progress'||tab==='help'||tab==='aicheck'||tab==='report')?'':`<p class="note">${T.demoNote}</p>`)}
+function render(){renderTabs();document.getElementById('view').innerHTML=({groups,roster,progress,mats,plan,tasks,help,aicheck,report})[tab]()+(LIVE&&(tab==='roster'||tab==='progress'||tab==='mats'||tab==='help'||tab==='aicheck'||tab==='report')?'':`<p class="note">${T.demoNote}</p>`)}
 
 // ── Экраны ──────────────────────────────────────────────────
 function groups(){const till=g=>fmtDate(g.created+g.days*864e5);
@@ -415,7 +415,7 @@ function loadProgress(gid){LIVE.pr[gid]='loading';
   .then(([r,ls])=>{if(ls&&Array.isArray(ls.lessons)){const pub=ls.lessons.filter(l=>l.is_published),ids=new Set(pub.map(l=>l.id));
       r.lessons=pub.map(l=>({...(r.lessons||[]).find(x=>x.id===l.id)||{},id:l.id,title:l.title,week:l.week,order:l.order,steps_total:l.steps_total}));
       (r.students||[]).forEach(s=>{for(const id of Object.keys(s.lessons||{}))if(!ids.has(id))delete s.lessons[id]})}
-    LIVE.pr[gid]=r;if(tab==='progress'&&LIVE.gid===gid)render()}).catch(e=>{LIVE.pr[gid]='error';if(tab==='progress')render();toast(e.message||T.errGeneric)})}
+    LIVE.pr[gid]=r;if((tab==='progress'||tab==='mats')&&LIVE.gid===gid)render()}).catch(e=>{LIVE.pr[gid]='error';if(tab==='progress'||tab==='mats')render();toast(e.message||T.errGeneric)})}
 function liveProgress(){
   if(!LIVE.gid)return `<h1>${T.progressTitle}</h1><div class="card muted">${T.noGroups}</div>`;
   const sel=`<select class="i" id="lgrp" aria-label="${T.group}">${LIVE.groups.map(x=>`<option value="${x.id}" ${x.id===LIVE.gid?'selected':''}>${esc(x.title)}</option>`).join('')}</select>`;
@@ -457,6 +457,7 @@ const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейч�
   levelOf:(a,b)=>`уровень ${a} из ${b}`,allLevels:'все уровни пройдены',medalDone:'🏅 урок пройден',
   whereTitle:'Где сейчас участники',whereLine:(n,t)=>`${n} ${plural(n,['участник','участника','участников'])}: ${t}`,whereNone:'Пока никто не в пути: урок ещё не начинали или уже прошли.',
   luk:n=>`Тир: ${n} ${plural(n,['вопрос','вопроса','вопросов'])}`,
+  matsTab:'Материалы',matsHead:'Материалы курса',
   matsTitle:'Материалы урока',matsSub:'Из чего состоит урок, по уровням. Видео и файлы загружаете здесь: вы сами или тот, кто помогает вам с курсом.',
   vFile:(t,s)=>`Загружено: ${t}${s?`, ${s}`:''}`,vLink:h=>`Ссылка: ${h}`,vFromLesson:'Видео по ссылке из урока',vNone:'Видео пока нет',vPart:(k,n,a,b)=>`Часть ${k} из ${n}: ${a}–${b}`,vInherit:k=>`Видео то же, что у части ${k}: загружать отдельно не нужно`,
   upBot:'Загрузить через бота',upLink:'Вставить ссылку',upDel:'Удалить',upSave:'Сохранить',upCancel:'Отмена',linkPh:'https://… (YouTube, Kinescope, Vimeo, Google Диск, Аксель)',
@@ -479,6 +480,7 @@ const TM={ru:{lesson:'Урок',legendDone:'пройден',legendCur:'сейч�
   levelOf:(a,b)=>`деңгей ${a}/${b}`,allLevels:'барлық деңгей өтілді',medalDone:'🏅 сабақ өтілді',
   whereTitle:'Қатысушылар қазір қайда',whereLine:(n,t)=>`${n} қатысушы: ${t}`,whereNone:'Әзірге ешкім жолда емес: сабақ басталмаған немесе өтілген.',
   luk:n=>`Садақ: ${n} сұрақ`,
+  matsTab:'Материалдар',matsHead:'Курс материалдары',
   matsTitle:'Сабақ материалдары',matsSub:'Сабақ деңгейлер бойынша неден тұрады. Бейне мен файлдарды осында жүктейсіз: өзіңіз немесе курсқа көмектесетін адам.',
   vFile:(t,s)=>`Жүктелді: ${t}${s?`, ${s}`:''}`,vLink:h=>`Сілтеме: ${h}`,vFromLesson:'Сабақтағы сілтеме бойынша бейне',vNone:'Бейне әзірге жоқ',vPart:(k,n,a,b)=>`${n} бөлімнің ${k}-бөлімі: ${a}–${b}`,vInherit:k=>`Бейне ${k}-бөлімдегідей: бөлек жүктеудің қажеті жоқ`,
   upBot:'Бот арқылы жүктеу',upLink:'Сілтеме қою',upDel:'Жою',upSave:'Сақтау',upCancel:'Болдырмау',linkPh:'https://… (YouTube, Kinescope, Vimeo, Google Диск, Аксель)',
@@ -531,7 +533,7 @@ function mapProgress(L,rows,hoursAgo){
   if(MP.card){const r=rows.find(x=>x.s.id===MP.card);if(r)return mapCard(r,l,withMap,hoursAgo);MP.card=null}
   // «нужна поддержка» — по выбранному уроку, а не по всем: иначе плитка и список расходятся
   const M=rows.map(r=>{const x=(r.s.lessons||{})[l.id];return {r,m:mapOf(l,x),stuck:stuckIn(x,hoursAgo)?[TM.whyLine(x.attempts||0,x.hints_used||0)]:[]}});
-  const sel=withMap.length>1?`<div class="row" style="margin-bottom:10px"><div class="grow"><select class="i" id="lmap" aria-label="${TM.lesson}">${withMap.map(x=>`<option value="${esc(x.id)}" ${x.id===l.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div></div>`:`<p style="margin:0 0 10px"><b>${esc(l.title)}</b></p>`;
+  const sel=lessonSel(withMap,l);
   const tiles=`<div class="tiles"><div class="tile"><b>${rows.length}</b><span>${TP.students}</span></div><div class="tile"><b>${M.filter(x=>x.m.started).length}</b><span>${TM.started}</span></div><div class="tile"><b>${M.filter(x=>x.m.medal).length}</b><span>${TM.medals}</span></div><div class="tile ${M.some(x=>x.stuck.length)?'alert':''}"><b>${M.filter(x=>x.stuck.length).length}</b><span>${TM.support}</span></div></div>`;
   // Без рейтинга: сначала те, кому нужна поддержка, дальше по имени
   const order=M.slice().sort((a,b)=>(b.stuck.length?1:0)-(a.stuck.length?1:0)||String(a.r.s.full_name||'').localeCompare(String(b.r.s.full_name||''),lang==='kk'?'kk':'ru'));
@@ -542,7 +544,24 @@ function mapProgress(L,rows,hoursAgo){
     <p class="muted" style="margin:8px 0 0">${TM.noRank}</p></div>`;
   const ss=stagesOf(l),where=ss.map((v,i)=>({v,i,n:M.filter(x=>x.m.cur===i).length})).filter(x=>x.n);
   const whereCard=`<div class="card"><b>${TM.whereTitle}</b>${where.length?where.map(x=>`<div class="muted" style="margin-top:6px">${TM.whereLine(x.n,`${TM.levelOf(x.i+1,ss.length)}, ${stName(l,x.v)}`)}</div>`).join(''):`<div class="muted" style="margin-top:6px">${TM.whereNone}</div>`}</div>`;
-  return sel+tiles+list+hardFlow(rows)+whereCard+matsCard(l)}
+  return sel+tiles+list+hardFlow(rows)+whereCard}
+const lessonSel=(ls,l)=>ls.length>1?`<div class="row" style="margin-bottom:10px"><div class="grow"><select class="i" id="lmap" aria-label="${TM.lesson}">${ls.map(x=>`<option value="${esc(x.id)}" ${x.id===l.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div></div>`:`<p style="margin:0 0 10px"><b>${esc(l.title)}</b></p>`;
+// Раздел «Материалы» (Светлана 13.12: «не вижу в кабинете раздел, где загружаются материалы»): раньше «Материалы урока» стояли
+// в самом низу «Прогресса» и пропадали, пока в потоке нет участников. Теперь своя вкладка: загружать видео и файлы можно до первых
+// участников. Данные те же — GET /api/curator/progress потока (уроки, files, can_upload, files_ready)
+function mats(){const head=`<h1>${TM.matsHead}</h1>`;
+  if(!LIVE)return head+`<div class="card muted">${TP.loading}</div>`;
+  if(!LIVE.gid)return head+`<div class="card muted">${T.noGroups}</div>`;
+  const grp=LIVE.groups.length>1?`<div class="row" style="margin-bottom:10px"><div class="grow"><select class="i" id="lgrp" aria-label="${T.group}">${LIVE.groups.map(x=>`<option value="${x.id}" ${x.id===LIVE.gid?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div></div>`:'';
+  const P=LIVE.pr[LIVE.gid];
+  if(P===undefined)loadProgress(LIVE.gid);
+  if(P==='error')return head+grp+`<div class="card"><p class="muted">${T.errGeneric}</p><button class="btn secondary" data-act="lretry">${TP.retry}</button></div>`;
+  if(!P||P==='loading')return head+grp+`<div class="card muted">${TP.loading}</div>`;
+  const ls=(P.lessons||[]).filter(l=>Array.isArray(l.levels)&&l.levels.length);
+  if(!ls.length)return head+grp+`<div class="card muted">${TP.noLessons}</div>`;
+  if(!ls.some(l=>l.id===MP.lesson))MP.lesson=ls[0].id;
+  const l=ls.find(x=>x.id===MP.lesson);
+  return head+grp+lessonSel(ls,l)+matsCard(l)}
 // E2a: «Материалы урока» с загрузкой — видео у шагов-видео (файл через бота или ссылка), файлы для участников
 function matsCard(l){
   const lv=l.levels,fs=Array.isArray(l.files)?l.files:[],ready=!!(LIVE&&LIVE.pr[LIVE.gid]&&LIVE.pr[LIVE.gid].files_ready&&l.can_upload);
@@ -1021,6 +1040,7 @@ else{
     if(!ed.expert){edShow();return}
     Ed.apply('cab',T,lang,'T');Ed.apply('cab',TA,lang,'TA');Ed.apply('cab',TH,lang,'TH');Ed.apply('cab',TP,lang,'TP');Ed.apply('cab',RT,lang,'RT');Ed.apply('cab',CT,lang,'CT');
     ['groups','plan','tasks'].forEach(k=>delete T.tabs[k]); // демо-вкладки колледжа
+    T.tabs=Object.fromEntries(Object.entries(T.tabs).flatMap(e=>e[0]==='progress'?[e,['mats',TM.matsTab]]:[e])); // «Материалы» — после «Прогресса»
     if(!T.tabs[tab])tab='roster';
     document.querySelectorAll('[data-t]').forEach(el=>{el.textContent=T[el.dataset.t]});
     document.title=T.docTitle;

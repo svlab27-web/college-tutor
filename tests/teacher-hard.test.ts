@@ -100,7 +100,7 @@ test('«Трудное у потока»: сколько участников и
 });
 
 test('разметка: «Трудное у потока» после списка участников, в карточке — после «Почему нужна поддержка»; сноска с отметками', () => {
-  assert.match(teacher, /return sel\+tiles\+list\+hardFlow\(rows\)\+whereCard\+matsCard\(l\)\}/);
+  assert.match(teacher, /return sel\+tiles\+list\+hardFlow\(rows\)\+whereCard\}/); // «Материалы урока» — своя вкладка (teacher-mats-tab.test.ts)
   assert.match(teacher, /\$\{hardCard\(r\)\}\n\s*<h3 style="margin:14px 0 6px;font-size:15px">\$\{TM\.path\}<\/h3>/);
   assert.match(teacher, /\$\{hardCard\(r\)\?TM\.noAnswersHard:TM\.noAnswers\}/);
   assert.equal(cab().TM.noAnswersHard, 'Ответы участника здесь не показываем, только путь по уроку, звёзды и отметки «✗ Ошибся».');
