@@ -301,6 +301,8 @@ function liveStart(){api('GET','/curator/groups').then(r=>{LIVE={groups:r.groups
   if(repGroups().length)T.tabs.report=RT.tab; // отчёт — педагогу своих пар, методисту и администратору — любых
   if(LIVE.gid)loadHelp(LIVE.gid); // счётчик на вкладке
   const badge=document.querySelector('.demo-badge');if(badge)badge.hidden=true; // данные настоящие — не «Демо»
+  if(HELP_OPEN&&T.tabs.help){const g=LIVE.groups.find(x=>x.id===HELP_OPEN.group);if(g&&g.id!==LIVE.gid){LIVE.gid=g.id;loadHelp(g.id)}
+    tab='help';LIVE.ok=true;edUngate();render();edShow();if(LIVE.gid)loadLive().catch(()=>{});return}
   if(REP.open&&T.tabs.report){tab='report';LIVE.ok=true;edUngate();render();edShow();if(LIVE.gid)loadLive().catch(()=>{});return}
   if(LIVE.gid)return loadLive().catch(noList).then(()=>{tab='roster';LIVE.ok=true;edUngate();render();edShow()});tab='roster';LIVE.ok=true;edUngate();render();edShow()}).catch(e=>{LIVE_ERR=e;edFail()})}
 if(inTg)liveStart();
@@ -363,10 +365,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 // ── Обращения на настоящих данных (GET/PATCH /api/curator/help) ──
 const TH={ru:{nameErr:'Ошибка в ФИО',help:'Нужна помощь',lesson:'Урок',done:'Решено',undo:'Вернуть',showAll:'Показать решённые',hideAll:'Скрыть решённые',
   sub:'Студенты нажали «Нужна помощь» в уроке или сообщили об ошибке в ФИО. Ошибку в ФИО исправьте во вкладке «Студенты» — обращение закроется само.',
-  write:'Написать в Telegram — скоро; пока ответьте студенту лично или на паре.'},
+  write:'Написать в Telegram — скоро; пока ответьте студенту лично или на паре.',
+  tgOn:'✓ Бот сообщает вам в Telegram о новых обращениях: имя студента, группа, урок и шаг. Текст обращения только здесь. С 22:00 до 8:00 сообщения приходят без звука.',
+  tgOff:'Бот пока не сообщает вам о новых обращениях',tgSub:'Когда студент нажмёт «Нужна помощь», бот сразу пришлёт вам в Telegram его имя, группу, урок и шаг. Сам текст обращения будет только здесь. Чтобы бот мог вам писать, нажмите «Подключить».'},
  kk:{nameErr:'Аты-жөндегі қате',help:'Көмек керек',lesson:'Сабақ',done:'Шешілді',undo:'Қайтару',showAll:'Шешілгендерді көрсету',hideAll:'Шешілгендерді жасыру',
   sub:'Студенттер сабақта «Көмек керек» батырмасын басты немесе аты-жөндегі қате туралы хабарлады. Аты-жөндегі қатені «Студенттер» бөлімінде түзетіңіз — өтініш өзі жабылады.',
-  write:'Telegram-ға жазу — жақында; әзірге студентке жеке немесе сабақта жауап беріңіз.'}}[lang];
+  write:'Telegram-ға жазу — жақында; әзірге студентке жеке немесе сабақта жауап беріңіз.',
+  tgOn:'✓ Бот сізге Telegram-да жаңа өтініштер туралы хабарлайды: студенттің аты-жөні, тобы, сабақ және қадам. Өтініш мәтіні тек осында. 22:00-ден 8:00-ге дейін хабарламалар дыбыссыз келеді.',
+  tgOff:'Бот сізге жаңа өтініштер туралы әзірге хабарламайды',tgSub:'Студент «Көмек керек» батырмасын басқанда, бот сізге Telegram-ға бірден оның аты-жөнін, тобын, сабағы мен қадамын жібереді. Өтініш мәтіні тек осында болады. Бот сізге жаза алуы үшін «Қосу» батырмасын басыңыз.'}}[lang];
 let HELP_ALL=false;
 function loadHelp(gid){LIVE.help[gid]='loading';api('GET','/curator/help?group_id='+encodeURIComponent(gid)+'&status=all')
   .then(r=>{LIVE.help[gid]=r.requests||[];if(LIVE.gid===gid)render()}).catch(e=>{LIVE.help[gid]='error';if(tab==='help'){render();toast(e.message||T.errGeneric)}})}
@@ -374,8 +380,11 @@ function liveHelp(){
   if(!LIVE.gid)return `<h1>${T.helpTitle}</h1><div class="card muted">${T.noGroups}</div>`;
   const sel=`<select class="i" id="lgrp" aria-label="${T.group}">${LIVE.groups.map(x=>`<option value="${x.id}" ${x.id===LIVE.gid?'selected':''}>${esc(x.title)}</option>`).join('')}</select>`;
   if(REP.tg===null)loadTg();
-  // #88: куратору группы с тьютором — тревожные вопросы в Telegram (подключить и «Когда присылать»)
-  const cc=REP.tg&&REP.tg.crisis_needed?`<div class="card">${REP.tg.connected?`<span class="muted">${CT.on}</span>${winCard('crisis')}`:`<div class="row"><div class="grow"><b>${CT.off}</b><div class="muted">${CT.sub}</div>${REP.tg.crisis_waiting?`<div class="muted"><b>${CT.waiting(REP.tg.crisis_waiting)}</b></div>`:''}</div><button class="btn primary" data-act="rtg">${RT.tgBtn}</button></div>`}</div>`:'';
+  // Telegram: новые обращения (helpNotify.ts): всем, кто видит вкладку; куратору группы с тьютором ещё и тревожные (#88)
+  // и «Когда присылать». Не подключён: одна карточка и одна кнопка на оба вида сообщений.
+  const tgS=REP.tg&&typeof REP.tg==='object'?REP.tg:null,cr=!!(tgS&&tgS.crisis_needed),hp=!!(tgS&&tgS.help_on);
+  const cc=!tgS||!(hp||cr)?'':tgS.connected?`<div class="card">${hp?`<span class="muted">${TH.tgOn}</span>`:''}${cr?`<div class="muted"${hp?' style="margin-top:8px"':''}>${CT.on}</div>${winCard('crisis')}`:''}</div>`
+    :`<div class="card"><div class="row"><div class="grow"><b>${hp?TH.tgOff:CT.off}</b><div class="muted">${[hp?TH.tgSub:'',cr?CT.sub:''].filter(Boolean).join(' ')}</div>${cr&&tgS.crisis_waiting?`<div class="muted"><b>${CT.waiting(tgS.crisis_waiting)}</b></div>`:''}</div><button class="btn primary" data-act="rtg">${RT.tgBtn}</button></div></div>`;
   // администратору колледжа — кто не получит тревожные (ревью Эльвиры #104)
   if(LIVE.admin&&!CV.busy&&Date.now()-CV.at>60000)loadCov(); // раз в минуту, пока открыта вкладка: куратор мог подключиться
   const cv=LIVE.admin&&CV.data&&CV.data.mode==='on'?covCard(CV.data):'';
@@ -656,6 +665,8 @@ const REP={gid:null,subj:null,period:'day',date:null,data:{},tg:null,asked:false
 // Кнопка «Открыть отчёт» из Telegram: ?view=report&period=day|week&date=YYYY-MM-DD
 (function(){const q=new URLSearchParams(location.search);if(q.get('view')!=='report')return;REP.open=true;
   if(q.get('period')==='week')REP.period='week';const d=q.get('date')||'';if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d&&d<=kzToday())REP.date=d})();
+// Кнопка «Открыть обращения» из Telegram (helpNotify.ts): ?view=help&group=<id>, вкладка «Обращения» этого потока
+const HELP_OPEN=(function(){const q=new URLSearchParams(location.search);return q.get('view')==='help'?{group:q.get('group')||''}:null})();
 const repAll=()=>!!(LIVE&&(LIVE.admin||LIVE.methodist));
 const repGroups=()=>LIVE?LIVE.groups.filter(g=>repAll()||(g.subjects||[]).length):[];
 const repSubjects=g=>{const all=LIVE.subjects||[];const ids=repAll()?all.map(s=>s.id):(g&&g.subjects)||[];return ids.map(id=>{const x=all.find(s=>s.id===id)||{};return{id,title:(lang==='kk'&&x.title_kk)||x.title||T.subjects[id]||id}})};

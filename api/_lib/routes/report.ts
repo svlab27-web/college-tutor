@@ -15,6 +15,7 @@ import { tutorMode } from '../tutorAccess';
 import { DEFAULT_CRISIS_WINDOW, DEFAULT_WINDOW, parseWindow, windowOf } from '../notifyWindow';
 import { readJson, requireIdentity } from '../session';
 import { requireGroup, requireStaff, staffGroups } from '../staff';
+import { helpAlertsOn } from '../helpNotify';
 
 const SUBJECT = /^[a-z][a-z0-9_-]{0,40}$/;
 
@@ -65,6 +66,7 @@ function dateDaysAgo(days: number): string {
 //               не off: ему придут тревожные вопросы студентов (#88) — карточка на вкладке «Обращения»;
 //               у эксперта — ещё и «Бережный режим» в этом потоке (D6, groups.careful_mode; нет колонки — false);
 //   crisis_waiting — сколько тревожных ждут отправки этому сотруднику (в т. ч. пока он не нажал «Подключить»);
+//   help_on: «Нужна помощь» бот пересылает педагогам потока (helpNotify.ts, HELP_ALERTS не off): карточка на «Обращениях»;
 //   connected — бот может писать: users.bot_write_at (ответ 403 при отправке его сбрасывает, reportSend.ts).
 // POST /api/teacher/telegram — педагог разрешил боту писать (Telegram.WebApp.requestWriteAccess → true).
 //   Проверить это на сервере нельзя; если разрешения на деле нет — следующая отправка получит 403 и снова «не подключены».
@@ -96,6 +98,7 @@ async function telegramStatus(sql: ReturnType<typeof db>, staffId: string) {
     needed: r.needed,
     crisis_needed: r.crisis_needed,
     crisis_waiting: r.crisis_waiting,
+    help_on: helpAlertsOn(),
     connected: r.connected,
     windows: { report: win(r.rf, r.rt), crisis: win(r.cf, r.ct, DEFAULT_CRISIS_WINDOW), default: DEFAULT_WINDOW, crisis_default: DEFAULT_CRISIS_WINDOW },
   };

@@ -1,10 +1,13 @@
 // POST /api/help — обращение к куратору: «нужна помощь» в уроке или «ошибка в ФИО».
 // Тело: { kind: 'help' | 'name_error', text, lesson_id? }. Пишем в help_requests группы студента.
-// Уведомление куратору в Telegram — позже (кабинет, #9).
+// «Нужна помощь» бот сразу пересылает педагогам потока: имя, урок и шаг, без текста (helpNotify.ts).
 
 import { db } from '../db';
+import { env } from '../env';
+import { notifyHelp } from '../helpNotify';
 import { HttpError, json } from '../http';
 import { consentVersion, profileStatus, todayInKazakhstan } from '../profile';
+import { telegramSender } from '../reportSend';
 import { readJson, requireIdentity } from '../session';
 import { consentFlags, requireUser } from '../users';
 
@@ -50,5 +53,11 @@ export async function postHelp(req: Request): Promise<Response> {
       ${kind === 'name_error' ? `Ошибка в ФИО: ${text}` : text}
     )
     returning id`;
+  // Обращение уже сохранено: сбой Telegram или базы при уведомлении участнику не показываем, только в лог
+  const token = env('BOT_TOKEN');
+  if (kind === 'help' && token) {
+    await notifyHelp(sql, request.id, { send: telegramSender(token), appUrl: env('APP_URL') })
+      .catch((e) => console.error('help notify', (e as Error)?.message));
+  }
   return json(200, { ok: true, id: request.id });
 }
