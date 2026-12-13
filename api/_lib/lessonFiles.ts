@@ -236,7 +236,21 @@ export function stepVideoFrom(f: LessonFile, viewerTg: number, base: Obj): Obj {
   return { kind: 'tg', src, url: null, file: f.id, chat: !src, ...keep };
 }
 
+// Ссылка в «Материалах урока» (kind 'link', slot 'lesson'): только https, иначе кнопки нет
+export const linkOut = (u: string | null): string | null => {
+  try {
+    const p = new URL(u ?? '');
+    return p.protocol === 'https:' && !p.username && !p.password ? p.href : null;
+  } catch {
+    return null;
+  }
+};
+
 export function lessonMaterial(f: LessonFile, viewerTg: number): Obj {
+  if (f.kind === 'link') {
+    const url = linkOut(f.url);
+    return { id: f.id, kind: 'link', title: f.title || KIND_TITLE.link, url, ...(f.note && f.note.trim() ? { note: f.note.trim() } : {}) };
+  }
   return {
     id: f.id,
     kind: f.kind,
