@@ -177,7 +177,8 @@ export function reportButton(appUrl: string, period: Period, lang: Lang) {
 
 export type SendResult = { ok: true } | { ok: false; permanent: boolean; code: string };
 
-export type Sender = (msg: { chat_id: number; text: string; button?: ReturnType<typeof reportButton> }, timeoutMs: number) => Promise<SendResult>;
+/** silent: без звука (disable_notification): обращение ночью, helpNotify.ts */
+export type Sender = (msg: { chat_id: number; text: string; button?: { text: string; web_app: { url: string } }; silent?: boolean }, timeoutMs: number) => Promise<SendResult>;
 
 /**
  * Разбор ответа Telegram: 403 (бот заблокирован / чат не открыт) и 400 «chat not found» — навсегда (blocked);
@@ -207,6 +208,7 @@ export function telegramSender(token: string, fetchImpl: typeof fetch = fetch): 
           parse_mode: 'HTML',
           link_preview_options: { is_disabled: true },
           ...(msg.button ? { reply_markup: { inline_keyboard: [[msg.button]] } } : {}),
+          ...(msg.silent ? { disable_notification: true } : {}),
         }),
         signal: AbortSignal.timeout(timeoutMs),
       });
