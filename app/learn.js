@@ -939,8 +939,8 @@ html[data-theme=dark] .lv-targets{background:linear-gradient(180deg,#26303f,#2a3
   // (пояснение к файлу пишет автор курса в кабинете, миграция 020)
   function matsHtml(){
     const fs=Array.isArray(S.lesson&&S.lesson.files)?S.lesson.files:[];if(!S.game&&!fs.length)return '';
-    const ic={video:'🎬',audio:'🎧',photo:'🖼',document:'📄'};
-    const btn=f=>{const src=ownSrc(f.src);return src?`<a class="btn secondary lv-small" href="${esc(src)}" target="_blank" rel="noopener" data-act="fopen">${T.matOpen}</a>`:`<button type="button" class="btn secondary lv-small" data-act="fsend" data-file="${esc(f.id)}">${T.matChat}</button>`};
+    const ic={video:'🎬',audio:'🎧',photo:'🖼',document:'📄',link:'🎁'};
+    const btn=f=>{if(f.kind==='link')return /^https:\/\//.test(f.url||'')?`<button type="button" class="btn secondary lv-small" data-act="lopen" data-url="${esc(f.url)}">${T.matOpen}</button>`:'';const src=ownSrc(f.src);return src?`<a class="btn secondary lv-small" href="${esc(src)}" target="_blank" rel="noopener" data-act="fopen">${T.matOpen}</a>`:`<button type="button" class="btn secondary lv-small" data-act="fsend" data-file="${esc(f.id)}">${T.matChat}</button>`};
     const nm=f=>`<span aria-hidden="true">${ic[f.kind]||'📄'}</span> ${esc(f.title)}`;
     const row=f=>S.game&&typeof f.note==='string'&&f.note.trim()
       ?`<div class="lv-mat"><details class="grow lv-matd"><summary>${nm(f)}</summary><p>${esc(f.note.trim())}</p></details>${btn(f)}</div>`
@@ -1542,6 +1542,7 @@ button.rd-cube{cursor:pointer}button.rd-cube:active{transform:scale(.93)}
     if(a==='check'){check(s,b);return}
     if(a==='vout'){openOut(s);return}
     if(a==='fsend'){sendFile(b);return}
+    if(a==='lopen'){const u=b.dataset.url||'';if(!/^https:\/\//.test(u))return;try{if(tg.openLink){tg.openLink(u);return}}catch(x){}window.open(u,'_blank','noopener');return} // ссылка автора в «Материалах урока» (папка бонусов и т. п.)
     if(a==='fopen'){const u=ownSrc(b.getAttribute('href'));if(u&&tg.openLink){e.preventDefault();try{tg.openLink(location.origin+u);return}catch(x){}window.open(u,'_blank','noopener')}return}
     if(b.dataset.term!==undefined&&s){const x=(S.lesson.terms||[])[+b.dataset.term];if(x)askTutor(s,'term',{term:x.term},T.whatIs(x.term),b.classList.contains('lv-term'));return} // слово в тексте вопроса — ответ под вопросом (п. 9а)
     if(a==='tex'){const res=S.result[s.id],last=S.lastAttempt&&S.lastAttempt[s.id];const id=res&&res.attempt_id||last&&last.attempt_id;if(id)askTutor(s,'explain',{attempt_id:id},T.explainMine);return}
