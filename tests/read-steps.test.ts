@@ -92,6 +92,12 @@ test('POST /api/answer на шаге read: { ok } по числу карточе
   for (const bad of [{ ok: [true] }, { ok: [true, 'нет'] }, { ok: 'да' }, [true, false], null]) {
     assert.throws(() => checkAnswer(step, 0, bad, 'ru'), BadAnswer);
   }
+  // «Что далось вам сложнее всего»: only — какие карточки читали в серии (номера в шаге, без повторов)
+  assert.deepEqual(checkAnswer(step, 0, { ok: [true, false], only: [1] }, 'ru').stored, { ok: [true, false], only: [1] });
+  assert.deepEqual(checkAnswer(step, 0, { ok: [true, true], only: [1, 0] }, 'ru').stored, { ok: [true, true], only: [1, 0] });
+  for (const only of [[], [2], [-1], [0, 0], [0.5], ['1'], 1, null]) {
+    assert.throws(() => checkAnswer(step, 0, { ok: [true, false], only }, 'ru'), BadAnswer, JSON.stringify(only));
+  }
 });
 
 test('в браузер уходят read, say и поля урока intro, brik, win; на карту курса — intro и house', () => {
