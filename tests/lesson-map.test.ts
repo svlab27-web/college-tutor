@@ -63,7 +63,8 @@ function client(o2: { solved?: string[]; justDone?: number | null; reduce?: bool
     root: { innerHTML: '', querySelector: (q: string) => (q === '.lv-hud' ? null : q === '.lv-mcard' ? { offsetHeight: 120 } : scene) },
     header: () => '', back: () => {},
     // «‹ Предыдущий урок» (карта курса, решение Светланы 06.12): есть прошлый опубликованный урок — кнопка, нет — пусто
-    prevLessonBtn: () => (o2.prev ? '<button class="lv-prevl">‹ Предыдущий урок</button>' : ''), matsHtml: () => '', nbHtml: () => '', isStale: () => false,
+    prevLessonBtn: () => (o2.prev ? '<button class="lv-prevl">‹ Предыдущий урок</button>' : ''), xhMapBtn: () => '', // урок «сложнее всего» — tests/read-hard-lesson.test.ts
+    matsHtml: () => '', nbHtml: () => '', isStale: () => false,
     window: { scrollTo: () => {}, scrollY: 0 }, innerHeight: 700, matchMedia: () => ({ matches: !!o2.reduce }),
     Image: class { set src(x: string) { images.push(x); } },
     setTimeout: (f: () => void, ms: number) => { timers.set(++id, { f, ms, kind: 'timeout' }); return id; },

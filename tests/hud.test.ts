@@ -163,7 +163,8 @@ test('звуки как SND закрытой v2: тоны без файлов, �
 test('вход в уровень с карты: видео этапа показываем всегда, даже просмотренное (Светлана 07.12)', () => {
   assert.match(learn, /const isVidLv=lv=>!!lv&&!lv\.luk&&S\.lesson\.steps\[lv\.idx\[0\]\]\.answer_type==='video';/);
   // кнопка этапа ведёт на первый уровень этапа, если это видео; после видео — тир с первого непройденного выстрела (enterLvl)
-  assert.match(learn, /const st=ss\[stOfLv\(ss,i\)\],j=st\?st\.lv\[0\]:i;\n      if\(j<i&&isVidLv\(ls\[j\]\)\)\{enterLvl\(j\);if\(!lvPassed\(lv\)\)S\.flow=true;return\}\n      enterLvl\(i\);return\}/);
+  assert.match(learn, /const st=ss\[stOfLv\(ss,i\)\],j=st\?st\.lv\[0\]:i;\n      if\(j<i&&isVidLv\(ls\[j\]\)\)\{enterLvl\(j\);if\(!lvPassed\(lv\)\)S\.flow=true;return\}\n      enterLvl\(i\)\}/); // lvlGo: и с карты, и после повтора прошлого урока
+  assert.match(learn, /if\(wuWant\(i\)\)return;[^\n]*\n      lvlGo\(i\);return\}/);
   // живая проверка 07.12: видео просмотрено раньше, тир нет — конец части обязан сам открыть тир (partEnd смотрит S.flow)
   assert.match(learn, /if\(!S\.game\|\|!S\.flow\|\|!S\.solved\.has\(s\.id\)/);
   assert.match(learn, /if\(lv\.luk\)\{const j=lv\.idx\.find\(k=>!passed\(S\.lesson\.steps\[k\]\)\);S\.idx=j===undefined\?lv\.idx\[0\]:j;showLuk\(true\);return\}/);
