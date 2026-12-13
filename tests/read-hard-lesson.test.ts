@@ -1,8 +1,8 @@
 // Курс чтения: урок «Что далось вам сложнее всего» (Светлана 12.12). После урока участнику, у которого в последней серии шага
 // было «✗ Ошибся», на медали предлагают коротко почитать ещё раз только своё («Попробовать ещё раз» / «Позже»), на карте
 // пройденного урока — кнопка. Слова Светланы: «Сложнее всего вам дались эти звуки: …», «Эти звуки даются пока вам сложно: … Давайте
-// мы с вами ещё раз попробуем.» Серия на сервер не уходит. Если и там «Ошибся» — повтор в начале следующего урока, перед первым шагом
-// (отметки прошлого урока с сервера). Без базы: вынутые функции в песочнице и разметка. Слова выдуманные.
+// мы с вами ещё раз попробуем.» Итог серии уходит на сервер попытками по шагам урока (ревью Эльвиры к #181). Если и там «Ошибся» — повтор
+// в начале следующего урока, перед первым шагом (отметки прошлого урока с сервера). Без базы: вынутые функции в песочнице и разметка. Слова выдуманные.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -31,8 +31,8 @@ function load(S: Any, RD: Any = {}, store: Any = {}): Any {
     localStorage: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } },
     tSay: (pose: string, html: string, cls?: string) => `[${pose}${cls ? ' ' + cls : ''}]${html}`, pr: (t: string) => t, esc: (t: string) => t,
   };
-  vm.runInNewContext(`${constSrc('brik')}\n${fnSrc('rdMarks')}\n${constSrc('XH_MODES')}\n${constSrc('xhName')}\n${fnSrc('xhList')}\n${XHTsrc}\n${constSrc('xhKey')}\n${constSrc('xhDone')}\n`
-    + `${fnSrc('xhOffer')}\n${fnSrc('xhMapBtn')}\nthis.list=xhList;this.offer=xhOffer;this.mapBtn=xhMapBtn;this.XHT=XHT;`, ctx);
+  vm.runInNewContext(`${constSrc('brik')}\n${fnSrc('rdMarks')}\n${constSrc('XH_MODES')}\n${constSrc('xhName')}\n${fnSrc('xhOk')}\n${fnSrc('xhList')}\n${fnSrc('xhPosts')}\n${XHTsrc}\n${constSrc('xhKey')}\n${constSrc('xhDone')}\n`
+    + `${fnSrc('xhOffer')}\n${fnSrc('xhMapBtn')}\nthis.list=xhList;this.posts=xhPosts;this.offer=xhOffer;this.mapBtn=xhMapBtn;this.XHT=XHT;`, ctx);
   return ctx;
 }
 const read = (id: string, mode: string, items: Any[], extra: Any = {}) => ({ id, answer_type: 'read', read: { mode, items, ...extra } });
@@ -100,10 +100,12 @@ test('медаль: предложение с кнопками; «Позже» �
   assert.equal(done.offer(L), '');
   assert.equal(done.mapBtn(L), '');
   assert.notEqual(load({ lesson: L, rdOk: { r1: [false, false, true] } }, {}, { 'xh-ok:L1': 'b' }).offer(L), ''); // список сменился — снова
+  // прогресс сохраняется — итог на сервере, «получилось» на устройстве не в счёт
+  assert.notEqual(load({ lesson: L, rdOk: marks, canSave: true }, {}, { 'xh-ok:L1': 'b' }).offer(L), '');
   assert.equal(load({ lesson: L }).offer(L), '');
 });
 
-test('серия: своим экраном, на сервер не уходит; режим карточки — её шага; назад — откуда пришли; итог с кирпичиками', () => {
+test('серия: своим экраном, не через check(); режим карточки — её шага; назад — откуда пришли; итог с кирпичиками', () => {
   assert.match(learn, /\$\{wn\?chestWinHtml\(L\):''\}\$\{xhOffer\(L\)\}\$\{extra\}/);
   assert.match(learn, /\$\{all\?xhMapBtn\(L\):''\}\$\{prevLessonBtn\(L\)\}/);
   assert.match(learn, /if\(x\.p<x\.q\.length\)\{lesson\(\);return\}\n\s*if\(s\.xh\)\{xhFinish\(s\);return\}/); // до отправки check()
@@ -114,7 +116,7 @@ test('серия: своим экраном, на сервер не уходит
   assert.match(learn, /R\.of\(x\.p\+1,its\.length,it\._mode\|\|r\.mode\)/);
   assert.match(learn, /v==='xh'\?'xhback'/); // «‹ Назад» в панели
   assert.match(learn, /if\(S\.view==='xh'&&S\.xh\)\{const f=S\.xh\.from;S\.xh=null;if\(f==='map'\)showMap\(true\);else end\(\);return\}/); // «Назад» Telegram
-  assert.match(learn, /if\(ok\)try\{localStorage\.setItem\(xhKey\(S\.xh\.L\),XHT\.names\(S\.xh\.l\)\)\}catch\(e\)\{\}/);
+  assert.match(learn, /if\(ok&&!S\.canSave\)try\{localStorage\.setItem\(xhKey\(X\.L\),XHT\.names\(X\.l\)\)\}catch\(e\)\{\}\n\s*xhSave\(X\.L,xhPosts\(X\.L,X\.l,x\.ok,mk\),mk\);xhShow\(true\)\}/);
 });
 
 test('повтор в начале следующего урока: список по отметкам прошлого урока, слова, кто и когда его видит', () => {
@@ -133,10 +135,11 @@ test('повтор в начале следующего урока: список
   assert.match(wl, /const P=S\.game&&brik\(\)&&!S\.solved\.size&&!\(S\.progress&&S\.progress\.completed_at\)&&prevLessonOf\(L\);if\(!P\)return;/);
   assert.match(wl, /api\(`\/api\/lessons\/\$\{encodeURIComponent\(P\.id\)\}\?lang=\$\{lang\}`\)/);
   assert.match(wl, /if\(!r\|\|!r\.ok\|\|S\.lesson!==L\|\|!r\.j\|\|!r\.j\.lesson\)return;/); // ушли из урока, пока грузилось
-  assert.match(wl, /if\(l\.length&&!xhDone\(PL,l\)\)S\.wu=\{L,P:PL,l\}/); // уже получилось на этом устройстве — без повтора
+  assert.match(wl, /if\(l\.length&&!xhDone\(PL,l\)\)S\.wu=\{L,P:PL,mk:r\.j\.read_ok\}/); // уже получилось — без повтора
   assert.match(learn, /wuLoad\(S\.lesson\);[^\n]*\n\s*if\(S\.game&&toEnd&&S\.progress&&S\.progress\.completed_at\)\{end\(\);return\}/);
   // перед шагом с карты: ещё ни одного пройденного шага, не пропущен; после — тот же шаг, куда шли
-  assert.match(fnSrc('wuWant'), /if\(!W\|\|W\.L!==L\|\|S\.solved\.size\|\|S\.wuSkip===L\.id\|\|xhDone\(W\.P,W\.l\)\)return false;\n\s*xhBegin\(W\.P,W\.l,'map',\{L,lvl:i\}\);return true/);
+  // список — по отметкам прошлого урока на этот момент: вернулся с повтора «‹ Назад» — без прочитанного верно
+  assert.match(fnSrc('wuWant'), /if\(!W\|\|W\.L!==L\|\|S\.solved\.size\|\|S\.wuSkip===L\.id\)return false;const l=xhList\(W\.P,W\.mk\);\n\s*if\(!l\.length\|\|xhDone\(W\.P,l\)\)return false;xhBegin\(W\.P,l,'map',\{L,lvl:i,mk:W\.mk\}\);return true/);
   assert.match(learn, /if\(a==='wugo'\|\|a==='wuskip'\)\{const w=S\.xh&&S\.xh\.wu;S\.xh=null;if\(!w\|\|S\.lesson!==w\.L\)return;S\.wuSkip=w\.L\.id;S\.view='map';lvlGo\(w\.lvl\);return\}/);
   assert.match(learn, /if\(a==='xhgo'\)\{const X=S\.view==='xh'&&S\.xh;if\(X\)xhBegin\(X\.L,X\.l,X\.from,X\.wu\);else xhStart\(\);return\}/);
   // обещание «верну в начале следующего урока» — только если следующий урок есть и ещё не начат
@@ -146,4 +149,48 @@ test('повтор в начале следующего урока: список
   assert.equal(nx([{ id: 'L1', subject: 'x' }, { id: 'L2', subject: 'x', progress: { completed_steps: 2 } }]), false);
   assert.equal(nx([{ id: 'L1', subject: 'x' }, { id: 'L2', subject: 'x', is_published: false }]), false);
   assert.equal(nx([{ id: 'L1', subject: 'x' }]), false);
+});
+
+test('итог серии на сервер (ревью Эльвиры к #181): по шагам урока, верно — везде, снова «Ошибся» — одна ошибка у карточки, откуда слово', () => {
+  const marks = { r1: [false, true, false], r2: [false, false, true], d: [false], f: [false] };
+  const c = load({ lesson: L, rdOk: marks });
+  const l = c.list(L);
+  assert.equal(names(c, l), 'b, bob, Bob, obo.');
+  assert.deepEqual([...l.map((i: Any) => `${i._st}:${i._j}`)], ['r1:0', 'r2:0', 'f:0']);
+  // b — верно (обе карточки b в r1), bob — снова «Ошибся» (только r2:0, откуда взят; r2:1 — то же слово, не вторая ошибка), фраза — верно
+  const ps = c.posts(L, l, [true, false, true]);
+  assert.deepEqual(JSON.parse(JSON.stringify(ps.map((p: Any) => ({ id: p.step.id, ok: p.ok, only: p.only })))), [
+    { id: 'r1', ok: [true, true, true], only: [0, 2] },
+    { id: 'r2', ok: [false, false, true], only: [0] },
+    { id: 'f', ok: [true], only: [0] },
+  ]);
+  assert.deepEqual(marks.r1, [false, true, false]); // отметки урока не трогает: их обновляет xhSave
+  // повтор в начале следующего урока: отметки прошлого урока переданы явно
+  const mk = { r1: [true, true, true], r2: [true, false, true] };
+  assert.deepEqual(JSON.parse(JSON.stringify(c.posts(L, c.list(L, mk), [true], mk).map((p: Any) => [p.step.id, p.ok, p.only]))), [['r2', [true, true, true], [1]]]);
+  assert.equal(c.posts(L, l, [null, null, null]).length, 0); // серия не дочитана — нечего отправлять
+});
+
+test('xhSave: отметки на экране сразу, на сервер — POST /api/answer по шагу с ok и only; без сохранения прогресса — только на экране', async () => {
+  const run = async (S: Any, mk?: Any) => {
+    const sent: Any[] = [], RD: Any = { r1: { p: 3, q: [0, 1, 2], ok: [false, true, false] } };
+    const ctx: Any = { S: { canSave: true, rdOk: { r1: [false, true, false] }, ...S }, RD, lang: 'ru', uuid: () => 'rid-' + sent.length,
+      api: async (path: string, o: Any) => { sent.push({ path, ...JSON.parse(o.body) }); return { ok: true, status: 200, j: {} }; } };
+    vm.runInNewContext(`async ${fnSrc('xhSave')}\nthis.save=xhSave;`, ctx);
+    const step = { id: 'r1' };
+    await ctx.save(L, [{ step, ok: [true, true, true], only: [0, 2] }], mk);
+    return { sent, ctx, RD };
+  };
+  const a = await run({ lesson: L });
+  assert.deepEqual(JSON.parse(JSON.stringify(a.sent)), [{ path: '/api/answer', lesson_id: 'L1', step_id: 'r1', request_id: 'rid-0', hints_used: 0, lang: 'ru', answer: { ok: [true, true, true], only: [0, 2] } }]);
+  assert.deepEqual([...a.ctx.S.rdOk.r1], [true, true, true]);
+  assert.deepEqual([...a.RD.r1.ok], [true, true, true]); // только что пройденная серия шага — тоже
+  const mk: Any = { r1: [false, true, false] };
+  const b = await run({ lesson: { id: 'L2' } }, mk); // повтор прошлого урока: пишем в его отметки, этот урок не трогаем
+  assert.deepEqual(mk.r1, [true, true, true]);
+  assert.deepEqual([...b.ctx.S.rdOk.r1], [false, true, false]);
+  assert.equal(b.sent[0].lesson_id, 'L1');
+  const c = await run({ lesson: L, canSave: false });
+  assert.equal(c.sent.length, 0);
+  assert.deepEqual([...c.ctx.S.rdOk.r1], [true, true, true]);
 });

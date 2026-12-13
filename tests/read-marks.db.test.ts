@@ -157,6 +157,27 @@ test('кабинет автора: «Трудное» — отметки «Ош�
   assert.equal((await call('GET', `/api/curator/progress?group_id=${streamId}`, tg)).status, 403);
 });
 
+test('«Что далось вам сложнее всего»: итог серии — попытка шага с only; read_ok — новые отметки, «Трудное» не считает старую ошибку второй раз', opts, async () => {
+  const tg = await participant();
+  const [{ id }] = await db()<{ id: string }[]>`select id from users where telegram_user_id = ${tg}`;
+  await mark(tg, 'w1', [true, true]);
+  await mark(tg, 'd1', [false, true, false]); // ob ×1, bob ×1
+  await mark(tg, 'd2', [true, true]);
+  // в серии читали только bob (карточка 2) — верно; ob (карточка 0) не читали, его «Ошибся» перенесено
+  const x = async (ok: boolean[], only: unknown) =>
+    call('POST', '/api/answer', tg, { lesson_id: lessonId, step_id: 'd1', answer: { ok, only }, hints_used: 0, request_id: `rm-${run}-${++req}` });
+  const r = await x([false, true, true], [2]);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.ok(r.body.progress.completed_at); // урок по-прежнему пройден
+  assert.deepEqual((await call('GET', `/api/lessons/${lessonId}`, tg)).body.read_ok.d1, [false, true, true]);
+  const me = async () => (await call('GET', `/api/curator/progress?group_id=${streamId}`, authorTg)).body.students.find((s: any) => s.id === id);
+  assert.deepEqual((await me()).hard, [{ text: 'ob', n: 1, ok: false }, { text: 'bob', n: 1, ok: true }]); // без only было бы ob ×2
+  // снова «Ошибся» на ob — новая ошибка в счёт
+  assert.equal((await x([false, true, true], [0])).status, 200);
+  assert.deepEqual((await me()).hard, [{ text: 'ob', n: 2, ok: false }, { text: 'bob', n: 1, ok: true }]);
+  for (const bad of [[], [3], [0, 0], ['0'], 1.5, 'все']) assert.equal((await x([true, true, true], bad)).status, 400, JSON.stringify(bad));
+});
+
 test('колледж: ни repeat, ни read_ok', opts, async () => {
   const tg = await participant();
   await mark(tg, 'w1', [true, true]);

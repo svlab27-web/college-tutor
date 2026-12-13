@@ -59,6 +59,18 @@ test('hardOf: серии с «Ошибся» по тексту во всех ш�
   assert.deepEqual(hardOf([{ lesson_id: 'L', step_id: 'r1', ok: [true, true, true] }], of), []); // без ошибок — пусто
 });
 
+test('hardOf: серия «Что далось вам сложнее всего» (only) — считаются только читанные в ней карточки', () => {
+  const rows = [
+    { lesson_id: 'L', step_id: 'r2', ok: [false, false] }, // bob ×1, obo ×1
+    { lesson_id: 'L', step_id: 'r2', ok: [false, true], only: [1] }, // читали только obo — верно; bob перенесён, не ×2
+    { lesson_id: 'L', step_id: 'r2', ok: [false, true], only: [0] }, // bob снова «Ошибся» — ×2
+  ];
+  assert.deepEqual(hardOf(rows, of), [
+    { text: 'bob', n: 2, ok: false },
+    { text: 'obo', n: 1, ok: true },
+  ]);
+});
+
 test('карточка участника: метки «текст ×N», ✓ у прочитанного верно в последний раз, пояснение к ✓; экранирование', () => {
   const c = cab();
   const h = c.card({ s: { hard: [{ text: 'obo', n: 2, ok: false }, { text: '<b>', n: 1, ok: true }] } });

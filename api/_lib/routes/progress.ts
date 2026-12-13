@@ -41,14 +41,16 @@ export function readItemsOf(content: Obj): Map<string, string[]> {
  * и уроках: n — серий с «Ошибся», ok — отметка последней серии. Строки — по времени, от старых к новым.
  * Сначала больше ошибок, при равенстве — ещё не прочитанное верно, дальше по алфавиту.
  */
-export function hardOf(rows: { lesson_id: string; step_id: string; ok: unknown }[], itemsOf: (lessonId: string, stepId: string) => string[] | undefined): Hard[] {
+export function hardOf(rows: { lesson_id: string; step_id: string; ok: unknown; only?: unknown }[], itemsOf: (lessonId: string, stepId: string) => string[] | undefined): Hard[] {
   const by = new Map<string, Hard>();
   for (const r of rows) {
     const items = itemsOf(r.lesson_id, r.step_id);
     if (!items || !Array.isArray(r.ok) || r.ok.length !== items.length) continue; // шаг сменился в новой версии урока
+    // серия «Что далось вам сложнее всего»: читали только карточки only, остальные отметки перенесены из прошлой серии
+    const only = Array.isArray(r.only) ? new Set(r.only) : null;
     r.ok.forEach((v, j) => {
       const text = items[j];
-      if (!text || typeof v !== 'boolean') return;
+      if (!text || typeof v !== 'boolean' || (only && !only.has(j))) return;
       const h = by.get(text) ?? { text, n: 0, ok: true };
       if (!v) h.n++;
       h.ok = v;
@@ -158,8 +160,8 @@ export async function getCuratorProgress(req: Request): Promise<Response> {
 
   // Курс чтения: отметки серий «Прочитал / Ошибся» участников группы → «Трудное» (hardOf). Тексты карточек — из той версии урока,
   // по которой отвечали: у прежней версии шаги могли смениться
-  const marks = await sql<{ user_id: string; lesson_id: string; step_id: string; ok: unknown }[]>`
-    select a.user_id, a.lesson_id, a.step_id, a.answer -> 'ok' as ok
+  const marks = await sql<{ user_id: string; lesson_id: string; step_id: string; ok: unknown; only: unknown }[]>`
+    select a.user_id, a.lesson_id, a.step_id, a.answer -> 'ok' as ok, a.answer -> 'only' as only
       from attempts a
       join group_members m on m.user_id = a.user_id and m.group_id = ${groupId} and m.role = 'student'
      where jsonb_typeof(a.answer -> 'ok') = 'array'

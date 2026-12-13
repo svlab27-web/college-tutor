@@ -12,7 +12,17 @@ const learn = readFileSync(resolve(__dirname, '..', '..', 'app', 'learn.js'), 'u
 test('пройденное знакомство: персонаж, его слова, «Послушать» и итоговая реплика', () => {
   assert.match(learn, /if\(r\.mode==='meet'\)\{const it=its\[0\];return `<div class="rd-kubw">\$\{kubSvg\(150\)\}<\/div><div class="rb-meet">\$\{r\.name\?`<b>\$\{esc\(r\.name\)\}<\/b>`:''\}<p>\$\{esc\(it\.text\)\}<\/p><\/div>`/);
   assert.match(learn, /data-act="rdsay" data-j="0" data-t="\$\{esc\(it\.say\|\|it\.text\)\}">\$\{r\.hear\?esc\(r\.hear\):RB\.hi\}<\/button><\/div>`\+\(r\.done\?tSay\('happy',esc\(r\.done\)\):''\)\}/);
-  assert.match(learn, /if\(a==='rdsay'\)\{voice\(s\.read\.items\[\+b\.dataset\.j\],b\.dataset\.t\);if\(s\.read\.mode==='meet'\)kubMouth\(\['!','a','t','\*','!'\]\);return\}/);
+  assert.match(learn, /if\(a==='rdsay'\)\{const it=s\.read\.items\[\+b\.dataset\.j\];voice\(it,b\.dataset\.t\);if\(s\.read\.mode==='meet'\)kubMouth\(meetMouth\(it\)\);return\}/);
+});
+
+test('рот персонажа: его звук из одной буквы — этот звук, иначе общая анимация; одинаково при первом показе и на пройденном шаге (Эльвира 12.12)', () => {
+  const m = /const meetMouth=it=>[^\n]*/.exec(learn);
+  assert.ok(m);
+  const meetMouth = new Function(`${m[0]}\nreturn meetMouth;`)() as (it: Record<string, unknown>) => string[];
+  assert.deepEqual(meetMouth({ text: 'Привет!', say: 'o' }), ['o']);
+  assert.deepEqual(meetMouth({ text: 'Привет!', say: 'Привет!' }), ['!', 'a', 't', '*', '!']);
+  assert.deepEqual(meetMouth({ text: 'Привет!' }), ['!', 'a', 't', '*', '!']);
+  assert.match(learn, /kubMouth\(m==='meet'\?meetMouth\(it\):m==='letters'/); // первый показ — та же функция
 });
 
 test('пройденная памятка: список «Делать / Не делать» остаётся, под ним итоговая реплика', () => {

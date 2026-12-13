@@ -401,7 +401,13 @@ export function checkAnswer(step: Step, variant: number, answer: unknown, lang: 
   if (step.answer_type === 'read') {
     const n = isObj(step.read) && Array.isArray(step.read.items) ? step.read.items.length : 0;
     if (!isObj(answer) || !Array.isArray(answer.ok) || answer.ok.length !== n || !answer.ok.every((x) => typeof x === 'boolean')) throw new BadAnswer('read');
-    return { correct: true, feedback: t.open, stored: { ok: answer.ok } };
+    // Урок «Что далось вам сложнее всего» и повтор в начале следующего урока (ревью Эльвиры к #181): серия только из трудных
+    // карточек. ok — отметки всего шага (не читанные в серии — из прошлой серии), only — номера карточек, которые читали сейчас.
+    // «Трудное» в кабинете (hardOf) считает ошибки только по ним, иначе старая ошибка засчиталась бы второй раз
+    if (answer.only === undefined) return { correct: true, feedback: t.open, stored: { ok: answer.ok } };
+    const only = answer.only;
+    if (!Array.isArray(only) || !only.length || !only.every((j) => Number.isInteger(j) && j >= 0 && j < n) || new Set(only).size !== only.length) throw new BadAnswer('read');
+    return { correct: true, feedback: t.open, stored: { ok: answer.ok, only } };
   }
 
   // open — личный вопрос (A10, docs/ai-ask.md): верного ответа нет, ответ участника — строка тетради. Так шаг проходят
