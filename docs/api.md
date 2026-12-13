@@ -263,8 +263,9 @@
 | POST | `/api/curator/students/:id/parental` | Отметить согласие родителя `{ parent_name, document_ref, source: paper \| college_list }`; повторно — 409 |
 | DELETE | `/api/curator/students/:id/parental` | Снять отметку (ошиблись студентом) — `revoked_at` |
 | POST | `/api/curator/students/:id/unlink` | «Отвязать Telegram» — как описано в п. 1; в лог — кто кого отвязал, без Telegram ID |
-| GET | `/api/curator/help?group_id=&status=new\|all` | Обращения группы (`POST /api/help`): `id`, `student_id`, `full_name`, `lesson_id`, `lesson_title`, `kind` (`help` / `name_error`, префикс «Ошибка в ФИО:» срезан), `text`, `status`, `created_at`, `resolved_at`; новые сверху, до 200 |
+| GET | `/api/curator/help?group_id=&status=new\|all` | Обращения группы (`POST /api/help`): `id`, `student_id`, `full_name`, `lesson_id`, `lesson_title`, `kind` (`help` / `name_error`, префикс «Ошибка в ФИО:» срезан), `text`, `status`, `created_at`, `resolved_at`, `replies` (ответы педагогов: `text`, `created_at`, `staff_name`); новые сверху, до 200 |
 | PATCH | `/api/curator/help/:id` | `{ status: "resolved" \| "new" }` — «решено» / вернуть; только обращения своих групп (админ — любые), иначе 404. «Ошибка в ФИО» закрывается и сама, когда куратор исправил ФИО |
+| POST | `/api/curator/help/:id/reply` | `{ text }` (до 1000 знаков): бот присылает ответ участнику в Telegram (`api/_lib/helpReply.ts`), ответ сохраняется в `help_replies`, обращение отмечается решённым. Права как у «решено», иначе 404. «Ошибка в ФИО» → 400; у участника нет Telegram → 409 `no_telegram`; бот не может ему писать → 409 `student_blocked`; Telegram не ответил → 502 `send_failed` (ответ не сохраняется); нет `BOT_TOKEN` → 503 |
 
 Дату рождения куратор видит (он её вносил); студенту она не отдаётся. Дальше (часть 2): прогресс и «кто застрял», задания со сроком, ответы на обращения, КТП → черновики AI, выгрузка в Excel.
 

@@ -14,6 +14,7 @@
 // POST  /api/curator/students/:id/unlink            — «отвязать Telegram», если ссылку перехватили (docs/api.md, п. 1)
 // GET   /api/curator/help?group_id=…&status=new|all  — обращения группы: «нужна помощь» и «ошибка в ФИО», новые сверху
 // PATCH /api/curator/help/:id                       — { status: 'resolved' | 'new' } — отметить «решено» / вернуть
+// POST  /api/curator/help/:id/reply                 { text }: ответ участнику в Telegram от бота (helpReply.ts), обращение решено
 // PATCH /api/curator/groups/:id                     — { careful_mode: boolean } — «Бережный режим» потока (эксперт, D6)
 // POST  /api/curator/groups                         — { title, subject_id } — новый поток автора (эксперт): автор — куратор, курс привязан
 //
@@ -27,6 +28,10 @@ import { readJson, requireIdentity } from '../session';
 import { groupAccessSql, requireGroup, requireStaff, requireStudent, staffGroups } from '../staff';
 import { carefulOf, setCareful } from '../careful';
 import { editionInfo, isExpert } from '../edition';
+import { env } from '../env';
+import { REPLY_MAX, REPLY_SEND_MS, replyButton, replyText } from '../helpReply';
+import { telegramSender } from '../reportSend';
+import { say } from '../terms';
 import { GROUP_TITLE } from './admin';
 
 // Эксперт: участники только взрослые (решение Светланы 04.12) — и при правке данных в кабинете, как в анкете (POST /api/join)
@@ -461,9 +466,14 @@ export async function getCuratorHelp(req: Request): Promise<Response> {
   const rows = await sql<{
     id: string; student_id: string; full_name: string | null; lesson_id: string | null; lesson_title: string | null;
     text: string; status: string; created_at: Date; resolved_at: Date | null;
+    replies: { text: string; created_at: string; staff_name: string | null }[];
   }[]>`
     select h.id, h.user_id as student_id, u.full_name, h.lesson_id, l.title as lesson_title,
-           h.text, h.status, h.created_at, h.resolved_at
+           h.text, h.status, h.created_at, h.resolved_at,
+           coalesce((select json_agg(json_build_object('text', r.text, 'created_at', r.created_at, 'staff_name', su.full_name)
+                                     order by r.created_at)
+                       from help_replies r left join users su on su.id = r.staff_id
+                      where r.request_id = h.id), '[]'::json) as replies
       from help_requests h
       join users u on u.id = h.user_id
       left join lessons l on l.id = h.lesson_id
@@ -500,4 +510,57 @@ export async function patchCuratorHelp(req: Request): Promise<Response> {
     returning h.id, h.status, h.resolved_at`;
   if (!row) throw new HttpError(404, 'help_not_found', 'Обращение не найдено.');
   return json(200, { request: row });
+}
+
+// POST /api/curator/help/:id/reply { text }: ответ на «Нужна помощь», бот присылает его участнику в Telegram
+// (helpReply.ts). Права как у «решено»: куратор и педагог группы, администратор. Ответ сохраняем и закрываем
+// обращение, только если Telegram принял сообщение: в кабинете видно, что ответ дошёл до чата участника.
+export async function postCuratorHelpReply(req: Request): Promise<Response> {
+  const identity = requireIdentity(req);
+  const id = new URL(req.url).pathname.split('/')[4] ?? '';
+  if (!UUID.test(id)) throw new HttpError(404, 'help_not_found', 'Обращение не найдено.');
+  const body = await readJson(req);
+  const text = typeof body.text === 'string' ? body.text.trim() : '';
+  if (!text) throw new HttpError(400, 'bad_text', `Напишите ответ (до ${REPLY_MAX} символов).`);
+  if (Array.from(text).length > REPLY_MAX) throw new HttpError(400, 'bad_text', `Ответ длиннее ${REPLY_MAX} символов, сократите его.`);
+  const sql = db();
+  const staff = await requireStaff(sql, identity.telegramUserId);
+  const [h] = await sql<{ text: string; tg: string | null; ui_language: string | null; lesson_title: string | null }[]>`
+    select h.text, u.telegram_user_id::text as tg, u.ui_language, l.title as lesson_title
+      from help_requests h
+      join users u on u.id = h.user_id
+      left join lessons l on l.id = h.lesson_id
+     where h.id = ${id}
+       and ${groupAccessSql(sql, staff, sql`h.group_id`, 'answer')}`;
+  if (!h) throw new HttpError(404, 'help_not_found', 'Обращение не найдено.');
+  if (h.text.startsWith(NAME_ERROR_PREFIX)) {
+    throw new HttpError(400, 'name_error', 'На ошибку в ФИО отвечать не нужно: исправьте ФИО, и обращение будет отмечено решённым автоматически.');
+  }
+  if (!h.tg) throw new HttpError(409, 'no_telegram', say('replyNoTelegram'));
+  const token = env('BOT_TOKEN');
+  if (!token) throw new HttpError(503, 'bot_off', 'Бот ещё не подключён, поэтому отправить ответ в Telegram нельзя.');
+  const lang = !isExpert() && h.ui_language === 'kk' ? 'kk' : 'ru';
+  let button: ReturnType<typeof replyButton> | undefined;
+  try {
+    const app = env('APP_URL');
+    button = app ? replyButton(app, lang) : undefined;
+  } catch {
+    button = undefined; // кривой APP_URL: ответ уходит без кнопки
+  }
+  const sent = await telegramSender(token)(
+    { chat_id: Number(h.tg), text: replyText({ lesson: h.lesson_title, question: h.text, answer: text }, lang), button },
+    REPLY_SEND_MS,
+  );
+  if (!sent.ok) {
+    if (sent.permanent) throw new HttpError(409, 'student_blocked', say('replyBlocked'));
+    throw new HttpError(502, 'send_failed', 'Ответ не отправлен: Telegram не отвечает. Попробуйте ещё раз через минуту.');
+  }
+  const reply = await sql.begin(async (tx) => {
+    const [r] = await tx<{ id: string; text: string; created_at: Date }[]>`
+      insert into help_replies (request_id, staff_id, text) values (${id}, ${staff.id}, ${text})
+      returning id, text, created_at`;
+    await tx`update help_requests set status = 'resolved', resolved_at = coalesce(resolved_at, now()) where id = ${id}`;
+    return r;
+  });
+  return json(200, { reply: { ...reply, staff_name: staff.full_name }, status: 'resolved' });
 }
