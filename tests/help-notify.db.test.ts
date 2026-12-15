@@ -215,7 +215,7 @@ test('пауза 10 минут считается от обращения, о к
   assert.deepEqual([rh.status, rh.sent], ['done', 1]);
 });
 
-test('два нажатия почти разом: одно сообщение, а не два; сбой по дороге снимает отметку (ревью Эльвиры к #189)', opts, async () => {
+test('два нажатия почти разом: одно сообщение, а не два; сбой по дороге не оставляет отметку (ревью Эльвиры к #189)', opts, async () => {
   const g = await group('Поток И');
   const cur = await staff();
   await assign(cur.id, g, 'curator');
@@ -245,7 +245,7 @@ test('два нажатия почти разом: одно сообщение, 
   assert.equal((await notifyHelp(db(), c, { send: t.send, now: DAY })).status, 'repeat');
   assert.equal(t.calls.length, 1);
 
-  // Сбой по дороге (отправка бросила ошибку): отметка снята, следующее обращение сообщаем
+  // Сбой по дороге (отправка бросила ошибку): отметки нет, следующее обращение сообщаем
   const s3 = await learner(g);
   const boom: Sender = async () => {
     throw new Error('сеть упала');
@@ -255,6 +255,28 @@ test('два нажатия почти разом: одно сообщение, 
   assert.equal(await notified(e), false);
   const f = await ask(s3.id, g, 'ещё раз', { at: new Date(at.getTime() + 60_000) });
   assert.deepEqual((await notifyHelp(db(), f, { send: t.send, now: DAY })).sent, 1);
+});
+
+test('два нажатия почти разом, а по первому не ушло никому: второе ждёт и сообщает само (ревью Эльвиры к #193)', opts, async () => {
+  const g = await group('Поток К');
+  const cur = await staff();
+  await assign(cur.id, g, 'curator');
+  const s = await learner(g);
+  const notified = async (id: string) => (await db()<{ v: boolean }[]>`select notified_at is not null as v from help_requests where id = ${id}`)[0].v;
+  // Первая отправка: Telegram думает и не отвечает; вторая проходит
+  let n = 0;
+  const flaky: Sender = async () => {
+    await new Promise((r) => setTimeout(r, 150));
+    return ++n === 1 ? ({ ok: false, permanent: false, code: 'timeout' } as SendResult) : { ok: true };
+  };
+  const at = new Date();
+  const a = await ask(s.id, g, 'первое', { at });
+  const b = await ask(s.id, g, 'второе', { at: new Date(at.getTime() + 1_000) });
+  const both = await Promise.all([notifyHelp(db(), a, { send: flaky, now: DAY }), notifyHelp(db(), b, { send: flaky, now: DAY })]);
+  assert.deepEqual(both.map((r) => r.status), ['done', 'done'], 'второе не стало повтором');
+  assert.deepEqual(both.map((r) => r.sent).sort(), [0, 1], 'педагогу ушло одно сообщение');
+  assert.equal(n, 2);
+  assert.equal([await notified(a), await notified(b)].filter(Boolean).length, 1);
 });
 
 test('403: сброс bot_write_at; временная ошибка: в счётчик, остальным уходит; HELP_ALERTS=off: ничего', opts, async () => {
