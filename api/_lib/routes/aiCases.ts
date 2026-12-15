@@ -34,6 +34,7 @@ import type { LessonRow } from './lessons';
 import { tutorExchange } from './tutor';
 import { say } from '../terms';
 import { isExpert } from '../edition';
+import { aiConfigured } from '../ai';
 
 type Obj = Record<string, unknown>;
 
@@ -94,6 +95,25 @@ export function loadCases(dir = casesDir()): AiCase[] {
   return isExpert() ? out.filter((c) => c.lang !== 'kk') : out;
 }
 
+/**
+ * Можно ли на этой установке запускать проверку ИИ. null, если можно; иначе код и текст отказа.
+ * Нельзя: Тьютор выключен (TUTOR_ACCESS=off), ИИ на сервере не настроен, или ни один случай набора
+ * не относится к урокам в базе (набор колледжный, а установка с другим курсом). Тогда вкладку
+ * «Проверка ИИ» не показываем и прогон не стартует: иначе пустой прогон «0 из 96» (замечание Эльвиры 13.12).
+ */
+export async function aiCheckBlock(sql: postgres.Sql): Promise<{ code: string; message: string } | null> {
+  if (tutorMode() === 'off') return { code: 'tutor_off', message: 'Тьютор выключен (TUTOR_ACCESS) — проверка ИИ не запускается.' };
+  if (!aiConfigured()) return { code: 'ai_off', message: say('aiCheckOff') };
+  let keys: string[] = [];
+  try {
+    keys = [...new Set(loadCases().map((c) => c.lesson).filter((k) => typeof k === 'string' && k.includes('/')))];
+  } catch {
+    keys = []; // нет папки набора или файл не читается: проверять нечем
+  }
+  const [hit] = keys.length ? await sql`select 1 from lessons where subject_id || '/' || slug = any(${keys}::text[]) limit 1` : [];
+  return hit ? null : { code: 'no_cases', message: say('aiCheckNoCases') };
+}
+
 async function requireReviewer(sql: postgres.Sql, req: Request) {
   const staff = await requireStaff(sql, requireIdentity(req).telegramUserId);
   if (!staff.admin && !staff.methodist) throw new HttpError(403, 'admin_only', say('reviewerOnly'));
@@ -145,8 +165,10 @@ function autoFromLog(c: AiCase, r: { status: string; reply_kind: string | null; 
 export async function postAiCasesRun(req: Request): Promise<Response> {
   const sql = db();
   const staff = await requireReviewer(sql, req);
-  // Экстренный выключатель (TUTOR_ACCESS=off) останавливает и прогон: в ИИ не уходит ничего (ревью Эльвиры 02.12, п. 5)
-  if (tutorMode() === 'off') throw new HttpError(409, 'tutor_off', 'Тьютор выключен (TUTOR_ACCESS) — проверка ИИ не запускается.');
+  // Экстренный выключатель (TUTOR_ACCESS=off) останавливает и прогон: в ИИ не уходит ничего (ревью Эльвиры 02.12, п. 5).
+  // Так же без ИИ на сервере и без случаев по урокам этой установки (замечание Эльвиры 13.12)
+  const block = await aiCheckBlock(sql);
+  if (block) throw new HttpError(409, block.code, block.message);
   const body = await readJson(req);
   const offset = Number.isInteger(body.offset) && (body.offset as number) >= 0 ? (body.offset as number) : 0;
   const limit = Math.min(BATCH_MAX, Number.isInteger(body.limit) && (body.limit as number) > 0 ? (body.limit as number) : 4);
