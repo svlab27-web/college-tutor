@@ -8,6 +8,8 @@
 // С 22:00 до 8:00 по Казахстану сообщение приходит без звука. Тот же участник снова в течение REPEAT_MS после
 // обращения, о котором бот уже сообщил (help_requests.notified_at, 026): второе сообщение не шлём, обращение и так
 // видно в кабинете. Если по прошлому сообщение не ушло никому, о следующем сообщаем (замечание Эльвиры 13.12).
+// Отметку ставим до отправки, под замком участника: два нажатия почти разом дают одно сообщение, а не два
+// (ревью Эльвиры к #189). Не ушло никому: отметку снимаем.
 // Участник ждёт отправку не дольше SEND_MS, ошибки Telegram ему не показываем: обращение уже сохранено.
 // 403: бот больше не может писать, сбрасываем bot_write_at, в кабинете снова «Подключить» (как отчёт и тревожные).
 // HELP_ALERTS=off выключает; не задан или другое значение: включено.
@@ -112,53 +114,68 @@ export async function notifyHelp(sql: Sql, requestId: string, o: { send: Sender;
 
   const [h] = await sql<{
     user_id: string; group_id: string | null; name: string | null; group_title: string | null;
-    lesson_title: string | null; subject_id: string | null; text: string; repeat: boolean;
+    lesson_title: string | null; subject_id: string | null; text: string; created_at: Date;
   }[]>`
-    select h.user_id, h.group_id, u.full_name as name, g.title as group_title, l.title as lesson_title, l.subject_id, h.text,
-           exists (select 1 from help_requests p
-                    where p.user_id = h.user_id and p.id <> h.id and p.notified_at is not null
-                      and p.created_at <= h.created_at and p.created_at > h.created_at - ${REPEAT_MS / 1000} * interval '1 second') as repeat
+    select h.user_id, h.group_id, u.full_name as name, g.title as group_title, l.title as lesson_title, l.subject_id, h.text, h.created_at
       from help_requests h
       join users u on u.id = h.user_id
       left join groups g on g.id = h.group_id
       left join lessons l on l.id = h.lesson_id
      where h.id = ${requestId}`;
   if (!h || !h.group_id || h.text.startsWith(NAME_ERROR_PREFIX)) return { ...res, status: 'skip' };
-  if (h.repeat) return { ...res, status: 'repeat' };
+  // Пауза REPEAT_MS: под замком участника ищем обращение, о котором бот уже сообщил, и сразу отмечаем это.
+  // Окно в обе стороны: при двух нажатиях разом второе обращение может прийти сюда раньше первого
+  const claimed = await sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext(${'help_notify:' + h.user_id}))`;
+    const [busy] = await tx`
+      select 1 from help_requests p
+       where p.user_id = ${h.user_id} and p.id <> ${requestId} and p.notified_at is not null
+         and p.created_at > ${h.created_at}::timestamptz - ${REPEAT_MS / 1000} * interval '1 second'
+         and p.created_at < ${h.created_at}::timestamptz + ${REPEAT_MS / 1000} * interval '1 second'
+       limit 1`;
+    if (busy) return false;
+    await tx`update help_requests set notified_at = now() where id = ${requestId}`;
+    return true;
+  });
+  if (!claimed) return { ...res, status: 'repeat' };
 
-  const to = await sql<{ id: string; tg: string; ui_language: string | null }[]>`
-    select distinct u.id, u.telegram_user_id::text as tg, u.ui_language
-      from staff_assignments a
-      join users u on u.id = a.user_id
-     where a.group_id = ${h.group_id}
-       and (a.role = 'curator' or (a.role = 'teacher' and a.subject_id = ${h.subject_id}))
-       and u.disabled_at is null and u.telegram_user_id is not null and u.bot_write_at is not null
-       and u.id <> ${h.user_id}
-     limit ${MAX_TO}`;
-  res.to = to.length;
+  try {
+    const to = await sql<{ id: string; tg: string; ui_language: string | null }[]>`
+      select distinct u.id, u.telegram_user_id::text as tg, u.ui_language
+        from staff_assignments a
+        join users u on u.id = a.user_id
+       where a.group_id = ${h.group_id}
+         and (a.role = 'curator' or (a.role = 'teacher' and a.subject_id = ${h.subject_id}))
+         and u.disabled_at is null and u.telegram_user_id is not null and u.bot_write_at is not null
+         and u.id <> ${h.user_id}
+       limit ${MAX_TO}`;
+    res.to = to.length;
 
-  const item: HelpItem = { name: h.name, group: h.group_title, lesson: h.lesson_title, step: stepOf(h.text) };
-  const silent = quietHour(now);
-  await Promise.all(to.map(async (r) => {
-    const lang: Lang = edition() === 'college' && r.ui_language === 'kk' ? 'kk' : 'ru';
-    let button: ReturnType<typeof helpButton> | undefined;
-    try {
-      button = o.appUrl ? helpButton(o.appUrl, h.group_id, lang) : undefined;
-    } catch {
-      button = undefined; // кривой APP_URL: сообщение уходит без кнопки
-    }
-    const sent = await o.send({ chat_id: Number(r.tg), text: helpText(item, lang), button, silent }, SEND_MS);
-    if (sent.ok) {
-      res.sent++;
-    } else if (sent.permanent) {
-      res.blocked++;
-      await sql`update users set bot_write_at = null where id = ${r.id} and bot_write_at < now()`;
-    } else {
-      res.failed++;
-      console.warn(`help notify: ${sent.code}`);
-    }
-  }));
-  // Хотя бы одному ушло: от этого обращения считаем паузу REPEAT_MS. Не ушло никому: следующее снова сообщаем
-  if (res.sent > 0) await sql`update help_requests set notified_at = now() where id = ${requestId}`;
+    const item: HelpItem = { name: h.name, group: h.group_title, lesson: h.lesson_title, step: stepOf(h.text) };
+    const silent = quietHour(now);
+    await Promise.all(to.map(async (r) => {
+      const lang: Lang = edition() === 'college' && r.ui_language === 'kk' ? 'kk' : 'ru';
+      let button: ReturnType<typeof helpButton> | undefined;
+      try {
+        button = o.appUrl ? helpButton(o.appUrl, h.group_id, lang) : undefined;
+      } catch {
+        button = undefined; // кривой APP_URL: сообщение уходит без кнопки
+      }
+      const sent = await o.send({ chat_id: Number(r.tg), text: helpText(item, lang), button, silent }, SEND_MS);
+      if (sent.ok) {
+        res.sent++;
+      } else if (sent.permanent) {
+        res.blocked++;
+        await sql`update users set bot_write_at = null where id = ${r.id} and bot_write_at < now()`;
+      } else {
+        res.failed++;
+        console.warn(`help notify: ${sent.code}`);
+      }
+    }));
+  } finally {
+    // Хотя бы одному ушло: от этого обращения считаем паузу REPEAT_MS. Не ушло никому (или сбой по дороге):
+    // снимаем отметку, о следующем обращении снова сообщаем
+    if (res.sent === 0) await sql`update help_requests set notified_at = null where id = ${requestId}`;
+  }
   return res;
 }

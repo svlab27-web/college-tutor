@@ -95,6 +95,24 @@ export function loadCases(dir = casesDir()): AiCase[] {
   return isExpert() ? out.filter((c) => c.lang !== 'kk') : out;
 }
 
+// Уроки набора случаев: с диска один раз на папку и режим, а не на каждый GET кабинета (ревью Эльвиры к #192).
+// Набор не прочитан (на своём сервере в выкладку не попала папка tests/ai-cases): одна строка в лог, без падения.
+const caseLessonsCache = new Map<string, string[]>();
+export function caseLessons(): string[] {
+  const dir = casesDir();
+  const key = `${isExpert() ? 'expert' : 'college'}:${dir}`;
+  const hit = caseLessonsCache.get(key);
+  if (hit) return hit;
+  let keys: string[] = [];
+  try {
+    keys = [...new Set(loadCases(dir).map((c) => c.lesson).filter((k) => typeof k === 'string' && k.includes('/')))];
+  } catch (e) {
+    console.warn(`проверка ИИ: набор случаев не прочитан (${dir}): ${(e as Error)?.message}. Вкладки «Проверка ИИ» не будет.`);
+  }
+  caseLessonsCache.set(key, keys);
+  return keys;
+}
+
 /**
  * Можно ли на этой установке запускать проверку ИИ. null, если можно; иначе код и текст отказа.
  * Нельзя: Тьютор выключен (TUTOR_ACCESS=off), ИИ на сервере не настроен, или ни один случай набора
@@ -104,12 +122,7 @@ export function loadCases(dir = casesDir()): AiCase[] {
 export async function aiCheckBlock(sql: postgres.Sql): Promise<{ code: string; message: string } | null> {
   if (tutorMode() === 'off') return { code: 'tutor_off', message: 'Тьютор выключен (TUTOR_ACCESS) — проверка ИИ не запускается.' };
   if (!aiConfigured()) return { code: 'ai_off', message: say('aiCheckOff') };
-  let keys: string[] = [];
-  try {
-    keys = [...new Set(loadCases().map((c) => c.lesson).filter((k) => typeof k === 'string' && k.includes('/')))];
-  } catch {
-    keys = []; // нет папки набора или файл не читается: проверять нечем
-  }
+  const keys = caseLessons();
   const [hit] = keys.length ? await sql`select 1 from lessons where subject_id || '/' || slug = any(${keys}::text[]) limit 1` : [];
   return hit ? null : { code: 'no_cases', message: say('aiCheckNoCases') };
 }
